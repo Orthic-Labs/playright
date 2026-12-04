@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detail with streams · PlayRight mockup</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="win " id="w"></div>
+<script src="mock.js"></script>
+<script>
+const ep = (n, t, sub, h, cls = "", prog = "") => `<button class="ep ${cls}"><span class="n">${n}</span><span class="art" style="--h:${h}"></span><span><b>${t}</b><small>${sub}</small>${prog}</span><span class="dim tab-num">${cls === "on" ? "31 min left" : ""}</span></button>`;
+const st = (kind, label, name, sub, cls = "", extra = "") => `<button class="stream ${cls}" ${extra}><span class="kind ${kind}">${label}</span><span><b>${name}</b><small>${sub}</small></span>${cls === "on" ? "<kbd>Enter</kbd>" : ""}</button>`;
+w.innerHTML = bar({ mono: "S", name: "Stremio", own: true, start: stremioTabs("Home"), find: "Search films and series" }) + `
+<main class="plane">
+  <div class="backdrop art" style="--h:205"></div>
+  <div class="detail">
+    <div class="main">
+      <button class="crumb">${I.back}Home</button>
+      <h1 class="title">The Long Tide</h1>
+      <div class="facts"><span>2024–2026</span><i></i><span>48 min</span><i></i><span>IMDb 8.4</span><i></i><span>Drama, Mystery</span></div>
+      <p class="desc">A harbour pilot returns to the town she left and finds the tide tables no longer match the sea. Each episode follows one crossing.</p>
+      <div class="cta">
+        <button class="btn pri lg">${I.play}Resume S2 E4</button>
+        <button class="btn lg">${I.check}In watchlist</button>
+      </div>
+      <div class="eps-head"><div class="seg"><button>Season 1</button><button aria-pressed="true">Season 2</button><button>Specials</button></div><span class="dim">8 episodes</span></div>
+      <div class="eps">
+        ${ep(3, "Slack water", "Watched · 47 min", 190)}
+        ${ep(4, "The pilot ladder", "49 min · 12 March 2026", 205, "on", '<span class="bar2"><i style="width:42%"></i></span>')}
+        ${ep(5, "Neap", "46 min · 19 March 2026", 230)}
+        ${ep(6, "Dead reckoning", "51 min · 26 March 2026", 260)}
+      </div>
+    </div>
+    <aside class="streams" aria-label="Streams">
+      <header>
+        <h2>Streams <span>for S2 E4 · 5 from 2 add-ons</span></h2>
+        <div class="seg" style="align-self:flex-start"><button aria-pressed="true">All</button><button>Direct</button><button>Peer-to-peer</button></div>
+      </header>
+      <div class="slist">
+        <div class="grp">Open Streams</div>
+        ${st("direct", "Direct", "1080p · WEB", "2.1 GB · English, Hindi subtitles", "on")}
+        ${st("direct", "Direct", "720p · WEB", "980 MB · English")}
+        <div class="grp">Tidepool</div>
+        ${st("p2p", "P2P", "2160p · HDR", "14.2 GB · 212 seeders")}
+        ${st("p2p", "P2P", "1080p", "3.4 GB · 96 seeders")}
+        ${st("", "No", "1080p · unsupported link", "This add-on returned a link PlayRight cannot play", "", "disabled")}
+        <div class="grp">Still asking 1 add-on</div>
+        <div class="sk"></div>
+        <div class="notice warn" style="margin:8px 4px 4px">${I.warn}<span><b>Harbour Index did not answer</b><span class="muted">Timed out after 10 s.</span></span><button class="btn">Retry</button></div>
+      </div>
+    </aside>
+  </div>
+</main>`;
+</script>
+</body>
+</html>
