@@ -12,16 +12,19 @@ use std::path::Path;
 use std::sync::Arc;
 
 use playright_protocol::{
-    app_data_root, JobError, JobResult, ENGINE_NAME, JOB_KIND_ECHO, METHOD_ECHO,
+    app_data_root, methods as m, JobError, JobResult, CREDENTIAL_NAMESPACE, ENGINE_NAME,
+    JOB_KIND_ECHO, METHOD_ECHO,
 };
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_job_queue::{
     run_cli, serve, CommandSet, Dispatcher, Job, JobCommands, JobControl, JobHandler, JobLocks,
     JobStore, Runner, Sink, CONTRACT_VERSION,
 };
+use rightkit_media_library::{Library, LibraryError};
+use rightkit_stremio::{Stremio, StremioConfig, StremioError};
 use serde_json::{json, Value};
 
-const USAGE: &str = "usage: playright-engine [--stdio] | contract [--json] | doctor | echo --input <json> | job submit --input <json> [--wait] | --version";
+const USAGE: &str = "usage: playright-engine [--stdio] | contract [--json] | doctor | <command words> [--input <json>] | job submit --input <json> [--wait] | --version\n  e.g. playright-engine catalogs home; playright-engine search unified --input '{\"query\":\"dune\",\"requestId\":\"1\"}'";
 
 /// The tools this engine offers through its CLI, with the consequence class of each (SHAPE §4): name, summary, effect, approval.
 const TOOLS: &[(&str, &str, &str, &str)] = &[
@@ -36,6 +39,139 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
         "Queue a durable echo job; `--wait` returns its result.",
         "write",
         "none",
+    ),
+    (
+        "addons list",
+        "List installed Stremio add-ons (Cinemeta by default).",
+        "read",
+        "none",
+    ),
+    (
+        "addons install",
+        "Install a Stremio add-on from its https manifest URL.",
+        "write",
+        "user",
+    ),
+    (
+        "addons remove",
+        "Remove an installed add-on.",
+        "write",
+        "user",
+    ),
+    (
+        "catalogs home",
+        "First page of every catalogue that needs no extra, one row per catalogue.",
+        "read",
+        "none",
+    ),
+    (
+        "catalogs page",
+        "One page of one catalogue (skip, genre).",
+        "read",
+        "none",
+    ),
+    (
+        "meta get",
+        "Details and episodes for one title.",
+        "read",
+        "none",
+    ),
+    (
+        "streams list",
+        "Stream candidates for a title or episode, as opaque ids.",
+        "read",
+        "none",
+    ),
+    (
+        "streams resolve",
+        "What a stream candidate plays: a direct link, a torrent or an external page.",
+        "read",
+        "none",
+    ),
+    (
+        "account status",
+        "Whether a Stremio account is signed in.",
+        "read",
+        "none",
+    ),
+    (
+        "account login",
+        "Sign in to a Stremio account (email and password; the password is not stored).",
+        "write",
+        "user",
+    ),
+    (
+        "account logout",
+        "Sign out of the Stremio account.",
+        "write",
+        "user",
+    ),
+    (
+        "library list",
+        "The signed-in account's Stremio library.",
+        "read",
+        "none",
+    ),
+    (
+        "progress save",
+        "Record a native playback position.",
+        "write",
+        "none",
+    ),
+    (
+        "progress list",
+        "Continue watching: unfinished native playback, newest first.",
+        "read",
+        "none",
+    ),
+    (
+        "progress resume",
+        "Where to resume one title or episode.",
+        "read",
+        "none",
+    ),
+    (
+        "history record",
+        "Record that a service page was opened (stripped https URL).",
+        "write",
+        "none",
+    ),
+    (
+        "history list",
+        "Recently opened service pages.",
+        "read",
+        "none",
+    ),
+    (
+        "watchlist add",
+        "Add a title to the watchlist.",
+        "write",
+        "none",
+    ),
+    (
+        "watchlist remove",
+        "Remove a title from the watchlist.",
+        "write",
+        "none",
+    ),
+    (
+        "watchlist list",
+        "The watchlist, newest first.",
+        "read",
+        "none",
+    ),
+    (
+        "search unified",
+        "Search every add-on catalogue, merged by id, with TMDB providers when a key is set.",
+        "read",
+        "none",
+    ),
+    ("tmdb status", "Whether a TMDB key is set.", "read", "none"),
+    (
+        "tmdb set",
+        "Set or clear the TMDB key (kept in the OS credential store).",
+        "write",
+        "user",
     ),
 ];
 
@@ -71,23 +207,185 @@ impl JobHandler for DomainJobs {
     }
 }
 
-/// Synchronous domain commands: the same operations as the job kinds, answered at once.
-struct DomainCommands;
+/// Synchronous domain commands: the Stremio engine (rightkit-stremio) and the hub domain (rightkit-media-library).
+struct DomainCommands {
+    stremio: Stremio,
+    library: Library,
+}
+
+const WRITE_METHODS: &[&str] = &[
+    m::ADDONS_INSTALL,
+    m::ADDONS_REMOVE,
+    m::ACCOUNT_LOGIN,
+    m::ACCOUNT_LOGOUT,
+    m::PROGRESS_SAVE,
+    m::HISTORY_RECORD,
+    m::WATCHLIST_ADD,
+    m::WATCHLIST_REMOVE,
+    m::TMDB_SET,
+];
+
+fn from_stremio(e: StremioError) -> JobError {
+    JobError::new(e.code, e.message)
+}
+
+fn from_library(e: LibraryError) -> JobError {
+    JobError::new(e.code, e.message)
+}
+
+fn text<'a>(params: &'a Value, key: &str) -> JobResult<&'a str> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| JobError::new("invalid_input", format!("{key} is required")))
+}
+
+fn opt_text<'a>(params: &'a Value, key: &str) -> Option<&'a str> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+}
 
 impl CommandSet for DomainCommands {
     fn methods(&self) -> Vec<String> {
-        vec![METHOD_ECHO.into()]
+        [
+            METHOD_ECHO,
+            m::ADDONS_LIST,
+            m::ADDONS_INSTALL,
+            m::ADDONS_REMOVE,
+            m::CATALOGS_HOME,
+            m::CATALOGS_PAGE,
+            m::META_GET,
+            m::STREAMS_LIST,
+            m::STREAMS_RESOLVE,
+            m::ACCOUNT_STATUS,
+            m::ACCOUNT_LOGIN,
+            m::ACCOUNT_LOGOUT,
+            m::LIBRARY_LIST,
+            m::PROGRESS_SAVE,
+            m::PROGRESS_LIST,
+            m::PROGRESS_RESUME,
+            m::HISTORY_RECORD,
+            m::HISTORY_LIST,
+            m::WATCHLIST_ADD,
+            m::WATCHLIST_REMOVE,
+            m::WATCHLIST_LIST,
+            m::SEARCH_UNIFIED,
+            m::TMDB_STATUS,
+            m::TMDB_SET,
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()
     }
 
-    fn call(&self, method: &str, params: &Value, _dry_run: bool, _emit: &Sink) -> JobResult<Value> {
+    fn call(&self, method: &str, params: &Value, dry_run: bool, _emit: &Sink) -> JobResult<Value> {
+        if dry_run && WRITE_METHODS.contains(&method) {
+            return Ok(json!({ "dryRun": true, "method": method }));
+        }
+        let s = &self.stremio;
+        let lib = &self.library;
         match method {
             METHOD_ECHO => Ok(params.clone()),
+            m::ADDONS_LIST => s.list_addons().map_err(from_stremio),
+            m::ADDONS_INSTALL => s
+                .install_addon(text(params, "transportUrl")?)
+                .map_err(from_stremio),
+            m::ADDONS_REMOVE => s
+                .remove_addon(text(params, "transportUrl")?)
+                .map(|_| json!({}))
+                .map_err(from_stremio),
+            m::CATALOGS_HOME => s.home().map_err(from_stremio),
+            m::CATALOGS_PAGE => s
+                .catalog_page(
+                    text(params, "transportUrl")?,
+                    text(params, "type")?,
+                    text(params, "id")?,
+                    params.get("skip").and_then(Value::as_u64),
+                    opt_text(params, "genre"),
+                )
+                .map_err(from_stremio),
+            m::META_GET => s
+                .meta(text(params, "type")?, text(params, "id")?)
+                .map_err(from_stremio),
+            m::STREAMS_LIST => s
+                .streams(text(params, "type")?, text(params, "id")?)
+                .map_err(from_stremio),
+            m::STREAMS_RESOLVE => s
+                .resolve(text(params, "candidateId")?)
+                .map_err(from_stremio),
+            m::ACCOUNT_STATUS => Ok(s.account_status()),
+            m::ACCOUNT_LOGIN => s
+                .login(text(params, "email")?, text(params, "password")?)
+                .map_err(from_stremio),
+            m::ACCOUNT_LOGOUT => s.logout().map_err(from_stremio),
+            m::LIBRARY_LIST => s.library().map_err(from_stremio),
+            m::PROGRESS_SAVE => lib
+                .save_progress(params)
+                .map(|_| json!({}))
+                .map_err(from_library),
+            m::PROGRESS_LIST => lib.progress().map_err(from_library),
+            m::PROGRESS_RESUME => lib
+                .resume_position(text(params, "mediaId")?, opt_text(params, "videoId"))
+                .map(|pos| json!({ "positionSec": pos }))
+                .map_err(from_library),
+            m::HISTORY_RECORD => lib
+                .record_history(params)
+                .map(|_| json!({}))
+                .map_err(from_library),
+            m::HISTORY_LIST => lib
+                .history(params.get("limit").and_then(Value::as_u64))
+                .map_err(from_library),
+            m::WATCHLIST_ADD => lib
+                .watchlist_add(params)
+                .map(|_| json!({}))
+                .map_err(from_library),
+            m::WATCHLIST_REMOVE => lib
+                .watchlist_remove(text(params, "id")?)
+                .map(|_| json!({}))
+                .map_err(from_library),
+            m::WATCHLIST_LIST => lib.watchlist().map_err(from_library),
+            m::SEARCH_UNIFIED => {
+                let request_id = params.get("requestId").cloned().unwrap_or(Value::Null);
+                let results = s.search(text(params, "query")?).map_err(from_stremio)?;
+                let mut out = lib.unified(results, opt_text(params, "region"));
+                out["requestId"] = request_id;
+                Ok(out)
+            }
+            m::TMDB_STATUS => Ok(lib.tmdb_status()),
+            m::TMDB_SET => lib
+                .tmdb_set(params.get("key").and_then(Value::as_str))
+                .map_err(from_library),
             other => Err(JobError::new(
                 "unknown_method",
                 format!("unknown method: {other}"),
             )),
         }
     }
+}
+
+/// The engine's own user agent for add-on, Stremio API and TMDB requests.
+fn user_agent() -> String {
+    format!("{ENGINE_NAME}/{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// The Stremio engine and the hub library, under the app data root. Opening touches no network.
+fn domain(data: &Path) -> Result<DomainCommands, String> {
+    let stremio = Stremio::open(StremioConfig {
+        data_dir: data.join("stremio"),
+        user_agent: user_agent(),
+        app_version: env!("CARGO_PKG_VERSION").to_owned(),
+    })
+    .map_err(|e| e.to_string())?;
+    // The TMDB key lives in the OS credential store (M11). Without a usable store TMDB is simply unavailable.
+    let credentials = rightkit_credentials::Namespace::new(CREDENTIAL_NAMESPACE)
+        .ok()
+        .map(|ns| rightkit_credentials::Store::open(rightkit_credentials::Config::new(ns)));
+    let library = Library::open(&data.join("library.db"), credentials, &user_agent())
+        .map_err(|e| e.to_string())?;
+    Ok(DomainCommands { stremio, library })
 }
 
 /// The one dispatcher behind both surfaces. The durable job store lives under the app data root.
@@ -110,7 +408,7 @@ fn dispatcher(data: &Path) -> Result<Dispatcher, String> {
                 "methods": methods,
             })
         }))
-        .with(Arc::new(DomainCommands))
+        .with(Arc::new(domain(data)?))
         .with(Arc::new(JobCommands::new(Arc::new(runner)))))
 }
 

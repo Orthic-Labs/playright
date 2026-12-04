@@ -19,7 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 playright-protocol = { path = "../crates/protocol" }
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = { version = "2", features = ["protocol-asset", "unstable"] }
 serde_json = "1"
 
 # Tauri plugin crates: exact, equal to their npm counterparts (@tauri-apps/plugin-*).
@@ -39,7 +39,7 @@ rightkit-device = { version = "=0.4.2", features = ["credentials"] }
 rightkit-credentials = "=0.5.0"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
 rightkit-job-queue = { version = "=0.5.1", default-features = false, features = ["supervisor"] }
-rightkit-child-process = "=0.5.7"
+rightkit-child-process = "=0.5.17"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through playright-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.5.1"
 rightkit-fs = { version = "=0.4.12", features = ["fs"] }
@@ -55,6 +55,21 @@ rightkit-license = { version = "=0.2.8", default-features = false, features = ["
 rightkit-http = { version = "=0.3.9", default-features = false }
 # M20 QA: the in-app control server, compiled only by the off-by-default `qa-native` feature below.
 rightkit-qa = { version = "=0.10.4", default-features = false, optional = true }
+
+# PlayRight composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
+rightkit-media-services = { path = "../kit/media-services" }
+rightkit-content-views = { path = "../kit/content-views" }
+rightkit-mpv = { path = "../kit/mpv" }
+rightkit-stream-server = { path = "../kit/stream-server" }
+rightkit-now-playing = "=0.1.0"
+rightkit-power = "=0.1.0"
+tokio = { version = "1", features = ["sync", "time"] }
+url = "2"
+serde = { version = "1", features = ["derive"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
 
 [features]
 default = []

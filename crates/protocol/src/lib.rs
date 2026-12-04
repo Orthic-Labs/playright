@@ -14,6 +14,36 @@ pub const ENGINE_NAME: &str = "playright-engine";
 pub const METHOD_ECHO: &str = "echo";
 /// Job kind for domain work submitted through `job.submit`. `echo` is the template's only kind.
 pub const JOB_KIND_ECHO: &str = "echo";
+
+/// Engine commands (docs/IMPLEMENTATION-CONTRACT.md). Served to the window through `engine_call` and as the CLI.
+pub mod methods {
+    pub const ADDONS_LIST: &str = "addons.list";
+    pub const ADDONS_INSTALL: &str = "addons.install";
+    pub const ADDONS_REMOVE: &str = "addons.remove";
+    pub const CATALOGS_HOME: &str = "catalogs.home";
+    pub const CATALOGS_PAGE: &str = "catalogs.page";
+    pub const META_GET: &str = "meta.get";
+    pub const STREAMS_LIST: &str = "streams.list";
+    pub const STREAMS_RESOLVE: &str = "streams.resolve";
+    pub const ACCOUNT_STATUS: &str = "account.status";
+    pub const ACCOUNT_LOGIN: &str = "account.login";
+    pub const ACCOUNT_LOGOUT: &str = "account.logout";
+    pub const LIBRARY_LIST: &str = "library.list";
+    pub const PROGRESS_SAVE: &str = "progress.save";
+    pub const PROGRESS_LIST: &str = "progress.list";
+    pub const PROGRESS_RESUME: &str = "progress.resume";
+    pub const HISTORY_RECORD: &str = "history.record";
+    pub const HISTORY_LIST: &str = "history.list";
+    pub const WATCHLIST_ADD: &str = "watchlist.add";
+    pub const WATCHLIST_REMOVE: &str = "watchlist.remove";
+    pub const WATCHLIST_LIST: &str = "watchlist.list";
+    pub const SEARCH_UNIFIED: &str = "search.unified";
+    pub const TMDB_STATUS: &str = "tmdb.status";
+    pub const TMDB_SET: &str = "tmdb.set";
+}
+
+/// The OS credential-store namespace: the bundle identifier (`tauri.conf.json` `identifier`). Frozen per app.
+pub const CREDENTIAL_NAMESPACE: &str = "com.orthiclabs.playright";
 /// This app's identity for `rightkit_daemon::mode`: the binding key and the folder name under the suite.
 pub const APP: AppId = AppId::new("playright");
 

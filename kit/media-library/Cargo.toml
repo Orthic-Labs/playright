@@ -1,0 +1,21 @@
+[package]
+name = "rightkit-media-library"
+version = "0.1.0"
+description = "Media hub domain for RightKit apps: opened-history, watchlist, playback progress and unified search with optional TMDB watch providers"
+edition = "2021"
+rust-version = "1.98.0"
+license = "MIT"
+publish = false
+
+[dependencies]
+# M9: SQLite through rightkit-db (its re-exported rusqlite, bundled SQLite on every OS).
+rightkit-db = { version = "=0.5.5", features = ["bundled"] }
+# M11: the TMDB key lives in the OS credential store.
+rightkit-credentials = "=0.5.0"
+# M17: TMDB calls, first-party to api.themoviedb.org.
+rightkit-http = { version = "=0.3.9", default-features = false }
+serde_json = "1"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

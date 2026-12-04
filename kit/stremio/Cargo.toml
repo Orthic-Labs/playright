@@ -1,0 +1,22 @@
+[package]
+name = "rightkit-stremio"
+version = "0.1.0"
+description = "Stremio add-on engine for RightKit apps: stremio-core behind an Env on rightkit-http, add-on collection, catalogues, meta, typed stream candidates and account sync"
+edition = "2021"
+rust-version = "1.98.0"
+license = "MIT"
+publish = false
+
+[dependencies]
+# stremio-core has no crates.io release (plan/docs/05 section 6, point 2). Consumed from git at a pinned commit until it
+# is vendored and published as a RightKit crate.
+stremio-core = { git = "https://github.com/Stremio/stremio-core", rev = "59be1830c26bb8a14ea11177a0a97930a2f44095" }
+rightkit-http = { version = "=0.3.9", default-features = false }
+rightkit-fs = { version = "=0.4.12", features = ["fs"] }
+http = "1"
+url = "2"
+futures = "0.3"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"

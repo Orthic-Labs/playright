@@ -69,13 +69,17 @@ jobs:
 
       - name: Build sidecars
         env:
-          SIDECARS: playright-engine
+          SIDECARS: playright-engine playright-stream-server
         run: |
           cargo build --locked --release --target ${{ matrix.target }} $(printf -- '-p %s ' $SIDECARS)
           mkdir -p src-tauri/binaries
           for bin in $SIDECARS; do
             cp "target/${{ matrix.target }}/release/${bin}${{ matrix.exe }}" "src-tauri/binaries/${bin}-${{ matrix.target }}${{ matrix.exe }}"
           done
+
+      - name: Stage mpv (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/stage-mpv.mjs --target ${{ matrix.target }}
 
       - name: Bundle
         env:
