@@ -53,8 +53,9 @@ rightkit-app-settings = { version = "=0.4.5", default-features = false }
 rightkit-license = { version = "=0.3.6", default-features = false, features = ["client"] }
 # M17 HTTP: the app's first-party client, pinned to the licence host.
 rightkit-http = { version = "=0.4.1", default-features = false }
-# M20 QA: the in-app control server, compiled only by the off-by-default `qa-native` feature below.
-rightkit-qa = { version = "=0.10.18", default-features = false, optional = true }
+# M20 control: one control service in every build (ADR-0005). The public door answers `health`; the QA owner door opens
+# only on a computer holding an owner pass.
+rightkit-control = "=0.6.3"
 
 # PlayRight composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
 rightkit-media-services = { path = "../kit/media-services" }
@@ -73,10 +74,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Wind
 
 [features]
 default = []
-# QA and dev only, never in `default`: registers rightkit-qa's control server (launched hidden by `rightkit-qa journeys run`)
-# `right-release` fails any release or update build whose graph or binary carries it.
-# rightkit-qa/wv2-0_39 selects the WebView2 generation of Tauri 2.12 (Windows); macOS ignores it.
-qa-native = ["dep:rightkit-qa", "rightkit-qa/control", "rightkit-qa/wv2-0_39"]
 # Tauri's embedded-frontend mode (`tauri build` selects it). A QA UI build names it too: a hidden run has no dev server.
 custom-protocol = ["tauri/custom-protocol"]
 

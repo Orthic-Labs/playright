@@ -57,25 +57,9 @@ pub fn engine_config(engine: PathBuf) -> Result<SupervisorConfig, String> {
     .with_rpc_timeout(Duration::from_secs(60)))
 }
 
-/// A QA build (`qa-native`) launches the engine named by `PLAYRIGHT_ENGINE_BIN`, because a hidden QA run starts the
-/// bare executable, not an installed bundle. The read does not exist in any other build: the name is compiled out
-/// (switches.json, class S3), so a packaged app never launches an executable named by its environment.
-#[cfg(feature = "qa-native")]
-fn engine_override() -> Option<PathBuf> {
-    std::env::var_os("PLAYRIGHT_ENGINE_BIN").map(PathBuf::from)
-}
-
-#[cfg(not(feature = "qa-native"))]
-fn engine_override() -> Option<PathBuf> {
-    None
-}
-
-/// Packaged: Tauri places `externalBin` next to the executable (triple suffix stripped). A QA build may name the
-/// engine through `PLAYRIGHT_ENGINE_BIN` (see `engine_override`).
+/// Packaged: Tauri places `externalBin` next to the executable (triple suffix stripped). QA drives the installed app,
+/// so there is no other engine location.
 fn engine_path(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Some(p) = engine_override() {
-        return Ok(p);
-    }
     let name = if cfg!(windows) {
         "playright-engine.exe"
     } else {
@@ -256,13 +240,8 @@ pub fn run() {
     let license = services::license_setup(services::LICENSE.as_ref(), store, &data_root)
         .and_then(|setup| services::license_client(setup, device.clone()))
         .expect("licence client");
-    // QA control never ships: this registration exists only in a `qa-native` build, which right-release refuses to seal.
-    #[cfg(feature = "qa-native")]
-    let builder = match rightkit_qa::embedded::Control::<tauri::Wry>::new().build_if_enabled() {
-        Some(control) => builder.plugin(control),
-        None => builder,
-    };
     builder
+        .plugin(rightkit_control::builder::<tauri::Wry>("playright").build())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -282,12 +261,7 @@ pub fn run() {
                     .join("logs")
                     .join("rightkit-renderer.events.jsonl"),
             );
-            logs.build = if cfg!(feature = "qa-native") {
-                "debug"
-            } else {
-                "release"
-            }
-            .into();
+            logs.build = "release".into();
             logs_commands::install(app.handle(), logs)?;
             let engine = EngineSupervisor::new(engine_config(engine_path(app.handle())?)?);
             engine.start()?;
