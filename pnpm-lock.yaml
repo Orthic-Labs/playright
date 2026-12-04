@@ -175,7 +175,7 @@ importers:
         version: 0.4.8(react@19.3.1)
       '@rightkit/legal':
         specifier: 0.6.4
-        version: 0.6.4(@rightkit/release@0.6.97)
+        version: 0.6.4(@rightkit/release@0.6.98)
       '@rightkit/legal-ui':
         specifier: 0.4.2
         version: 0.4.2(react@19.3.1)
@@ -226,8 +226,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@rightkit/ci':
-        specifier: 0.3.12
-        version: 0.3.12
+        specifier: 0.4.0
+        version: 0.4.0
       '@rightkit/lint':
         specifier: 0.1.0
         version: 0.1.0
@@ -238,8 +238,8 @@ importers:
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.97
-        version: 0.6.97
+        specifier: 0.6.98
+        version: 0.6.98
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0))
@@ -298,8 +298,8 @@ packages:
     resolution: {integrity: sha512-GrI3f06zM8bLGXWy8ezBiUCNLaXdFS8iLFOWz0vcYw8iJHkO4v24l8ubzgwO59U49F5elS36SNd91Wrj5bzLPg==}
     hasBin: true
 
-  '@rightkit/ci@0.3.2':
-    resolution: {integrity: sha512-XZ+kvBRB8JSWVBpcqKQ0rr1WXCqK2q2g0Q4sYj/Nlp0HKhet3SZ35CJ0OvHCLi7Drj7EcmMdmMJNJ7cDwXSBfw==}
+  '@rightkit/ci@0.4.0':
+    resolution: {integrity: sha512-xFfsYFH09dETEZOP1PXwgoKbeecaQHmOuBlDz9IvO27BR4f5VWChmitVl8+Y1g9b/zx7/P1YkJ8q1Xmk0snz8g==}
     hasBin: true
 
   '@rightkit/legal-ui@0.4.2':
@@ -371,8 +371,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.97':
-    resolution: {integrity: sha512-FDZqg5XJpb+SH8jZ7GuRqRgP8NMhbxSeSHLAH4lVoFaan7BoY+84q+IjPH6bDrKDxqT5c5lIgms2CISH/YNBqw==}
+  '@rightkit/release@0.6.98':
+    resolution: {integrity: sha512-ug0Rt6IEaFfs8He2mMlvaceCeXtVLPC3djxgBM4CJzeCGh/KZedK/3bKPNeZS/FKrbrftf8VqkV6NoT7lVMUuA==}
     hasBin: true
 
   '@rightkit/settings-ui@0.7.9':
@@ -1150,15 +1150,15 @@ snapshots:
 
   '@rightkit/ci@0.3.12': {}
 
-  '@rightkit/ci@0.3.2': {}
+  '@rightkit/ci@0.4.0': {}
 
   '@rightkit/legal-ui@0.4.2(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
-  '@rightkit/legal@0.6.4(@rightkit/release@0.6.97)':
+  '@rightkit/legal@0.6.4(@rightkit/release@0.6.98)':
     optionalDependencies:
-      '@rightkit/release': 0.6.97
+      '@rightkit/release': 0.6.98
 
   '@rightkit/license@0.3.6(react@19.3.1)':
     optionalDependencies:
@@ -1178,7 +1178,7 @@ snapshots:
 
   '@rightkit/outdated@0.3.0':
     dependencies:
-      '@rightkit/ci': 0.3.2
+      '@rightkit/ci': 0.3.12
       smol-toml: 1.9.1
 
   '@rightkit/platform-ui@0.4.5(@tauri-apps/plugin-os@2.4.0)(react@19.3.1)':
@@ -1202,7 +1202,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/release@0.6.97':
+  '@rightkit/release@0.6.98':
     dependencies:
       '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1
