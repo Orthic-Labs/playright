@@ -11,3 +11,6 @@ license = "MIT"
 # `unstable` gates Window::add_child (the multi-webview API). This crate is the only user of it.
 tauri = { version = "2", features = ["unstable"] }
 url = "2"
+
+[lints]
+workspace = true
