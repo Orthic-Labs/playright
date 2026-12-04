@@ -1,5 +1,5 @@
 // Small presentational pieces shared by the views. No state of record lives here.
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { MetaPreview, Rect } from "../lib/api";
 import { services } from "../lib/api";
 
@@ -26,28 +26,40 @@ export function Button(props: {
   );
 }
 
+/** A title's poster: fixed 2:3 art, the name under it (never in a tooltip), and an optional second line. */
 export function Poster({ item, onOpen, sub }: { item: MetaPreview; onOpen: (m: MetaPreview) => void; sub?: ReactNode }) {
   return (
-    <button type="button" className="pr-poster" onClick={() => onOpen(item)} title={item.name} data-testid="poster">
-      {item.poster ? (
-        <img src={item.poster} alt="" loading="lazy" referrerPolicy="no-referrer" />
-      ) : (
-        <span className="pr-poster-fallback">{item.name}</span>
-      )}
-      <span className="pr-poster-name">{item.name}</span>
-      {sub ? <span className="pr-poster-sub">{sub}</span> : null}
+    <button type="button" className="pr-poster" onClick={() => onOpen(item)} data-testid="poster">
+      <span className="pr-art">
+        {item.poster ? <img src={item.poster} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="pr-art-fallback">{item.name}</span>}
+      </span>
+      <b className="pr-poster-name">{item.name}</b>
+      {sub ? <small className="pr-poster-sub">{sub}</small> : null}
     </button>
   );
 }
 
-export function Row({ title, children, aside }: { title: ReactNode; children: ReactNode; aside?: ReactNode }) {
+/** A horizontal shelf of posters. Left and right arrows move focus along it. */
+export function Shelf({ title, children, aside, skeleton }: { title: ReactNode; children: ReactNode; aside?: ReactNode; skeleton?: boolean }) {
+  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(".pr-poster"));
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const next = items[at + (e.key === "ArrowRight" ? 1 : -1)];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+      next.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
   return (
-    <section className="pr-row">
-      <header>
+    <section className="pr-section" aria-busy={skeleton || undefined}>
+      <header className="pr-section-head">
         <h2>{title}</h2>
         {aside}
       </header>
-      <div className="pr-row-items">{children}</div>
+      <div className="pr-shelf" onKeyDown={onKey}>{children}</div>
     </section>
   );
 }

@@ -1,8 +1,11 @@
-// Native playback: the video rectangle (Windows embeds mpv there; macOS plays in mpv's own window)
-// and the transport controls, laid out outside the video so they are never under the native surface.
+// Native playback. The picture is a native surface (Windows embeds mpv in it; macOS plays in mpv's own window), so
+// nothing is drawn over it: the controls sit in a black dock under the picture and the tracks panel opens beside it.
+// While playing, the dock and panel hide after 3 seconds without input and the picture grows; any input brings them back.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatTime, player, type PlayerView, type Rect } from "../lib/api";
 import { Button, Notice, useRectReporter } from "../components/ui";
+
+const IDLE_MS = 3000;
 
 export default function Player(props: { view: PlayerView; onClose: () => void }) {
   const { view } = props;
@@ -11,115 +14,148 @@ export default function Player(props: { view: PlayerView; onClose: () => void })
   const report = useCallback((r: Rect) => void player.setRect(r).catch(() => {}), []);
   useRectReporter(ref, report, !view.separateWindow);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [panel, setPanel] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const paused = st?.status !== "playing";
+
+  const wake = useCallback(() => {
+    setIdle(false);
+    window.clearTimeout(timer.current);
+    if (!paused) timer.current = window.setTimeout(() => setIdle(true), IDLE_MS);
+  }, [paused]);
+
+  useEffect(() => {
+    wake();
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, wake));
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, wake));
+      window.clearTimeout(timer.current);
+    };
+  }, [wake]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
-      if (e.key === " ") {
+      if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "SELECT") return;
+      if (e.key === " " || e.key.toLowerCase() === "k") {
         e.preventDefault();
         void player.control({ action: "toggle-pause" });
-      } else if (e.key === "ArrowRight") void player.control({ action: "seek-relative", value: 10 });
-      else if (e.key === "ArrowLeft") void player.control({ action: "seek-relative", value: -10 });
+      } else if (e.key === "ArrowRight") void player.control({ action: "seek-relative", value: e.shiftKey ? 30 : 10 });
+      else if (e.key === "ArrowLeft") void player.control({ action: "seek-relative", value: e.shiftKey ? -30 : -10 });
+      else if (e.key === "ArrowUp" && st) void player.control({ action: "volume", value: Math.min(130, st.volume + 5) });
+      else if (e.key === "ArrowDown" && st) void player.control({ action: "volume", value: Math.max(0, st.volume - 5) });
+      else if (e.key.toLowerCase() === "t") setPanel((p) => !p);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [st]);
 
   if (!view.active || !st) {
     return (
-      <div className="pr-page">
-        <p className="pr-muted">Nothing is playing.</p>
+      <div className="pr-page pr-empty">
+        <p>Nothing is playing.</p>
         <Button onClick={props.onClose}>Back</Button>
       </div>
     );
   }
 
-  const paused = st.status === "paused";
+  const position = scrub ?? st.position;
+  const commit = () => {
+    if (scrub !== null) void player.control({ action: "seek-absolute", value: scrub });
+    setScrub(null);
+  };
+  const selectedSub = st.subtitleTracks.find((t) => t.selected)?.id ?? null;
+
   return (
-    <div className="pr-player" data-testid="player">
-      <div ref={ref} className="pr-video">
-        {view.separateWindow && <p className="pr-muted">Playing in the player window.</p>}
-        {st.status === "loading" && <p className="pr-muted">Loading…</p>}
+    <div className={`pr-player${idle ? " pr-player-idle" : ""}`} data-testid="player">
+      <div className="pr-stage">
+        <div ref={ref} className="pr-video">
+          {view.separateWindow && (
+            <div className="pr-video-note">
+              {view.media?.poster && <img src={view.media.poster} alt="" referrerPolicy="no-referrer" />}
+              <p>Playing in the player window. The controls below work as a remote.</p>
+            </div>
+          )}
+          {st.status === "loading" && <p className="pr-video-note">Loading…</p>}
+        </div>
+        {panel && !idle && (
+          <aside className="pr-panel" aria-label="Audio, subtitles and speed">
+            {st.audioTracks.length > 0 && (
+              <fieldset>
+                <legend>Audio</legend>
+                {st.audioTracks.map((t) => (
+                  <label key={t.id} className="pr-radio">
+                    <input type="radio" name="audio" checked={!!t.selected} onChange={() => player.control({ action: "audio-track", value: t.id })} />
+                    {[t.lang, t.title, t.codec].filter(Boolean).join(" · ") || `Track ${t.id}`}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <fieldset>
+              <legend>Subtitles</legend>
+              <label className="pr-radio">
+                <input type="radio" name="sub" checked={selectedSub === null} onChange={() => player.control({ action: "subtitle-track", value: null })} />
+                Off
+              </label>
+              {st.subtitleTracks.map((t) => (
+                <label key={t.id} className="pr-radio">
+                  <input type="radio" name="sub" checked={!!t.selected} onChange={() => player.control({ action: "subtitle-track", value: t.id })} />
+                  {[t.lang, t.title].filter(Boolean).join(" · ") || `Track ${t.id}`}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset>
+              <legend>Speed</legend>
+              {[0.75, 1, 1.25, 1.5, 2].map((s) => (
+                <label key={s} className="pr-radio">
+                  <input type="radio" name="speed" checked={st.speed === s} onChange={() => player.control({ action: "speed", value: s })} />
+                  {s === 1 ? "Normal" : `${s}×`}
+                </label>
+              ))}
+            </fieldset>
+          </aside>
+        )}
       </div>
-      <div className="pr-transport">
-        <div className="pr-transport-row">
-          <Button kind="primary" onClick={() => player.control({ action: "toggle-pause" })} testId="play-pause">
-            {paused ? "Play" : "Pause"}
-          </Button>
-          <Button onClick={() => player.control({ action: "seek-relative", value: -10 })}>−10 s</Button>
-          <Button onClick={() => player.control({ action: "seek-relative", value: 30 })}>+30 s</Button>
-          <span className="pr-time">
-            {formatTime(scrub ?? st.position)} / {formatTime(st.duration)}
-          </span>
+
+      {!idle && (
+        <div className="pr-dock">
           <input
             className="pr-seek"
             type="range"
             min={0}
             max={Math.max(1, st.duration)}
             step={1}
-            value={scrub ?? st.position}
+            value={position}
             onChange={(e) => setScrub(Number(e.target.value))}
-            onPointerUp={() => {
-              if (scrub !== null) void player.control({ action: "seek-absolute", value: scrub });
-              setScrub(null);
-            }}
-            onKeyUp={() => {
-              if (scrub !== null) void player.control({ action: "seek-absolute", value: scrub });
-              setScrub(null);
-            }}
+            onPointerUp={commit}
+            onKeyUp={commit}
             aria-label="Position"
+            aria-valuetext={`${formatTime(position)} of ${formatTime(st.duration)}`}
           />
-          <Button kind="danger" onClick={() => { void player.stop(); props.onClose(); }} testId="stop">
-            Stop
-          </Button>
-        </div>
-        <div className="pr-transport-row pr-small">
-          <strong className="pr-now">{view.media?.name}</strong>
-          <label>
-            Volume{" "}
-            <input type="range" min={0} max={130} value={st.volume} onChange={(e) => player.control({ action: "volume", value: Number(e.target.value) })} />
-          </label>
-          <label>
-            Speed{" "}
-            <select value={st.speed} onChange={(e) => player.control({ action: "speed", value: Number(e.target.value) })}>
-              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => (
-                <option key={s} value={s}>
-                  {s}×
-                </option>
-              ))}
-            </select>
-          </label>
-          {st.audioTracks.length > 1 && (
-            <label>
-              Audio{" "}
-              <select value={st.audioTracks.find((t) => t.selected)?.id ?? ""} onChange={(e) => player.control({ action: "audio-track", value: Number(e.target.value) })}>
-                {st.audioTracks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {[t.lang, t.title, t.codec].filter(Boolean).join(" · ") || `Track ${t.id}`}
-                  </option>
-                ))}
-              </select>
+          <div className="pr-dock-row">
+            <button type="button" className="pr-icon pr-icon-lg" aria-label={paused ? "Play" : "Pause"} onClick={() => player.control({ action: "toggle-pause" })} data-testid="play-pause">
+              {paused ? "▶" : "❚❚"}
+            </button>
+            <button type="button" className="pr-icon" aria-label="Back 10 seconds" onClick={() => player.control({ action: "seek-relative", value: -10 })}>↺10</button>
+            <button type="button" className="pr-icon" aria-label="Forward 30 seconds" onClick={() => player.control({ action: "seek-relative", value: 30 })}>30↻</button>
+            <span className="pr-time">{formatTime(position)} / {formatTime(st.duration)}</span>
+            <strong className="pr-now">{view.media?.name}</strong>
+            {view.peerToPeer && <span className="pr-badge">P2P</span>}
+            <label className="pr-volume">
+              <span aria-hidden="true">🔊</span>
+              <input type="range" min={0} max={130} value={st.volume} aria-label="Volume" onChange={(e) => player.control({ action: "volume", value: Number(e.target.value) })} />
             </label>
-          )}
-          <label>
-            Subtitles{" "}
-            <select
-              value={st.subtitleTracks.find((t) => t.selected)?.id ?? "off"}
-              onChange={(e) => player.control({ action: "subtitle-track", value: e.target.value === "off" ? null : Number(e.target.value) })}
-            >
-              <option value="off">Off</option>
-              {st.subtitleTracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {[t.lang, t.title].filter(Boolean).join(" · ") || `Track ${t.id}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {st.hwdecCurrent && <span className="pr-muted">hwdec: {st.hwdecCurrent}</span>}
-          {view.peerToPeer && <span className="pr-badge">P2P</span>}
+            <button type="button" className={`pr-icon${panel ? " pr-icon-on" : ""}`} aria-label="Audio, subtitles and speed" aria-pressed={panel} onClick={() => setPanel((p) => !p)}>
+              CC
+            </button>
+            <button type="button" className="pr-icon pr-danger" aria-label="Stop" onClick={() => { void player.stop(); props.onClose(); }} data-testid="stop">
+              ■
+            </button>
+          </div>
+          {st.error && <Notice kind="error">{st.error}</Notice>}
         </div>
-        {st.error && <Notice kind="error">{st.error}</Notice>}
-      </div>
+      )}
     </div>
   );
 }

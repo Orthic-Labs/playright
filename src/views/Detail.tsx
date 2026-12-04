@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, P2P_CONSENT_REQUIRED, MPV_MISSING, player, type Meta, type StreamCandidate } from "../lib/api";
 import { Button, Modal, Notice } from "../components/ui";
 
-export default function Detail(props: { type: string; id: string; onPlaying: () => void }) {
+const KIND_LABEL: Record<StreamCandidate["kind"], string> = { direct: "Direct", torrent: "P2P", external: "Browser", unsupported: "No" };
+type Filter = "all" | "direct" | "torrent";
+
+export default function Detail(props: { type: string; id: string; onPlaying: () => void; onBack: () => void }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState("");
   const [videoId, setVideoId] = useState<string | null>(null);
@@ -14,6 +17,8 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
   const [busy, setBusy] = useState("");
   const [consentFor, setConsentFor] = useState<StreamCandidate | null>(null);
   const [inWatchlist, setInWatchlist] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [mpvMissing, setMpvMissing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -75,8 +80,7 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
     } catch (e) {
       const text = errorText(e);
       if (text.includes(P2P_CONSENT_REQUIRED)) setConsentFor(c);
-      else if (text.includes(MPV_MISSING))
-        setError("The native player (mpv) was not found. On macOS install it with Homebrew (brew install mpv) or put mpv.app in Applications.");
+      else if (text.includes(MPV_MISSING)) setMpvMissing(true);
       else setError(text);
     } finally {
       setBusy("");
@@ -90,89 +94,141 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
     setInWatchlist(!inWatchlist);
   };
 
-  if (error && !meta) return <Notice kind="error">{error}</Notice>;
-  if (!meta) return <p className="pr-muted pr-page">Loading…</p>;
+  if (error && !meta)
+    return (
+      <div className="pr-page">
+        <Notice kind="error">{error}</Notice>
+        <div className="pr-actions">
+          <Button onClick={props.onBack}>Back</Button>
+        </div>
+      </div>
+    );
+  if (!meta)
+    return (
+      <div className="pr-page" aria-busy="true">
+        <span className="pr-skel pr-skel-title" />
+        <span className="pr-skel pr-skel-text" />
+      </div>
+    );
+
+  const playable = (streams ?? []).filter((s) => s.kind !== "unsupported");
+  const best = playable.find((s) => s.kind === "direct") ?? playable.find((s) => s.kind === "torrent") ?? null;
+  const shown = (streams ?? []).filter((s) => filter === "all" || s.kind === filter);
+  const groups = [...new Set(shown.map((s) => s.addonName))].map((name) => ({ name, items: shown.filter((s) => s.addonName === name) }));
+  const video = meta.videos.find((v) => v.id === videoId);
+  const playLabel = isSeries ? (video ? `Play S${video.season} E${video.episode}` : "Choose an episode") : "Play";
+  const onMac = navigator.userAgent.includes("Mac");
 
   return (
-    <div className="pr-page pr-detail" data-testid="detail">
-      <div className="pr-hero" style={meta.background ? { backgroundImage: `url("${meta.background}")` } : undefined}>
-        <div className="pr-hero-shade">
-          {meta.logo ? <img className="pr-hero-logo" src={meta.logo} alt={meta.name} referrerPolicy="no-referrer" /> : <h1>{meta.name}</h1>}
-          <p className="pr-muted">
-            {[meta.releaseInfo, meta.runtime, meta.imdbRating && `IMDb ${meta.imdbRating}`, meta.genres.slice(0, 3).join(", ")]
-              .filter(Boolean)
-              .join(" · ")}
+    <div className="pr-detail" data-testid="detail">
+      <div className="pr-backdrop" style={meta.background ? { backgroundImage: `url(${JSON.stringify(meta.background)})` } : undefined} aria-hidden="true" />
+      <div className="pr-detail-grid">
+        <div className="pr-detail-main">
+          <button type="button" className="pr-link pr-back" onClick={props.onBack}>‹ Back</button>
+          {meta.logo ? <img className="pr-hero-logo" src={meta.logo} alt={meta.name} referrerPolicy="no-referrer" /> : <h1 className="pr-detail-title">{meta.name}</h1>}
+          <p className="pr-facts">
+            {[meta.releaseInfo, meta.runtime, meta.imdbRating && `IMDb ${meta.imdbRating}`, meta.genres.slice(0, 3).join(", ")].filter(Boolean).join(" · ")}
           </p>
           {meta.description && <p className="pr-desc">{meta.description}</p>}
           <div className="pr-actions">
+            <Button kind="primary" disabled={!best || busy !== ""} onClick={() => best && void play(best)} testId="play-best">
+              ▶ {busy ? "Starting…" : playLabel}
+            </Button>
             <Button onClick={toggleWatch} testId="watchlist-toggle">
-              {inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
+              {inWatchlist ? "✓ In watchlist" : "+ Watchlist"}
             </Button>
           </div>
-        </div>
-      </div>
+          {error && <Notice kind="error">{error}</Notice>}
 
-      {error && <Notice kind="error">{error}</Notice>}
-
-      {isSeries && (
-        <section className="pr-episodes">
-          <div className="pr-seasons">
-            {seasons.map((s) => (
-              <button key={s} type="button" className={s === season ? "pr-tab pr-tab-on" : "pr-tab"} onClick={() => setSeason(s)}>
-                {s === 0 ? "Specials" : `Season ${s}`}
-              </button>
-            ))}
-          </div>
-          <ol className="pr-episode-list">
-            {episodes.map((v) => (
-              <li key={v.id}>
-                <button type="button" className={v.id === videoId ? "pr-episode pr-episode-on" : "pr-episode"} onClick={() => setVideoId(v.id)}>
-                  <span className="pr-ep-no">{v.episode ?? ""}</span>
-                  <span>{v.title || `Episode ${v.episode}`}</span>
-                  {v.released && <span className="pr-muted">{v.released.slice(0, 10)}</span>}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {target && (
-        <section className="pr-streams">
-          <h2>Streams</h2>
-          {streams === null && <p className="pr-muted">Asking add-ons…</p>}
-          {streams && streams.length === 0 && (
-            <Notice>No installed add-on offers a stream for this title. Add-ons that provide streams can be installed under Add-ons.</Notice>
+          {isSeries && (
+            <section className="pr-episodes" aria-label="Episodes">
+              <div className="pr-seg" role="tablist" aria-label="Season">
+                {seasons.map((s) => (
+                  <button key={s} type="button" role="tab" aria-selected={s === season} className={s === season ? "pr-seg-on" : ""} onClick={() => setSeason(s)}>
+                    {s === 0 ? "Specials" : `Season ${s}`}
+                  </button>
+                ))}
+              </div>
+              <ol className="pr-episode-list">
+                {episodes.map((v) => (
+                  <li key={v.id}>
+                    <button
+                      type="button"
+                      className={v.id === videoId ? "pr-episode pr-episode-on" : "pr-episode"}
+                      onClick={() => setVideoId(v.id)}
+                      aria-pressed={v.id === videoId}
+                    >
+                      <span className="pr-ep-no">{v.episode ?? ""}</span>
+                      {v.thumbnail ? <img className="pr-ep-thumb" src={v.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="pr-ep-thumb" />}
+                      <span className="pr-ep-text">
+                        <b>{v.title || `Episode ${v.episode}`}</b>
+                        {v.released && <small>{v.released.slice(0, 10)}</small>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
+        </div>
+
+        <aside className="pr-streams" aria-label="Streams">
+          <header className="pr-section-head">
+            <h2>Streams</h2>
+            <div className="pr-seg" role="tablist" aria-label="Stream kind">
+              {(["all", "direct", "torrent"] as Filter[]).map((f) => (
+                <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? "pr-seg-on" : ""} onClick={() => setFilter(f)}>
+                  {f === "all" ? "All" : f === "direct" ? "Direct" : "Peer-to-peer"}
+                </button>
+              ))}
+            </div>
+          </header>
+          {mpvMissing && (
+            <Notice kind="warn">
+              PlayRight needs mpv to play this.{" "}
+              {onMac ? "Install it with brew install mpv, or put mpv.app in Applications." : "The bundled player is missing; reinstall PlayRight."}{" "}
+              <button type="button" className="pr-link" onClick={() => setMpvMissing(false)}>
+                Check again
+              </button>
+            </Notice>
+          )}
+          {!target && <p className="pr-muted">Choose an episode to see its streams.</p>}
+          {target && streams === null && (
+            <div aria-busy="true">
+              <p className="pr-muted">Asking add-ons…</p>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="pr-skel pr-skel-row" />
+              ))}
+            </div>
+          )}
+          {streams && streams.length === 0 && <Notice>No add-on has a stream for this. Stream add-ons are installed under Add-ons.</Notice>}
           {streamErrors.map((e, i) => (
             <Notice key={i} kind="warn">
               {e.addonName ? `${e.addonName}: ` : ""}
               {e.error}
             </Notice>
           ))}
-          <ul className="pr-stream-list">
-            {streams?.map((s) => (
-              <li key={s.candidateId}>
-                <button
-                  type="button"
-                  className="pr-stream"
-                  disabled={s.kind === "unsupported" || busy !== ""}
-                  onClick={() => play(s)}
-                  title={s.reason ?? undefined}
-                  data-testid="stream"
-                >
-                  <span className={`pr-kind pr-kind-${s.kind}`}>{s.kind === "torrent" ? "P2P" : s.kind === "external" ? "Browser" : s.kind === "direct" ? "Play" : "—"}</span>
-                  <span className="pr-stream-text">
-                    <strong>{s.name || s.addonName}</strong>
-                    <span className="pr-muted">{s.title || s.reason || s.addonName}</span>
-                  </span>
-                  {busy === s.candidateId && <span className="pr-muted">Starting…</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {groups.map((g) => (
+            <section key={g.name} className="pr-stream-group">
+              <h3>{g.name}</h3>
+              <ul className="pr-stream-list">
+                {g.items.map((s) => (
+                  <li key={s.candidateId}>
+                    <button type="button" className="pr-stream" disabled={s.kind === "unsupported" || busy !== ""} onClick={() => play(s)} data-testid="stream">
+                      <span className={`pr-kind pr-kind-${s.kind}`}>{KIND_LABEL[s.kind]}</span>
+                      <span className="pr-stream-text">
+                        <strong>{s.name || s.addonName}</strong>
+                        <span className="pr-muted">{s.kind === "unsupported" ? s.reason || "Not playable here" : s.title || s.addonName}</span>
+                      </span>
+                      {busy === s.candidateId && <span className="pr-muted">Starting…</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </aside>
+      </div>
 
       {consentFor && (
         <Modal title="Peer-to-peer streaming" onClose={() => setConsentFor(null)}>
