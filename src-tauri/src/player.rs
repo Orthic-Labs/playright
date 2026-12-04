@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::services_hub::{Services, MAIN};
+use crate::{locked, note};
 
 pub const PLAYER_EVENT: &str = "player-state";
 /// Progress is checkpointed at pause, seek, stop and at most this often while playing.
@@ -145,7 +146,7 @@ impl Player {
     }
 
     pub fn view(&self) -> PlayerView {
-        let guard = self.active.lock().unwrap();
+        let guard = locked(&self.active);
         match guard.as_ref() {
             Some(a) => PlayerView {
                 active: true,
@@ -165,7 +166,10 @@ impl Player {
     }
 
     fn emit(&self) {
-        let _ = self.app.emit_to(MAIN, PLAYER_EVENT, self.view());
+        note(
+            "emit player state",
+            self.app.emit_to(MAIN, PLAYER_EVENT, self.view()),
+        );
     }
 
     pub fn set_consent(&self, granted: bool) -> Result<(), String> {
@@ -177,8 +181,10 @@ impl Player {
             rightkit_fs::atomic_write_private(&self.consent_file, b"granted")
                 .map_err(|e| e.to_string())
         } else {
-            let _ = std::fs::remove_file(&self.consent_file);
-            Ok(())
+            match std::fs::remove_file(&self.consent_file) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+                _ => Ok(()),
+            }
         }
     }
 
@@ -189,14 +195,12 @@ impl Player {
     /// A local file the person picked in the native dialog, named by an opaque id from now on.
     pub fn grant_file(&self, path: PathBuf) -> String {
         let id = format!("file-{}", self.file_seq.fetch_add(1, Ordering::SeqCst));
-        self.files.lock().unwrap().insert(id.clone(), path);
+        locked(&self.files).insert(id.clone(), path);
         id
     }
 
     pub fn file_name(&self, id: &str) -> Option<String> {
-        self.files
-            .lock()
-            .unwrap()
+        locked(&self.files)
             .get(id)
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
@@ -282,10 +286,7 @@ impl Player {
     }
 
     pub async fn play_file(&self, file_id: &str, resume: Option<f64>) -> Result<Value, String> {
-        let path = self
-            .files
-            .lock()
-            .unwrap()
+        let path = locked(&self.files)
             .get(file_id)
             .cloned()
             .ok_or("unknown file")?;
@@ -320,7 +321,7 @@ impl Player {
         }
         // One native player: a new title replaces the current one in the same helper.
         let previous_lease = {
-            let mut guard = self.active.lock().unwrap();
+            let mut guard = locked(&self.active);
             match guard.as_mut() {
                 Some(a) if a.mpv.is_alive() => {
                     a.media = media.clone();
@@ -336,9 +337,12 @@ impl Player {
         if let Some(l) = previous_lease {
             self.streams.revoke(&l);
         }
-        let running = self.active.lock().unwrap().is_some();
+        let running = locked(&self.active).is_some();
         if !running {
-            let binary = find_mpv(&[sidecar("mpv")]).ok_or(MPV_MISSING)?;
+            let path = playright_env::value("PATH");
+            let program_files = playright_env::value("ProgramFiles");
+            let binary = find_mpv(&[sidecar("mpv")], path.as_deref(), program_files.as_deref())
+                .ok_or(MPV_MISSING)?;
             let wid = self.surface_handle();
             let app = self.app.clone();
             let mpv = Mpv::start(
@@ -351,7 +355,7 @@ impl Player {
                 move |state| on_state(&app, state),
             )
             .map_err(|e| e.to_string())?;
-            *self.active.lock().unwrap() = Some(Active {
+            *locked(&self.active) = Some(Active {
                 mpv,
                 lease,
                 media: media.clone(),
@@ -360,7 +364,7 @@ impl Player {
             });
         }
         let loaded = {
-            let guard = self.active.lock().unwrap();
+            let guard = locked(&self.active);
             guard
                 .as_ref()
                 .map(|a| a.mpv.load(&source, resume.filter(|s| *s > 5.0)))
@@ -378,10 +382,16 @@ impl Player {
 
     #[cfg(windows)]
     fn surface_handle(&self) -> Option<i64> {
-        let mut guard = self.surface.lock().unwrap();
+        let mut guard = locked(&self.surface);
         if guard.is_none() {
-            *guard = crate::video_surface::Surface::create(&self.app).ok();
-            if let (Some(s), Some(r)) = (guard.as_ref(), *self.video_rect.lock().unwrap()) {
+            *guard = match crate::video_surface::Surface::create(&self.app) {
+                Ok(surface) => Some(surface),
+                Err(e) => {
+                    eprintln!("playright: video surface: {e}");
+                    None
+                }
+            };
+            if let (Some(s), Some(r)) = (guard.as_ref(), *locked(&self.video_rect)) {
                 s.set_rect(&self.app, r);
             }
         }
@@ -395,9 +405,9 @@ impl Player {
 
     /// The UI reports where the video goes (window logical pixels). Windows embeds mpv there.
     pub fn set_video_rect(&self, rect: rightkit_content_views::Rect) {
-        *self.video_rect.lock().unwrap() = Some(rect);
+        *locked(&self.video_rect) = Some(rect);
         #[cfg(windows)]
-        if let Some(s) = self.surface.lock().unwrap().as_ref() {
+        if let Some(s) = locked(&self.surface).as_ref() {
             s.set_rect(&self.app, rect);
         }
         #[cfg(not(windows))]
@@ -405,7 +415,7 @@ impl Player {
     }
 
     pub fn control(&self, action: ControlAction) -> Result<(), String> {
-        let guard = self.active.lock().unwrap();
+        let guard = locked(&self.active);
         let a = guard.as_ref().ok_or("nothing is playing")?;
         a.mpv.control(action.into()).map_err(|e| e.to_string())
     }
@@ -421,7 +431,7 @@ impl Player {
     }
 
     fn stop_inner(&self, notify_hub: bool) {
-        let taken = self.active.lock().unwrap().take();
+        let taken = locked(&self.active).take();
         if let Some(a) = taken {
             checkpoint(&self.app, &a.media, &a.mpv.state());
             if let Some(l) = &a.lease {
@@ -430,7 +440,7 @@ impl Player {
             a.mpv.stop();
         }
         #[cfg(windows)]
-        if let Some(s) = self.surface.lock().unwrap().take() {
+        if let Some(s) = locked(&self.surface).take() {
             s.destroy(&self.app);
         }
         crate::media_session::clear(&self.app);
@@ -455,7 +465,7 @@ fn on_state(app: &AppHandle, state: PlayerState) {
     };
     let mut ended = false;
     {
-        let mut guard = player.active.lock().unwrap();
+        let mut guard = locked(&player.active);
         if let Some(a) = guard.as_mut() {
             let paused = matches!(state.status, Status::Paused);
             let due = a.last_checkpoint.elapsed() >= CHECKPOINT;
@@ -468,15 +478,15 @@ fn on_state(app: &AppHandle, state: PlayerState) {
             ended = matches!(state.status, Status::Ended | Status::Error) || !a.mpv.is_alive();
         }
     }
-    let _ = app.emit_to(MAIN, PLAYER_EVENT, player.view());
+    note(
+        "emit player state",
+        app.emit_to(MAIN, PLAYER_EVENT, player.view()),
+    );
     if ended {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Some(p) = app.try_state::<Player>() {
-                let still_ended = p
-                    .active
-                    .lock()
-                    .unwrap()
+                let still_ended = locked(&p.active)
                     .as_ref()
                     .map(|a| !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error))
                     .unwrap_or(false);
@@ -507,6 +517,9 @@ fn checkpoint(app: &AppHandle, media: &MediaRef, state: &PlayerState) {
     });
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let _ = crate::engine_request(&app, "progress.save", body).await;
+        note(
+            "save progress",
+            crate::engine_request(&app, "progress.save", body).await,
+        );
     });
 }

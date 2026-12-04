@@ -178,7 +178,7 @@ impl Library {
             ));
         }
         let title = opt_text(input, "title").map(|t| t.chars().take(300).collect::<String>());
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         // Re-opening the same page moves it to the top instead of adding a duplicate.
         conn.execute(
             "DELETE FROM history WHERE service_id = ?1 AND url = ?2",
@@ -201,7 +201,7 @@ impl Library {
     /// `{ items: [{ serviceId, url, title?, openedAt }] }`, newest first.
     pub fn history(&self, limit: Option<u64>) -> Result<Value> {
         let limit = limit.unwrap_or(30).clamp(1, HISTORY_CAP as u64) as i64;
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         let mut stmt = conn
             .prepare("SELECT service_id, url, title, opened_at FROM history ORDER BY opened_at DESC, id DESC LIMIT ?1")
             .map_err(db_err)?;
@@ -228,8 +228,7 @@ impl Library {
         let kind = req_text(input, "type", 32)?;
         let name = req_text(input, "name", 300)?;
         self.conn
-            .lock()
-            .unwrap()
+            .lock().unwrap_or_else(|p| p.into_inner())
             .execute(
                 "INSERT INTO watchlist (id, type, name, poster, added_at) VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(id) DO UPDATE SET type = excluded.type, name = excluded.name, poster = excluded.poster",
@@ -242,7 +241,7 @@ impl Library {
     pub fn watchlist_remove(&self, id: &str) -> Result<()> {
         self.conn
             .lock()
-            .unwrap()
+            .unwrap_or_else(|p| p.into_inner())
             .execute("DELETE FROM watchlist WHERE id = ?1", params![id])
             .map_err(db_err)?;
         Ok(())
@@ -250,7 +249,7 @@ impl Library {
 
     /// `{ items: [{ id, type, name, poster?, addedAt }] }`, newest first.
     pub fn watchlist(&self) -> Result<Value> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         let mut stmt = conn
             .prepare(
                 "SELECT id, type, name, poster, added_at FROM watchlist ORDER BY added_at DESC",
@@ -295,8 +294,7 @@ impl Library {
             ));
         }
         self.conn
-            .lock()
-            .unwrap()
+            .lock().unwrap_or_else(|p| p.into_inner())
             .execute(
                 "INSERT INTO progress (media_id, video_id, type, name, poster, position_sec, duration_sec, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -313,8 +311,7 @@ impl Library {
     pub fn resume_position(&self, media_id: &str, video_id: Option<&str>) -> Result<Option<f64>> {
         let row: Option<(f64, f64)> = self
             .conn
-            .lock()
-            .unwrap()
+            .lock().unwrap_or_else(|p| p.into_inner())
             .query_row(
                 "SELECT position_sec, duration_sec FROM progress WHERE media_id = ?1 AND video_id = ?2",
                 params![media_id, video_id.unwrap_or("")],
@@ -327,7 +324,7 @@ impl Library {
 
     /// Continue watching: unfinished items, newest first, one per title.
     pub fn progress(&self) -> Result<Value> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         let mut stmt = conn
             .prepare(
                 "SELECT media_id, video_id, type, name, poster, position_sec, duration_sec, updated_at
@@ -371,12 +368,14 @@ impl Library {
 
     fn tmdb_key(&self) -> Option<String> {
         let store = self.credentials.as_ref()?;
-        let secret = store.get(TMDB_ACCOUNT).ok()??;
-        secret
-            .expose_str()
-            .ok()
-            .map(str::to_owned)
-            .filter(|s| !s.is_empty())
+        // An unreadable or empty key means TMDB is not configured; the status call reports it as such.
+        let Ok(Some(secret)) = store.get(TMDB_ACCOUNT) else {
+            return None;
+        };
+        let Ok(text) = secret.expose_str() else {
+            return None;
+        };
+        Some(text.to_owned()).filter(|s| !s.is_empty())
     }
 
     pub fn tmdb_status(&self) -> Value {
@@ -485,7 +484,14 @@ impl Library {
                         scope.spawn(move || (id.clone(), self.providers_for(key, id, kind, region)))
                     })
                     .collect();
-                handles.into_iter().filter_map(|h| h.join().ok()).collect()
+                handles
+                    .into_iter()
+                    .filter_map(|h| match h.join() {
+                        Ok(found) => Some(found),
+                        // A panicking lookup contributes no providers; the catalogue results are unaffected.
+                        Err(_panic) => None,
+                    })
+                    .collect()
             });
             for (id, offers) in found {
                 if !offers.is_empty() {

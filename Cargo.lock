@@ -4138,6 +4138,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "playright"
 version = "0.1.0"
 dependencies = [
+ "playright-env",
  "playright-protocol",
  "rfd",
  "rightkit-app-settings",
@@ -4168,7 +4169,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "url",
- "windows-sys 0.61.2",
+ "win-surface",
 ]
 
 [[package]]
@@ -4188,6 +4189,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "playright-env"
+version = "0.1.0"
+
+[[package]]
 name = "playright-protocol"
 version = "0.1.0"
 dependencies = [
@@ -4203,6 +4208,7 @@ dependencies = [
  "anyhow",
  "getrandom 0.3.4",
  "librqbit",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "tempfile",
@@ -5029,6 +5035,7 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "rightkit-child-process",
+ "rightkit-fs",
  "serde",
  "serde_json",
  "tempfile",
@@ -7420,6 +7427,13 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
  "windows-core 0.62.2",
+]
+
+[[package]]
+name = "win-surface"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

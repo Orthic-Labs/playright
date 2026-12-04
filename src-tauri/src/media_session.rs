@@ -11,6 +11,7 @@ use rightkit_now_playing::{Artwork, Command, Config, NowPlaying, State, Track};
 use tauri::{AppHandle, Manager};
 
 use crate::player::{ControlAction, MediaRef, Player};
+use crate::{locked, note};
 
 #[derive(Default)]
 pub struct MediaSession(Mutex<Option<NowPlaying>>);
@@ -51,7 +52,7 @@ fn register(app: &AppHandle) -> Option<NowPlaying> {
             _ => None,
         };
         if let (Some(action), Some(p)) = (action, handler_app.try_state::<Player>()) {
-            let _ = p.control(action);
+            note("media key", p.control(action));
         }
     })
     .ok()
@@ -61,20 +62,23 @@ pub fn set_track(app: &AppHandle, media: &MediaRef) {
     let Some(session) = app.try_state::<MediaSession>() else {
         return;
     };
-    let mut guard = session.0.lock().unwrap_or_else(|p| p.into_inner());
+    let mut guard = locked(&session.0);
     if guard.is_none() {
         *guard = register(app);
     }
     if let Some(np) = guard.as_mut() {
-        let _ = np.set_track(&Track {
-            title: Some(media.name.clone()),
-            artwork: media
-                .poster
-                .as_ref()
-                .filter(|p| p.starts_with("https://"))
-                .map(|p| Artwork::Url(p.clone())),
-            ..Track::default()
-        });
+        note(
+            "media tile track",
+            np.set_track(&Track {
+                title: Some(media.name.clone()),
+                artwork: media
+                    .poster
+                    .as_ref()
+                    .filter(|p| p.starts_with("https://"))
+                    .map(|p| Artwork::Url(p.clone())),
+                ..Track::default()
+            }),
+        );
     }
 }
 
@@ -82,7 +86,7 @@ pub fn set_state(app: &AppHandle, state: &PlayerState) {
     let Some(session) = app.try_state::<MediaSession>() else {
         return;
     };
-    let mut guard = session.0.lock().unwrap_or_else(|p| p.into_inner());
+    let mut guard = locked(&session.0);
     if let Some(np) = guard.as_mut() {
         let position = Some(Duration::from_secs_f64(state.position.max(0.0)));
         let s = match state.status {
@@ -90,12 +94,12 @@ pub fn set_state(app: &AppHandle, state: &PlayerState) {
             Status::Paused => State::Paused { position },
             _ => State::Stopped,
         };
-        let _ = np.set_state(s);
+        note("media tile state", np.set_state(s));
     }
 }
 
 pub fn clear(app: &AppHandle) {
     if let Some(session) = app.try_state::<MediaSession>() {
-        session.0.lock().unwrap_or_else(|p| p.into_inner()).take();
+        locked(&session.0).take();
     }
 }

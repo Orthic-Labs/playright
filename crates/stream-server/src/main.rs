@@ -231,19 +231,41 @@ async fn write_line(out: &Arc<Mutex<tokio::io::Stdout>>, value: Value) {
     let mut line = value.to_string();
     line.push('\n');
     let mut out = out.lock().await;
-    let _ = out.write_all(line.as_bytes()).await;
-    let _ = out.flush().await;
+    let written = match out.write_all(line.as_bytes()).await {
+        Ok(()) => out.flush().await,
+        Err(e) => Err(e),
+    };
+    if let Err(e) = written {
+        eprintln!("stream-server: could not write an answer: {e}");
+    }
+}
+
+/// Removes one entry of the cache. A directory tree goes through `rightkit_fs`, and any part of it that is kept
+/// (a child that could not be removed) is an error, not a silent success.
+fn remove_entry(path: &Path) -> anyhow::Result<()> {
+    if path.is_dir() {
+        let report = rightkit_fs::remove_tree(path, &rightkit_fs::RemoveOptions::new())
+            .with_context(|| format!("remove {}", path.display()))?;
+        if report.retained > 0 {
+            bail!(
+                "{} entries kept in {}: could not remove them",
+                report.retained,
+                path.display()
+            );
+        }
+        Ok(())
+    } else {
+        std::fs::remove_file(path).with_context(|| format!("remove {}", path.display()))
+    }
 }
 
 fn clear_dir(dir: &Path) {
-    if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let _ = if path.is_dir() {
-                std::fs::remove_dir_all(&path)
-            } else {
-                std::fs::remove_file(&path)
-            };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if let Err(e) = remove_entry(&entry.path()) {
+            eprintln!("stream-server: could not clear the cache: {e:#}");
         }
     }
 }
@@ -411,12 +433,16 @@ async fn delete_torrent(state: &Arc<State>, info_hash: &str) {
     ) else {
         return;
     };
-    let _ = session.delete(id.into(), true).await;
+    if let Err(e) = session.delete(id.into(), true).await {
+        eprintln!("stream-server: could not delete a torrent: {e:#}");
+    }
 }
 
 async fn delete_torrent_handle(state: &Arc<State>, handle: &Handle) {
     if let Some(session) = state.session.get() {
-        let _ = session.delete(handle.info_hash().into(), true).await;
+        if let Err(e) = session.delete(handle.info_hash().into(), true).await {
+            eprintln!("stream-server: could not delete a torrent: {e:#}");
+        }
     }
 }
 
@@ -438,7 +464,9 @@ async fn serve_http(listener: TcpListener, state: Arc<State>) {
         };
         let state = state.clone();
         tokio::spawn(async move {
-            let _ = handle_connection(socket, &state).await;
+            if let Err(e) = handle_connection(socket, &state).await {
+                eprintln!("stream-server: connection ended with an error: {e:#}");
+            }
             drop(permit);
         });
     }
@@ -676,7 +704,7 @@ async fn handle_connection(mut socket: TcpStream, state: &Arc<State>) -> anyhow:
     stream.seek(SeekFrom::Start(start)).await?;
     let mut body = stream.take(count);
     tokio::io::copy(&mut body, &mut socket).await?;
-    socket.shutdown().await.ok();
+    socket.shutdown().await?;
     Ok(())
 }
 

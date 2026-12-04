@@ -37,7 +37,10 @@ pub fn plugin() -> TauriPlugin<Wry> {
             match nav.decide(url) {
                 NavDecision::Allow => true,
                 NavDecision::External { url } => {
-                    let _ = rightkit_tauri_shell::opener::open_checked(&SystemOpener, &url);
+                    crate::note(
+                        "open link",
+                        rightkit_tauri_shell::opener::open_checked(&SystemOpener, &url),
+                    );
                     false
                 }
                 NavDecision::Block => false,

@@ -155,7 +155,11 @@ fn run_bounded<T: Send, R: Send>(jobs: Vec<T>, work: impl Fn(T) -> R + Sync) -> 
                 .collect();
             handles
                 .into_iter()
-                .map(|h| h.join().expect("catalogue worker panicked"))
+                // A panicking worker is a bug in the engine, not an add-on answer: it propagates as before.
+                .map(|h| match h.join() {
+                    Ok(result) => result,
+                    Err(panic) => std::panic::resume_unwind(panic),
+                })
                 .collect()
         });
         out.extend(results);
@@ -163,10 +167,11 @@ fn run_bounded<T: Send, R: Send>(jobs: Vec<T>, work: impl Fn(T) -> R + Sync) -> 
     out
 }
 
-fn random_id() -> String {
+fn random_id() -> Result<String> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("OS random source");
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    getrandom::fill(&mut bytes)
+        .map_err(|e| StremioError::new("random_unavailable", format!("OS random source: {e}")))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 impl Stremio {
@@ -186,7 +191,12 @@ impl Stremio {
     }
 
     fn ensure_default_addons(&self) -> Result<()> {
-        if !self.addons.lock().unwrap().is_empty() {
+        if !self
+            .addons
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_empty()
+        {
             return Ok(());
         }
         let manifest = block_on(transport(&CINEMETA_URL).manifest())?;
@@ -198,7 +208,7 @@ impl Stremio {
                 protected: false,
             },
         };
-        let mut addons = self.addons.lock().unwrap();
+        let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
         if addons.is_empty() {
             addons.push(descriptor);
             store_set(ADDONS_KEY, Some(&*addons))?;
@@ -208,7 +218,11 @@ impl Stremio {
 
     fn installed(&self) -> Result<Vec<Descriptor>> {
         self.ensure_default_addons()?;
-        Ok(self.addons.lock().unwrap().clone())
+        Ok(self
+            .addons
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone())
     }
 
     /// `{ addons: Addon[] }`
@@ -227,7 +241,7 @@ impl Stremio {
             flags: DescriptorFlags::default(),
         };
         let view = map::addon(&descriptor);
-        let mut addons = self.addons.lock().unwrap();
+        let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
         match addons.iter_mut().find(|d| d.transport_url == url) {
             Some(existing) => existing.manifest = descriptor.manifest,
             None => addons.push(descriptor),
@@ -238,7 +252,7 @@ impl Stremio {
 
     pub fn remove_addon(&self, transport_url: &str) -> Result<()> {
         let url = parse_transport_url(transport_url)?;
-        let mut addons = self.addons.lock().unwrap();
+        let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(d) = addons.iter().find(|d| d.transport_url == url) {
             if d.flags.protected {
                 return Err(StremioError::new(
@@ -424,10 +438,11 @@ impl Stremio {
             .collect();
         let results = run_bounded(jobs, |(url, name)| {
             let streams = match block_on(transport(&url).resource(&path)) {
-                Ok(ResourceResponse::Streams { streams }) => Ok(streams
+                // A stream that cannot be serialised fails this add-on's list, reported in `errors`, not silently dropped.
+                Ok(ResourceResponse::Streams { streams }) => streams
                     .into_iter()
-                    .filter_map(|s| serde_json::to_value(s).ok())
-                    .collect::<Vec<_>>()),
+                    .map(|s| serde_json::to_value(s).map_err(|e| e.to_string()))
+                    .collect::<std::result::Result<Vec<_>, String>>(),
                 Ok(_) => Err("the add-on answered with something other than streams".to_owned()),
                 Err(e) => Err(e.message()),
             };
@@ -435,13 +450,13 @@ impl Stremio {
         });
         let mut out = Vec::new();
         let mut errors = Vec::new();
-        let mut table = self.candidates.lock().unwrap();
+        let mut table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
         for (addon_name, result) in results {
             match result {
                 Ok(streams) => {
                     for raw in streams {
                         let candidate = classify_stream(&raw);
-                        let candidate_id = random_id();
+                        let candidate_id = random_id()?;
                         out.push(map::candidate_view(
                             &candidate_id,
                             &addon_name,
@@ -464,7 +479,7 @@ impl Stremio {
     /// What a candidate plays: `direct` (a URL for the native player), `torrent` (for the stream server) or
     /// `external` (for the browser). Unsupported candidates are refused.
     pub fn resolve(&self, candidate_id: &str) -> Result<Value> {
-        let table = self.candidates.lock().unwrap();
+        let table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
         let candidate = table.get(candidate_id).ok_or_else(|| {
             StremioError::new(
                 "unknown_candidate",
@@ -493,7 +508,7 @@ impl Stremio {
     // ---- account -------------------------------------------------------------------------------------------
 
     pub fn account_status(&self) -> Value {
-        match &*self.account.lock().unwrap() {
+        match &*self.account.lock().unwrap_or_else(|p| p.into_inner()) {
             Some(a) => json!({ "signedIn": true, "email": a.email }),
             None => json!({ "signedIn": false }),
         }
@@ -522,25 +537,39 @@ impl Stremio {
             email: auth.user.email.clone(),
         };
         store_set(ACCOUNT_KEY, Some(&account))?;
-        *self.account.lock().unwrap() = Some(account.clone());
-        // The account's add-ons replace the local list when it has any; a failure here leaves sign-in in place.
-        let _ = self.pull_addons(&account);
-        Ok(json!({ "signedIn": true, "email": account.email }))
+        *self.account.lock().unwrap_or_else(|p| p.into_inner()) = Some(account.clone());
+        // The account's add-ons replace the local list when it has any. A failed pull leaves sign-in in place and is
+        // reported as `addonSyncError` so the app can say why the list did not change.
+        let mut signed_in = json!({ "signedIn": true, "email": account.email });
+        if let Err(e) = self.pull_addons(&account) {
+            signed_in["addonSyncError"] = Value::String(e.to_string());
+        }
+        Ok(signed_in)
     }
 
     pub fn logout(&self) -> Result<Value> {
-        let account = self.account.lock().unwrap().take();
+        let account = self
+            .account
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
+        let mut out = json!({ "signedIn": false });
         if let Some(account) = account {
             let request = APIRequest::Logout {
                 auth_key: AuthKey(account.auth_key),
             };
-            // Best effort: the local session ends even if the server cannot be reached.
-            let _: std::result::Result<APIResult<Value>, _> =
+            // Best effort: the local session ends even if the server cannot be reached. The server's answer is
+            // reported as `serverSignedOut` rather than dropped.
+            let outcome: std::result::Result<APIResult<Value>, EnvError> =
                 block_on(fetch_api::<DesktopEnv, _, _, _>(&request));
+            out["serverSignedOut"] = Value::Bool(match outcome {
+                Ok(result) => result.into_result().is_ok(),
+                Err(_) => false,
+            });
         }
         store_set::<Account>(ACCOUNT_KEY, None)?;
         store_set::<Vec<Value>>(LIBRARY_KEY, None)?;
-        Ok(json!({ "signedIn": false }))
+        Ok(out)
     }
 
     fn pull_addons(&self, account: &Account) -> Result<()> {
@@ -556,7 +585,7 @@ impl Stremio {
         if collection.addons.is_empty() {
             return Ok(());
         }
-        let mut addons = self.addons.lock().unwrap();
+        let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
         *addons = collection.addons;
         store_set(ADDONS_KEY, Some(&*addons))
     }
@@ -564,7 +593,11 @@ impl Stremio {
     /// `{ items: LibraryItem[] }`: the account's library, fetched when signed in, else the last copy (empty when
     /// signed out). Removed and temporary items are left out.
     pub fn library(&self) -> Result<Value> {
-        let account = self.account.lock().unwrap().clone();
+        let account = self
+            .account
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
         let Some(account) = account else {
             return Ok(json!({ "items": [] }));
         };
@@ -630,8 +663,8 @@ mod tests {
     // rk-test: pure
     #[test]
     fn candidate_ids_are_opaque() {
-        let a = random_id();
+        let a = random_id().expect("OS random source");
         assert_eq!(a.len(), 32);
-        assert_ne!(a, random_id());
+        assert_ne!(a, random_id().expect("OS random source"));
     }
 }

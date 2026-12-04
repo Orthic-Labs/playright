@@ -17,7 +17,7 @@ pub mod services_hub;
 pub mod video_surface;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use playright_protocol::app_data_root;
@@ -30,6 +30,18 @@ use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
 use serde_json::Value;
 use tauri::{Listener, Manager};
+
+/// Lock a mutex; a poisoned lock still holds consistent state for this app, so keep going with it.
+pub(crate) fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Report a result this boundary cannot propagate (an event nobody listens to, a best-effort cleanup).
+pub(crate) fn note<T, E: std::fmt::Display>(what: &str, result: Result<T, E>) {
+    if let Err(e) = result {
+        eprintln!("playright: {what}: {e}");
+    }
+}
 
 /// Sidecar binary name: `bundle.externalBin` is `binaries/playright-engine`.
 const ENGINE_BIN: &str = "playright-engine";
@@ -178,7 +190,10 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
     match id {
         TRAY_PLAY_PAUSE => {
             if let Some(p) = app.try_state::<player::Player>() {
-                let _ = p.control(player::ControlAction::TogglePause);
+                note(
+                    "tray play/pause",
+                    p.control(player::ControlAction::TogglePause),
+                );
             }
         }
         TRAY_STOP => {
@@ -198,7 +213,7 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
                     .map(|s| s.id)
                     .collect();
                 for id in playing {
-                    let _ = services.close(&app, &id).await;
+                    note("tray stop music", services.close(&app, &id).await);
                 }
             });
         }
@@ -206,9 +221,9 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
     }
 }
 
-pub fn run() {
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // The release-or-test decision comes first (inside app_data_root), before any store, log or credential opens.
-    let data_root = app_data_root().expect("PlayRight data root");
+    let data_root = app_data_root()?;
     install_process_hook(
         ProcessKind::Window,
         CrashConfig::new(
@@ -235,11 +250,10 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(shell)
         .plugin(main_guard::plugin());
-    let store = credential_store().expect("credential store");
-    let device = device_service(store.clone()).expect("device identity store");
+    let store = credential_store()?;
+    let device = device_service(store.clone())?;
     let license = services::license_setup(services::LICENSE.as_ref(), store, &data_root)
-        .and_then(|setup| services::license_client(setup, device.clone()))
-        .expect("licence client");
+        .and_then(|setup| services::license_client(setup, device.clone()))?;
     builder
         .plugin(rightkit_control::builder::<tauri::Wry>("playright").build())
         .plugin(tauri_plugin_os::init())
@@ -301,8 +315,7 @@ pub fn run() {
             commands::stream_consent,
             commands::stream_consent_status,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building PlayRight")
+        .build(tauri::generate_context!())?
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(p) = app.try_state::<player::Player>() {
@@ -316,4 +329,5 @@ pub fn run() {
                 }
             }
         });
+    Ok(())
 }

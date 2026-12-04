@@ -22,14 +22,15 @@ use tokio::sync::Notify;
 use url::Url;
 
 use crate::player::Player;
+use crate::{locked, note};
 
 pub const MAIN: &str = "main";
 pub const STATE_EVENT: &str = "service-states";
 const SERVICES_JSON: &str = include_str!("../resources/services.json");
 
 /// The registry this app ships. Invalid configuration is a startup failure, which is the right time.
-pub fn registry() -> Registry {
-    Registry::parse(SERVICES_JSON).unwrap_or_else(|e| panic!("{e}"))
+pub fn registry() -> Result<Registry, String> {
+    Registry::parse(SERVICES_JSON).map_err(|e| e.to_string())
 }
 
 pub struct Services {
@@ -124,7 +125,7 @@ impl Services {
         let profiles_dir = data_root.join("profiles");
         rightkit_fs::ensure_private_dir(&profiles_dir).map_err(|e| e.to_string())?;
         let last_urls_file = data_root.join("shell").join("last-places.json");
-        let mut hub = Hub::new(registry());
+        let mut hub = Hub::new(registry()?);
         if let Ok(text) = std::fs::read_to_string(&last_urls_file) {
             if let Ok(map) =
                 serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text)
@@ -140,7 +141,7 @@ impl Services {
         let hooks = ViewHooks {
             on_off_list: Arc::new(move |key, url| {
                 let services = off_app.state::<Services>();
-                let fresh = services.hub.lock().unwrap().note_off_list(key, url);
+                let fresh = locked(&services.hub).note_off_list(key, url);
                 if fresh {
                     services.emit(&off_app);
                 }
@@ -162,21 +163,22 @@ impl Services {
     }
 
     pub fn infos(&self) -> Vec<ServiceInfo> {
-        self.hub.lock().unwrap().infos()
+        locked(&self.hub).infos()
     }
 
     pub fn snapshot(&self) -> HubState {
-        self.hub.lock().unwrap().snapshot(Instant::now())
+        locked(&self.hub).snapshot(Instant::now())
     }
 
     pub fn emit(&self, app: &AppHandle) {
-        let _ = app.emit_to(MAIN, STATE_EVENT, self.snapshot());
+        note(
+            "emit service states",
+            app.emit_to(MAIN, STATE_EVENT, self.snapshot()),
+        );
     }
 
     pub fn service(&self, id: &str) -> Result<Service, String> {
-        self.hub
-            .lock()
-            .unwrap()
+        locked(&self.hub)
             .registry()
             .get(id)
             .cloned()
@@ -185,7 +187,7 @@ impl Services {
 
     fn rect(&self) -> Result<Rect, String> {
         let (w, h) = self.views.parent_size()?;
-        let rect = self.rect.lock().unwrap().unwrap_or(Rect {
+        let rect = locked(&self.rect).unwrap_or(Rect {
             x: 72.0,
             y: 48.0,
             width: w - 72.0,
@@ -202,7 +204,7 @@ impl Services {
     ) -> Result<T, String> {
         let rect = self.rect()?;
         let player = app.try_state::<Player>();
-        let mut hub = self.hub.lock().unwrap();
+        let mut hub = locked(&self.hub);
         let policy = hub.registry().defaults.navigation_policy;
         let mut host = Host {
             views: &self.views,
@@ -221,19 +223,19 @@ impl Services {
     }
 
     fn persist_places(&self) {
-        let map: std::collections::BTreeMap<String, String> = self
-            .hub
-            .lock()
-            .unwrap()
+        let map: std::collections::BTreeMap<String, String> = locked(&self.hub)
             .last_urls()
             .into_iter()
             .map(|(k, v)| (k, v.to_string()))
             .collect();
         if let Ok(bytes) = serde_json::to_vec(&map) {
             if let Some(dir) = self.last_urls_file.parent() {
-                let _ = rightkit_fs::ensure_private_dir(dir);
+                note("create places folder", rightkit_fs::ensure_private_dir(dir));
             }
-            let _ = rightkit_fs::atomic_write_private(&self.last_urls_file, &bytes);
+            note(
+                "save last places",
+                rightkit_fs::atomic_write_private(&self.last_urls_file, &bytes),
+            );
         }
     }
 
@@ -245,7 +247,7 @@ impl Services {
     ) -> Result<Opened, String> {
         let svc = self.service(id)?;
         if svc.backend == Backend::External {
-            open_in_browser(app, &svc.home_url())?;
+            open_in_browser(app, &svc.home_url()?)?;
             return Ok(Opened::External);
         }
         let _op = self.ops.lock().await;
@@ -278,7 +280,7 @@ impl Services {
         let now = Instant::now();
         let rect = self.rect()?;
         let result = {
-            let mut hub = self.hub.lock().unwrap();
+            let mut hub = locked(&self.hub);
             let policy = hub.registry().defaults.navigation_policy;
             let mut host = Host {
                 views: &self.views,
@@ -294,7 +296,7 @@ impl Services {
     }
 
     pub fn native_ended(&self, app: &AppHandle) {
-        self.hub.lock().unwrap().native_ended();
+        locked(&self.hub).native_ended();
         self.emit(app);
     }
 
@@ -305,7 +307,7 @@ impl Services {
             Action::Back => self.views.back(id),
             Action::Forward => self.views.forward(id),
             Action::Reload => self.views.reload(id),
-            Action::Home => self.views.navigate(id, &svc.home_url()),
+            Action::Home => self.views.navigate(id, &svc.home_url()?),
         }
     }
 
@@ -333,8 +335,12 @@ impl Services {
             .views
             .current_url(id)
             .and_then(|u| svc.safe_url(&u))
-            .or_else(|| self.hub.lock().unwrap().remembered(id).cloned());
-        open_in_browser(app, &current.unwrap_or_else(|| svc.home_url()))?;
+            .or_else(|| locked(&self.hub).remembered(id).cloned());
+        let target = match current {
+            Some(url) => url,
+            None => svc.home_url()?,
+        };
+        open_in_browser(app, &target)?;
         self.close(app, id).await
     }
 
@@ -352,9 +358,9 @@ impl Services {
 
     /// The UI reports where its content area is. The visible service follows it.
     pub fn set_rect(&self, rect: Rect) -> Result<(), String> {
-        *self.rect.lock().unwrap() = Some(rect);
+        *locked(&self.rect) = Some(rect);
         let rect = self.rect()?;
-        let active = self.hub.lock().unwrap().active().map(str::to_owned);
+        let active = locked(&self.hub).active().map(str::to_owned);
         if let Some(id) = active {
             if !self.overlay.load(Ordering::SeqCst) {
                 self.views.set_rect(&id, rect)?;
@@ -370,7 +376,7 @@ impl Services {
         if was == open {
             return Ok(());
         }
-        let active = self.hub.lock().unwrap().active().map(str::to_owned);
+        let active = locked(&self.hub).active().map(str::to_owned);
         if let Some(id) = active {
             if open {
                 self.views.hide(&id)?;
@@ -384,7 +390,10 @@ impl Services {
     /// Release every view (quit).
     pub fn close_all_now(&self, app: &AppHandle) {
         let now = Instant::now();
-        let _ = self.with_host(app, |hub, host| hub.close_all(host, now));
+        note(
+            "close services",
+            self.with_host(app, |hub, host| hub.close_all(host, now)),
+        );
         self.persist_places();
     }
 
@@ -394,7 +403,7 @@ impl Services {
         tauri::async_runtime::spawn(async move {
             loop {
                 let services = app.state::<Services>();
-                let next = services.hub.lock().unwrap().next_deadline();
+                let next = locked(&services.hub).next_deadline();
                 match next {
                     None => services.wake.notified().await,
                     Some(at) => {
@@ -433,12 +442,15 @@ fn record_opened(app: &AppHandle, key: &str, title: String) {
     let title: String = title.chars().take(200).collect();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let _ = crate::engine_request(
-            &app,
-            "history.record",
-            json!({ "serviceId": svc.id, "url": url.as_str(), "title": title }),
-        )
-        .await;
+        note(
+            "record history",
+            crate::engine_request(
+                &app,
+                "history.record",
+                json!({ "serviceId": svc.id, "url": url.as_str(), "title": title }),
+            )
+            .await,
+        );
     });
 }
 

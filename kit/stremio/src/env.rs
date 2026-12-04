@@ -36,12 +36,15 @@ pub fn init(storage: PathBuf, user_agent: &str, app_version: &str) -> Result<(),
     config.max_redirects = 5;
     config.max_response_bytes = MAX_BODY_BYTES;
     config.request_timeout = std::time::Duration::from_secs(30);
-    let _ = STATE.set(EnvState {
+    match STATE.set(EnvState {
         client: rightkit_http::Client::new(config),
         storage,
         app_version: app_version.to_owned(),
-    });
-    Ok(())
+    }) {
+        Ok(()) => Ok(()),
+        // Only the first call installs its state; a later call's state is dropped and the first configuration stands.
+        Err(_already_set) => Ok(()),
+    }
 }
 
 fn state() -> Result<&'static EnvState, EnvError> {
@@ -175,7 +178,9 @@ impl Env for DesktopEnv {
         serde_json::Value::Null
     }
 
-    #[cfg(debug_assertions)]
+    // stremio-core declares `log` only under debug_assertions. rustdoc sets that cfg for this crate even in a release
+    // documentation build, where the dependency was compiled without it, so the method is left out of doc builds.
+    #[cfg(all(debug_assertions, not(doc)))]
     fn log(message: String) {
         eprintln!("[stremio-core] {message}");
     }

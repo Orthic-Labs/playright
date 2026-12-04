@@ -57,13 +57,18 @@ pub struct ProfileSlot {
     pub store_id: [u8; 16],
 }
 
+/// Called with the view key and the refused URL.
+pub type OffListHook = Arc<dyn Fn(&str, &Url) + Send + Sync>;
+/// Called with the view key and the new document title.
+pub type TitleHook = Arc<dyn Fn(&str, String) + Send + Sync>;
+
 /// Callbacks a view reports through. All are called on the UI thread; keep them short.
 #[derive(Clone)]
 pub struct ViewHooks {
     /// A navigation or popup the allow function refused (host recorded, URL not stored).
-    pub on_off_list: Arc<dyn Fn(&str, &Url) + Send + Sync>,
+    pub on_off_list: OffListHook,
     /// The document title changed.
-    pub on_title: Arc<dyn Fn(&str, String) + Send + Sync>,
+    pub on_title: TitleHook,
 }
 
 impl Default for ViewHooks {
@@ -219,16 +224,16 @@ impl<R: Runtime> ContentViews<R> {
                     table.insert(key_popup.clone(), open);
                     return NewWindowResponse::Deny;
                 }
+                let Ok(blank) = Url::parse("about:blank") else {
+                    return NewWindowResponse::Deny;
+                };
                 let label = format!("popup-{}", POPUP_SEQ.fetch_add(1, Ordering::Relaxed));
-                let built = WebviewWindowBuilder::new(
-                    &app,
-                    label.clone(),
-                    WebviewUrl::External("about:blank".parse().expect("static url")),
-                )
-                .window_features(features)
-                .title(popup_title.clone())
-                .devtools(false)
-                .build();
+                let built =
+                    WebviewWindowBuilder::new(&app, label.clone(), WebviewUrl::External(blank))
+                        .window_features(features)
+                        .title(popup_title.clone())
+                        .devtools(false)
+                        .build();
                 match built {
                     Ok(window) => {
                         let mut open = open;
@@ -331,15 +336,19 @@ impl<R: Runtime> ContentViews<R> {
             .unwrap_or_else(|p| p.into_inner())
             .remove(key)
             .unwrap_or_default();
+        // Every popup is asked to close; the first failure is reported after the view itself.
+        let mut popup_error = None;
         for label in popups {
             if let Some(w) = self.app.get_webview_window(&label) {
-                let _ = w.close();
+                if let Err(e) = w.close() {
+                    popup_error.get_or_insert_with(|| format!("popup {label}: {e}"));
+                }
             }
         }
-        match self.view(key) {
-            Some(wv) => wv.close().map_err(|e| e.to_string()),
-            None => Ok(()),
+        if let Some(wv) = self.view(key) {
+            wv.close().map_err(|e| e.to_string())?;
         }
+        popup_error.map_or(Ok(()), Err)
     }
 
     /// Clear a slot's stored data (cookies, storage, cache): the slot is opened hidden at
@@ -350,7 +359,7 @@ impl<R: Runtime> ContentViews<R> {
         }
         let spec = ViewSpec {
             key: key.to_owned(),
-            url: Url::parse("about:blank").expect("static url"),
+            url: Url::parse("about:blank").map_err(|e| e.to_string())?,
             profile,
             allow: Arc::new(|_| false),
             policy: OriginPolicy::Enforce,
@@ -372,7 +381,7 @@ impl<R: Runtime> ContentViews<R> {
             .get_webview(&label)
             .ok_or_else(|| "profile view did not open".to_string())
             .and_then(|wv| {
-                let _ = wv.hide();
+                wv.hide().map_err(|e| e.to_string())?;
                 wv.clear_all_browsing_data().map_err(|e| e.to_string())
             });
         let closed = self.close(key);

@@ -8,7 +8,7 @@
 //! Lifetime: started for the first lease, a revoke of the last lease for a torrent cancels that transfer and deletes
 //! its files, and with no lease for ten minutes the process is stopped. Dropping the supervisor stops it at once.
 //!
-//! The wire protocol is the sidecar's (see `playright-stream-server`'s module docs): `{"ready":true,"port":N}` first,
+//! The wire protocol is the sidecar's (see the stream-server sidecar's module docs): `{"ready":true,"port":N}` first,
 //! then `{"id":n,"cmd":"open"|"revoke"|"shutdown",…}` requests answered by `{"id":n,"ok":…}` or `{"id":n,"error":…}`.
 //!
 //! A lease URL is a capability. Hand it to the player through its private control channel; never log it, never put
@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::process::{ChildStdin, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -100,12 +100,16 @@ impl Running {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    fn stop(mut self) {
-        let _ = writeln!(self.stdin, "{}", json!({ "id": 0, "cmd": "shutdown" }));
-        let _ = self.stdin.flush();
+    /// Asks the sidecar to quit, waits up to the grace period, then kills its tree. The child is killed in every
+    /// case, so the return value only tells the caller whether the request was delivered and the wait completed.
+    fn stop(mut self) -> bool {
+        let asked = writeln!(self.stdin, "{}", json!({ "id": 0, "cmd": "shutdown" }))
+            .and_then(|()| self.stdin.flush())
+            .is_ok();
         drop(self.stdin);
-        let _ = self.child.wait_then_kill(QUIT_GRACE);
+        let reaped = self.child.wait_then_kill(QUIT_GRACE).is_ok();
         fail_all(&self.pending, StreamError::Exited);
+        asked && reaped
     }
 }
 
@@ -122,31 +126,25 @@ pub struct StreamServer {
     cache_limit_bytes: u64,
     inner: Arc<Mutex<Inner>>,
     next_id: AtomicU64,
-    /// Dropped with the supervisor, which wakes and ends the reaper thread.
-    _reaper_stop: Sender<()>,
+    /// Held while the reaper thread runs; dropping it with the supervisor wakes and ends the reaper.
+    reaper_stop: Mutex<Option<Sender<()>>>,
 }
 
 impl StreamServer {
     /// `binary` is the staged sidecar (absolute path), `cache_dir` an app-private directory it may fill up to
     /// `cache_limit_bytes`.
     pub fn new(binary: PathBuf, cache_dir: PathBuf, cache_limit_bytes: u64) -> Self {
-        let inner = Arc::new(Mutex::new(Inner {
-            running: None,
-            leases: HashSet::new(),
-            idle_since: Instant::now(),
-        }));
-        let (stop_tx, stop_rx) = mpsc::channel::<()>();
-        let weak = Arc::downgrade(&inner);
-        let _ = thread::Builder::new()
-            .name("rightkit-stream-reaper".into())
-            .spawn(move || reaper(weak, stop_rx));
         Self {
             binary,
             cache_dir,
             cache_limit_bytes,
-            inner,
+            inner: Arc::new(Mutex::new(Inner {
+                running: None,
+                leases: HashSet::new(),
+                idle_since: Instant::now(),
+            })),
             next_id: AtomicU64::new(1),
-            _reaper_stop: stop_tx,
+            reaper_stop: Mutex::new(None),
         }
     }
 
@@ -187,62 +185,58 @@ impl StreamServer {
             length: ok.get("length").and_then(Value::as_u64).unwrap_or(0),
             id,
         };
-        self.inner.lock().unwrap().leases.insert(lease.id.clone());
+        locked(&self.inner).leases.insert(lease.id.clone());
         Ok(lease)
     }
 
-    /// Gives a lease back. The last lease of a torrent cancels its transfer and deletes its files.
-    pub fn revoke(&self, lease: &Lease) {
+    /// Gives a lease back. The last lease of a torrent cancels its transfer and deletes its files. Returns whether
+    /// the sidecar confirmed the revoke; `false` when the lease was already unknown or the sidecar did not confirm.
+    pub fn revoke(&self, lease: &Lease) -> bool {
         let known = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = locked(&self.inner);
             let known = inner.leases.remove(&lease.id);
             if inner.leases.is_empty() {
                 inner.idle_since = Instant::now();
             }
             known
         };
-        if known {
-            let _ = self.call(
-                json!({ "cmd": "revoke", "lease": lease.id }),
-                REVOKE_TIMEOUT,
-                false,
-            );
-        }
+        known
+            && self
+                .call(
+                    json!({ "cmd": "revoke", "lease": lease.id }),
+                    REVOKE_TIMEOUT,
+                    false,
+                )
+                .is_ok()
     }
 
     /// Stops the sidecar now. Every lease becomes invalid.
     pub fn shutdown(&self) {
         let running = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = locked(&self.inner);
             inner.leases.clear();
             inner.running.take()
         };
         if let Some(r) = running {
+            // The stop outcome is not needed here: the child is killed whether or not the request got through.
             r.stop();
         }
     }
 
     pub fn is_running(&self) -> bool {
-        self.inner
-            .lock()
-            .unwrap()
+        locked(&self.inner)
             .running
             .as_mut()
             .is_some_and(Running::alive)
     }
 
     pub fn active_leases(&self) -> usize {
-        self.inner.lock().unwrap().leases.len()
+        locked(&self.inner).leases.len()
     }
 
     /// The sidecar's process id, for whole-tree measurements.
     pub fn pid(&self) -> Option<u32> {
-        self.inner
-            .lock()
-            .unwrap()
-            .running
-            .as_ref()
-            .map(|r| r.child.id())
+        locked(&self.inner).running.as_ref().map(|r| r.child.id())
     }
 
     /// Sends one request and waits for its answer. Returns the answer and the HTTP port.
@@ -256,7 +250,7 @@ impl StreamServer {
         request["id"] = json!(id);
         let (tx, rx) = mpsc::channel();
         let port = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = locked(&self.inner);
             let alive = inner.running.as_mut().is_some_and(Running::alive);
             if !alive {
                 if let Some(dead) = inner.running.take() {
@@ -268,8 +262,10 @@ impl StreamServer {
                 inner.running = Some(self.spawn()?);
                 inner.leases.clear();
             }
-            let running = inner.running.as_mut().expect("running");
-            running.pending.lock().unwrap().insert(id, tx);
+            let Some(running) = inner.running.as_mut() else {
+                return Err(StreamError::Exited);
+            };
+            locked(&running.pending).insert(id, tx);
             let line = format!("{request}\n");
             if running
                 .stdin
@@ -277,7 +273,7 @@ impl StreamServer {
                 .and_then(|_| running.stdin.flush())
                 .is_err()
             {
-                running.pending.lock().unwrap().remove(&id);
+                locked(&running.pending).remove(&id);
                 return Err(StreamError::Exited);
             }
             running.port
@@ -297,6 +293,7 @@ impl StreamServer {
                 "binary is not an existing absolute path".into(),
             ));
         }
+        self.ensure_reaper()?;
         std::fs::create_dir_all(&self.cache_dir).map_err(|e| StreamError::Launch(e.to_string()))?;
         let mut command = OwnedCommand::new(&self.binary);
         command
@@ -333,10 +330,31 @@ impl StreamServer {
                 pending,
             }),
             Err(_) => {
-                let _ = child.terminate_tree();
-                Err(StreamError::Launch("not ready in time".into()))
+                let detail = match child.terminate_tree() {
+                    Ok(_) => "not ready in time".to_owned(),
+                    Err(e) => {
+                        format!("not ready in time; the sidecar tree could not be killed: {e}")
+                    }
+                };
+                Err(StreamError::Launch(detail))
             }
         }
+    }
+
+    /// Starts the idle reaper the first time a sidecar starts. Its failure to start is an error for that start,
+    /// not a silent loss of idle shutdown.
+    fn ensure_reaper(&self) -> Result<(), StreamError> {
+        let mut stop = locked(&self.reaper_stop);
+        if stop.is_none() {
+            let (stop_tx, stop_rx) = mpsc::channel::<()>();
+            let weak = Arc::downgrade(&self.inner);
+            thread::Builder::new()
+                .name("rightkit-stream-reaper".into())
+                .spawn(move || reaper(weak, stop_rx))
+                .map_err(|e| StreamError::Launch(e.to_string()))?;
+            *stop = Some(stop_tx);
+        }
+        Ok(())
     }
 }
 
@@ -346,9 +364,21 @@ impl Drop for StreamServer {
     }
 }
 
+/// Locks a mutex, reading through poison. The state behind these locks is kept consistent between operations, so a
+/// panic elsewhere does not leave it half-written.
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Hands an answer to its waiter. A waiter that already gave up (its timeout passed) has nobody left to reach, so
+/// `false` is the normal outcome for a late answer; no other state depends on it.
+fn deliver<T>(tx: &Sender<T>, value: T) -> bool {
+    tx.send(value).is_ok()
+}
+
 fn fail_all(pending: &Pending, error: StreamError) {
-    for (_, tx) in pending.lock().unwrap().drain() {
-        let _ = tx.send(Err(error.clone()));
+    for (_, tx) in locked(pending).drain() {
+        deliver(&tx, Err(error.clone()));
     }
 }
 
@@ -397,11 +427,11 @@ fn read_answers(stdout: impl std::io::Read, ready: Sender<u16>, pending: Pending
         let Ok(line) = line else { break };
         match parse_answer(&line) {
             Answer::Ready(port) => {
-                let _ = ready.send(port);
+                deliver(&ready, port);
             }
             Answer::Reply(id, result) => {
-                if let Some(tx) = pending.lock().unwrap().remove(&id) {
-                    let _ = tx.send(result);
+                if let Some(tx) = locked(&pending).remove(&id) {
+                    deliver(&tx, result);
                 }
             }
             Answer::Ignore => {}
@@ -418,7 +448,7 @@ fn reaper(inner: Weak<Mutex<Inner>>, stop: Receiver<()>) {
         }
         let Some(inner) = inner.upgrade() else { return };
         let idle = {
-            let mut guard = inner.lock().unwrap();
+            let mut guard = locked(&inner);
             let due = guard.running.is_some()
                 && guard.leases.is_empty()
                 && guard.idle_since.elapsed() >= IDLE_STOP;

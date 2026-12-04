@@ -222,9 +222,9 @@ impl Service {
         format!("{LABEL_PREFIX}{}", self.id)
     }
 
-    pub fn home_url(&self) -> Url {
-        // Validated in `Registry::validate`.
-        Url::parse(&self.home).expect("validated home URL")
+    /// The service's home page. `Registry::parse` validates it, but a `Service` built another way is still checked here.
+    pub fn home_url(&self) -> Result<Url, String> {
+        Url::parse(&self.home).map_err(|e| format!("{}: home is not a URL: {e}", self.id))
     }
 
     /// True when `url` is https and its host is an allowed domain or a
@@ -253,8 +253,10 @@ impl Service {
             .collect();
         let mut out = url.clone();
         out.set_fragment(None);
-        let _ = out.set_username("");
-        let _ = out.set_password(None);
+        // An https URL with a host always accepts these; if one ever refuses, nothing is remembered.
+        if out.set_username("").is_err() || out.set_password(None).is_err() {
+            return None;
+        }
         if kept.is_empty() {
             out.set_query(None);
         } else {

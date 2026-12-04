@@ -9,7 +9,10 @@ fn request(port: u16, raw: &str) -> String {
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     s.write_all(raw.as_bytes()).unwrap();
     let mut out = String::new();
-    let _ = s.read_to_string(&mut out);
+    // A read that ends early (the server closes after its answer) keeps what arrived; the assertions judge it.
+    if let Err(e) = s.read_to_string(&mut out) {
+        eprintln!("request read ended early: {e}");
+    }
     out
 }
 

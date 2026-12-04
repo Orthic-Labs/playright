@@ -465,6 +465,9 @@ fn main() {
         &mut io::stderr(),
     );
     // An unknown command is a refusal (exit 2, code `unknown_command`), as rightkit-job-queue reports it: exit 3 means no result known.
-    let _ = io::stdout().write_all(&out);
+    // A closed stdout cannot carry the answer; the exit code still reports the outcome, and the reason goes to stderr.
+    if let Err(e) = io::stdout().write_all(&out) {
+        eprintln!("playright-engine: could not write the result to stdout: {e}");
+    }
     std::process::exit(code);
 }

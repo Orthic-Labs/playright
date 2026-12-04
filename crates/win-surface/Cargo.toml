@@ -1,0 +1,30 @@
+[package]
+name = "win-surface"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.98.0"
+publish = false
+description = "The Windows child-window FFI the shell embeds mpv into (`--wid`), behind a small safe API."
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
+
+# The app's FFI owner (rightkit-lint.json `ffi`): the only crate that holds unsafe code. It keeps the whole workspace
+# table, with the unsafe ban replaced by the two FFI entries (RightKit rust.toml `[ffi]`).
+[lints.rust]
+unused_must_use = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+undocumented_unsafe_blocks = "deny"

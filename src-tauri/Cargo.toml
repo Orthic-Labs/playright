@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 playright-protocol = { path = "../crates/protocol" }
+playright-env = { path = "../crates/env" }
 tauri = { version = "2", features = ["protocol-asset", "unstable"] }
 serde_json = "1"
 
@@ -70,7 +71,7 @@ serde = { version = "1", features = ["derive"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
+win-surface = { path = "../crates/win-surface" }
 
 [features]
 default = []

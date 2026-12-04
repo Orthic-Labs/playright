@@ -240,10 +240,10 @@ impl Hub {
         let shown = if host.exists(&svc) {
             host.show(&svc, target.as_ref())
         } else {
-            let start = target
-                .clone()
-                .or_else(|| self.last_url.get(id).cloned())
-                .unwrap_or_else(|| svc.home_url());
+            let start = match target.clone().or_else(|| self.last_url.get(id).cloned()) {
+                Some(url) => url,
+                None => svc.home_url()?,
+            };
             host.create(&svc, &start)
         };
         if let Err(e) = shown {
@@ -319,7 +319,7 @@ impl Hub {
         for id in &due {
             match self.service(id) {
                 Ok(svc) => {
-                    let _ = self.destroy(host, &svc, now);
+                    self.destroy_recorded(host, &svc, now);
                 }
                 Err(_) => {
                     self.warm.remove(id);
@@ -438,7 +438,7 @@ impl Hub {
             }
             match svc.background {
                 Background::Close => {
-                    let _ = self.destroy(host, &svc, now);
+                    self.destroy_recorded(host, &svc, now);
                 }
                 Background::PauseThenClose => self.park(host, &svc, now),
                 Background::KeepPlaying => {
@@ -450,7 +450,7 @@ impl Hub {
                     match exclusive {
                         ExclusiveAudio::Pause => self.park(host, &svc, now),
                         ExclusiveAudio::Close => {
-                            let _ = self.destroy(host, &svc, now);
+                            self.destroy_recorded(host, &svc, now);
                         }
                         ExclusiveAudio::Off => self.keep_in_background(host, &svc, now),
                     }
@@ -462,7 +462,7 @@ impl Hub {
     fn park(&mut self, host: &mut dyn ServiceHost, svc: &Service, now: Instant) {
         self.remember(host, svc);
         if host.request_pause(svc).is_err() || host.hide(svc).is_err() {
-            let _ = self.destroy(host, svc, now);
+            self.destroy_recorded(host, svc, now);
             return;
         }
         self.background.remove(&svc.id);
@@ -481,7 +481,7 @@ impl Hub {
 
     fn keep_in_background(&mut self, host: &mut dyn ServiceHost, svc: &Service, now: Instant) {
         if host.hide(svc).is_err() {
-            let _ = self.destroy(host, svc, now);
+            self.destroy_recorded(host, svc, now);
             return;
         }
         if self.active.as_deref() == Some(svc.id.as_str()) {
@@ -513,7 +513,7 @@ impl Hub {
             .collect();
         for id in victims {
             if let Ok(svc) = self.service(&id) {
-                let _ = self.destroy(host, &svc, now);
+                self.destroy_recorded(host, &svc, now);
             }
         }
     }
@@ -527,9 +527,14 @@ impl Hub {
         if host.exists(svc) {
             self.remember(host, svc);
             if let Err(e) = host.close(svc) {
-                let _ = host.request_pause(svc);
-                let _ = host.hide(svc);
-                let message = format!("close failed, will retry: {e}");
+                // The view is kept for a retry, so a failed pause or hide is folded into the recorded message.
+                let mut message = format!("close failed, will retry: {e}");
+                for failure in [host.request_pause(svc), host.hide(svc)]
+                    .into_iter()
+                    .filter_map(Result::err)
+                {
+                    message = format!("{message}; then {failure}");
+                }
                 if self.active.as_deref() == Some(svc.id.as_str()) {
                     self.active = None;
                 }
@@ -554,6 +559,15 @@ impl Hub {
             self.active = None;
         }
         Ok(())
+    }
+
+    /// Destroy as part of the model's own bookkeeping. A failed close is already recorded in `errors` and scheduled
+    /// for retry by [`Hub::destroy`], which is where the error is reported; the caller has nothing more to do with it.
+    fn destroy_recorded(&mut self, host: &mut dyn ServiceHost, svc: &Service, now: Instant) {
+        match self.destroy(host, svc, now) {
+            Ok(()) => {}
+            Err(_recorded_in_errors) => {}
+        }
     }
 
     fn remember(&mut self, host: &dyn ServiceHost, svc: &Service) {

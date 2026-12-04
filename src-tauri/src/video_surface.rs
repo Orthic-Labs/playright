@@ -7,19 +7,9 @@ use std::sync::Arc;
 
 use rightkit_content_views::Rect;
 use tauri::{AppHandle, Manager};
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-    WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
-};
 
 pub struct Surface {
     hwnd: Arc<AtomicIsize>,
-}
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 impl Surface {
@@ -28,38 +18,26 @@ impl Surface {
             .get_webview_window(crate::services_hub::MAIN)
             .ok_or("main window is missing")?;
         let parent = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
-        let slot = Arc::new(AtomicIsize::new(0));
-        let out = slot.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         app.run_on_main_thread(move || {
-            let class = wide("STATIC");
-            // SAFETY: plain Win32 child-window creation on the UI thread with a valid parent.
-            let hwnd = unsafe {
-                CreateWindowExW(
-                    0,
-                    class.as_ptr(),
-                    std::ptr::null(),
-                    WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-                    0,
-                    0,
-                    1,
-                    1,
-                    parent as HWND,
-                    std::ptr::null_mut(),
-                    GetModuleHandleW(std::ptr::null()),
-                    std::ptr::null(),
-                )
-            };
-            out.store(hwnd as isize, Ordering::SeqCst);
-            let _ = tx.send(());
+            let made = win_surface::create_child(parent).map_err(|e| e.to_string());
+            if let Err(unsent) = tx.send(made) {
+                // The caller stopped waiting, so nobody owns this window: destroy it here instead of leaking it.
+                if let Ok(handle) = unsent.0 {
+                    crate::note(
+                        "destroy orphaned video surface",
+                        win_surface::destroy(handle),
+                    );
+                }
+            }
         })
         .map_err(|e| e.to_string())?;
-        rx.recv_timeout(std::time::Duration::from_secs(5))
-            .map_err(|_| "video surface was not created")?;
-        if slot.load(Ordering::SeqCst) == 0 {
-            return Err("video surface could not be created".into());
-        }
-        Ok(Self { hwnd: slot })
+        let hwnd = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .map_err(|_| "video surface was not created".to_string())??;
+        Ok(Self {
+            hwnd: Arc::new(AtomicIsize::new(hwnd)),
+        })
     }
 
     pub fn handle(&self) -> i64 {
@@ -72,36 +50,37 @@ impl Surface {
         };
         let scale = window.scale_factor().unwrap_or(1.0);
         let hwnd = self.hwnd.clone();
-        let _ = app.run_on_main_thread(move || {
-            let h = hwnd.load(Ordering::SeqCst);
-            if h == 0 {
-                return;
-            }
-            // SAFETY: the handle is our own child window; SetWindowPos on the UI thread.
-            unsafe {
-                SetWindowPos(
-                    h as HWND,
-                    HWND_TOP,
-                    (rect.x * scale).round() as i32,
-                    (rect.y * scale).round() as i32,
-                    (rect.width * scale).round().max(1.0) as i32,
-                    (rect.height * scale).round().max(1.0) as i32,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        crate::note(
+            "move video surface",
+            app.run_on_main_thread(move || {
+                let h = hwnd.load(Ordering::SeqCst);
+                if h == 0 {
+                    return;
+                }
+                crate::note(
+                    "place video surface",
+                    win_surface::place(
+                        h,
+                        (rect.x * scale).round() as i32,
+                        (rect.y * scale).round() as i32,
+                        (rect.width * scale).round().max(1.0) as i32,
+                        (rect.height * scale).round().max(1.0) as i32,
+                    ),
                 );
-            }
-        });
+            }),
+        );
     }
 
     pub fn destroy(self, app: &AppHandle) {
         let hwnd = self.hwnd.clone();
-        let _ = app.run_on_main_thread(move || {
-            let h = hwnd.swap(0, Ordering::SeqCst);
-            if h != 0 {
-                // SAFETY: our own child window, destroyed once on the UI thread.
-                unsafe {
-                    DestroyWindow(h as HWND);
+        crate::note(
+            "destroy video surface",
+            app.run_on_main_thread(move || {
+                let h = hwnd.swap(0, Ordering::SeqCst);
+                if h != 0 {
+                    crate::note("destroy video surface", win_surface::destroy(h));
                 }
-            }
-        });
+            }),
+        );
     }
 }

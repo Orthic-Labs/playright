@@ -161,9 +161,8 @@ pub async fn player_play(player: State<'_, Player>, request: PlayIn) -> Result<V
 
 /// Ask the person for a local file in the native dialog; the page only ever sees an opaque id.
 #[tauri::command]
-pub async fn player_open_file(app: AppHandle, player: State<'_, Player>) -> Result<Value, String> {
+pub async fn player_open_file(player: State<'_, Player>) -> Result<Value, String> {
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let _ = app;
         rfd::FileDialog::new()
             .set_title("Open a video or audio file")
             .add_filter(

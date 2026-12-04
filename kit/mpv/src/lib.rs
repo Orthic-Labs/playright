@@ -17,7 +17,7 @@ mod state;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -107,6 +107,11 @@ impl std::error::Error for MpvError {}
 
 type Callback = Arc<dyn Fn(PlayerState) + Send + Sync>;
 
+/// Locks a mutex, recovering the data if another thread panicked while holding it.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
 /// Shared between the caller and the IO thread.
 struct Shared {
     reducer: Mutex<Reducer>,
@@ -115,7 +120,7 @@ struct Shared {
 
 impl Shared {
     fn publish(&self) {
-        let state = self.reducer.lock().unwrap().state.clone();
+        let state = lock(&self.reducer).state.clone();
         (self.on_state)(state);
     }
 }
@@ -127,6 +132,8 @@ pub struct Mpv {
     child: Mutex<Option<OwnedChild>>,
     endpoint: Endpoint,
     io: Option<thread::JoinHandle<()>>,
+    /// Disconnects when the IO thread ends; lets shutdown wait on that signal with a deadline.
+    io_done: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
 }
 
 impl Mpv {
@@ -164,9 +171,14 @@ impl Mpv {
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
         let io_shared = shared.clone();
         let name = endpoint.name();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
         let io = thread::Builder::new()
             .name("rightkit-mpv-io".into())
-            .spawn(move || io_thread(name, io_shared, rx, ready_tx))
+            .spawn(move || {
+                // Dropped when the thread ends, which disconnects `done_rx`.
+                let _done = done_tx;
+                io_thread(name, io_shared, rx, ready_tx);
+            })
             .map_err(|e| MpvError::Launch(e.to_string()))?;
 
         let mut mpv = Mpv {
@@ -175,6 +187,7 @@ impl Mpv {
             child: Mutex::new(Some(child)),
             endpoint,
             io: Some(io),
+            io_done: Mutex::new(Some(done_rx)),
         };
         match ready_rx.recv_timeout(CONNECT_TIMEOUT + Duration::from_secs(1)) {
             Ok(Ok(())) => {}
@@ -200,7 +213,7 @@ impl Mpv {
             Some(s) if s.is_finite() && s > 0.0 => format!("{s:.3}"),
             _ => "none".to_owned(),
         };
-        self.shared.reducer.lock().unwrap().begin();
+        lock(&self.shared.reducer).begin();
         self.shared.publish();
         // `start` applies to the next file loaded; it is reset on every load.
         self.send(ipc::set_property("start", json!(start)))?;
@@ -226,12 +239,12 @@ impl Mpv {
 
     /// The latest folded state.
     pub fn state(&self) -> PlayerState {
-        self.shared.reducer.lock().unwrap().state.clone()
+        lock(&self.shared.reducer).state.clone()
     }
 
     /// True while the helper process runs.
     pub fn is_alive(&self) -> bool {
-        match self.child.lock().unwrap().as_mut() {
+        match lock(&self.child).as_mut() {
             Some(child) => matches!(child.try_wait(), Ok(None)),
             None => false,
         }
@@ -239,7 +252,7 @@ impl Mpv {
 
     /// The helper's process id, for the host's process-tree measurements.
     pub fn pid(&self) -> Option<u32> {
-        self.child.lock().unwrap().as_ref().map(|c| c.id())
+        lock(&self.child).as_ref().map(|c| c.id())
     }
 
     /// Asks mpv to quit, waits briefly, then kills the tree. Nothing is left running.
@@ -251,28 +264,44 @@ impl Mpv {
         self.tx.send(command).map_err(|_| MpvError::NotRunning)
     }
 
-    fn shutdown(&mut self) {
-        let _ = self.tx.send(json!(["quit"]));
-        if let Some(mut child) = self.child.lock().unwrap().take() {
-            let _ = child.wait_then_kill(QUIT_GRACE);
+    /// Tears the helper down. Returns how many teardown steps failed (child kill, IO thread panic or not ending in
+    /// time); the helper is gone either way.
+    fn shutdown(&mut self) -> usize {
+        let mut failed = 0;
+        // A closed channel means the IO thread is already gone, so there is nothing to wait for.
+        let quit_sent = self.tx.send(json!(["quit"])).is_ok();
+        if let Some(mut child) = lock(&self.child).take() {
+            let grace = if quit_sent {
+                QUIT_GRACE
+            } else {
+                Duration::ZERO
+            };
+            failed += usize::from(child.wait_then_kill(grace).is_err());
         }
         if let Some(io) = self.io.take() {
             // The channel closed with the process, so the IO thread ends; do not wait on it forever.
-            let deadline = Instant::now() + Duration::from_secs(2);
-            while !io.is_finished() && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(20));
-            }
-            if io.is_finished() {
-                let _ = io.join();
+            let done = lock(&self.io_done).take();
+            let ended = match done {
+                Some(rx) => matches!(
+                    rx.recv_timeout(Duration::from_secs(2)),
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+                ),
+                None => io.is_finished(),
+            };
+            if ended {
+                failed += usize::from(io.join().is_err());
+            } else {
+                failed += 1;
             }
         }
-        self.endpoint.cleanup();
+        failed += self.endpoint.cleanup();
+        failed
     }
 }
 
 impl Drop for Mpv {
     fn drop(&mut self) {
-        if self.child.lock().unwrap().is_some() || self.io.is_some() {
+        if lock(&self.child).is_some() || self.io.is_some() {
             self.shutdown();
         }
     }
@@ -398,7 +427,7 @@ fn io_thread(
     {
         Ok(rt) => rt,
         Err(e) => {
-            let _ = ready.send(Err(e.to_string()));
+            report_ready(&ready, Err(e.to_string()));
             return;
         }
     };
@@ -406,13 +435,24 @@ fn io_thread(
         let stream = match connect(&name).await {
             Ok(s) => s,
             Err(e) => {
-                let _ = ready.send(Err(e));
+                report_ready(&ready, Err(e));
                 return;
             }
         };
-        let _ = ready.send(Ok(()));
+        if !report_ready(&ready, Ok(())) {
+            // `start` already gave up waiting, so nobody will use this channel.
+            return;
+        }
         run_io(stream, shared, rx).await;
     });
+}
+
+/// Tells `start` how the connect went. False when `start` has stopped listening.
+fn report_ready(
+    ready: &std::sync::mpsc::Sender<Result<(), String>>,
+    outcome: Result<(), String>,
+) -> bool {
+    ready.send(outcome).is_ok()
 }
 
 #[cfg(unix)]
@@ -430,7 +470,10 @@ async fn connect(name: &str) -> Result<Stream, String> {
         match attempt {
             Ok(stream) => return Ok(stream),
             Err(e) if Instant::now() >= deadline => return Err(e.to_string()),
-            Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            Err(_) => {
+                tokio::time::sleep_until(tokio::time::Instant::now() + Duration::from_millis(50))
+                    .await
+            }
         }
     }
 }
@@ -450,7 +493,7 @@ async fn run_io<S: AsyncRead + AsyncWrite>(
                 match line {
                     Ok(Some(line)) => {
                         let Some(msg) = ipc::parse(&line) else { continue };
-                        let publish = shared.reducer.lock().unwrap().apply(&msg);
+                        let publish = lock(&shared.reducer).apply(&msg);
                         let now = Instant::now();
                         let due = match publish {
                             Publish::No => false,
@@ -464,7 +507,7 @@ async fn run_io<S: AsyncRead + AsyncWrite>(
                     }
                     // The helper closed the channel: it quit or crashed.
                     Ok(None) | Err(_) => {
-                        shared.reducer.lock().unwrap().fail("helper_exited");
+                        lock(&shared.reducer).fail("helper_exited");
                         shared.publish();
                         break;
                     }
@@ -475,7 +518,7 @@ async fn run_io<S: AsyncRead + AsyncWrite>(
                 let line = ipc::request(next_id, command);
                 next_id += 1;
                 if write.write_all(line.as_bytes()).await.is_err() || write.flush().await.is_err() {
-                    shared.reducer.lock().unwrap().fail("ipc_failed");
+                    lock(&shared.reducer).fail("ipc_failed");
                     shared.publish();
                     break;
                 }
@@ -529,16 +572,22 @@ impl Endpoint {
         self.name.clone()
     }
 
-    fn cleanup(&mut self) {
+    /// Removes the private socket directory. Returns 1 when it could not be fully removed, else 0.
+    fn cleanup(&mut self) -> usize {
         #[cfg(unix)]
         if let Some(dir) = self.dir.take() {
-            let _ = std::fs::remove_dir_all(dir);
+            return match rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()) {
+                Ok(report) => usize::from(report.retained > 0),
+                Err(_) => 1,
+            };
         }
+        0
     }
 }
 
 impl Drop for Endpoint {
     fn drop(&mut self) {
+        // Nothing can be done about a leftover directory while dropping; the count is for `shutdown`.
         self.cleanup();
     }
 }
@@ -637,7 +686,7 @@ mod tests {
     // rk-test: contract
     #[test]
     fn real_mpv_session_when_installed() {
-        let Some(binary) = find_mpv(&[]) else {
+        let Some(binary) = find_mpv(&[], None, None) else {
             eprintln!("mpv not installed; skipped");
             return;
         };
@@ -655,7 +704,7 @@ mod tests {
         mpv.control(Control::Volume(55.0)).unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         while mpv.state().volume != 55.0 && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(20));
+            thread::park_timeout(Duration::from_millis(20));
         }
         assert_eq!(mpv.state().volume, 55.0);
         let pid = mpv.pid().unwrap();
@@ -682,14 +731,14 @@ mod tests {
                 Instant::now() < deadline,
                 "timed out waiting for {what}: {s:?}"
             );
-            thread::sleep(Duration::from_millis(25));
+            thread::park_timeout(Duration::from_millis(25));
         }
     }
 
     // rk-test: contract
     #[test]
     fn real_playback_when_mpv_and_ffmpeg_are_installed() {
-        let Some(binary) = find_mpv(&[]) else {
+        let Some(binary) = find_mpv(&[], None, None) else {
             eprintln!("mpv not installed; skipped");
             return;
         };

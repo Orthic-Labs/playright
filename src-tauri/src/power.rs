@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use rightkit_power::{Power, PowerAssertion, PowerKind};
 use tauri::{AppHandle, Manager};
 
+use crate::{locked, note};
+
 pub struct PowerState {
     power: Power,
     awake: Mutex<Option<PowerAssertion>>,
@@ -16,7 +18,10 @@ pub fn install(app: &AppHandle) {
     let hook_app = app.clone();
     power.on_suspending(move || {
         if let Some(p) = hook_app.try_state::<crate::player::Player>() {
-            let _ = p.control(crate::player::ControlAction::Pause);
+            note(
+                "pause before sleep",
+                p.control(crate::player::ControlAction::Pause),
+            );
         }
     });
     app.manage(PowerState {
@@ -30,12 +35,18 @@ pub fn playing(app: &AppHandle, on: bool) {
     let Some(state) = app.try_state::<PowerState>() else {
         return;
     };
-    let mut awake = state.awake.lock().unwrap_or_else(|p| p.into_inner());
+    let mut awake = locked(&state.awake);
     if on && awake.is_none() {
-        *awake = state
+        *awake = match state
             .power
             .keep_awake("Playing video", PowerKind::SystemAndDisplay)
-            .ok();
+        {
+            Ok(assertion) => Some(assertion),
+            Err(e) => {
+                eprintln!("playright: keep display awake: {e}");
+                None
+            }
+        };
     } else if !on {
         awake.take();
     }
