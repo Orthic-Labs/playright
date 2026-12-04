@@ -486,11 +486,8 @@ impl Library {
                     .collect();
                 handles
                     .into_iter()
-                    .filter_map(|h| match h.join() {
-                        Ok(found) => Some(found),
-                        // A panicking lookup contributes no providers; the catalogue results are unaffected.
-                        Err(_panic) => None,
-                    })
+                    // A panicking lookup contributes no providers; the catalogue results are unaffected.
+                    .filter_map(|h| h.join().ok())
                     .collect()
             });
             for (id, offers) in found {

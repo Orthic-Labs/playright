@@ -744,7 +744,7 @@ mod tests {
         };
         let dir = tempfile::tempdir().unwrap();
         let clip = dir.path().join("clip.mkv");
-        let made = std::process::Command::new("ffmpeg")
+        let made = rightkit_child_process::command_std("ffmpeg")
             .args([
                 "-loglevel",
                 "error",

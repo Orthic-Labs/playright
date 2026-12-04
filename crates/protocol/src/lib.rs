@@ -4,7 +4,7 @@
 //! private data root that the shell and the engine both resolve.
 use std::path::PathBuf;
 
-use rightkit_daemon::mode::{self, AppId, Mode};
+use rightkit_roots::mode::{self, AppId, Mode};
 
 pub use rightkit_job_queue::{JobError, JobResult};
 
@@ -44,7 +44,7 @@ pub mod methods {
 
 /// The OS credential-store namespace: the bundle identifier (`tauri.conf.json` `identifier`). Frozen per app.
 pub const CREDENTIAL_NAMESPACE: &str = "com.orthiclabs.playright";
-/// This app's identity for `rightkit_daemon::mode`: the binding key and the folder name under the suite.
+/// This app's identity for `rightkit_roots::mode`: the binding key and the folder name under the suite.
 pub const APP: AppId = AppId::new("playright");
 
 /// The release-or-test decision, made once per process. Every binary of the app reaches it before it opens a

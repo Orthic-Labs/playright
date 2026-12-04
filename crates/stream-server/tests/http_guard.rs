@@ -1,35 +1,37 @@
 //! Contract tests against the real sidecar: the ready line, the HTTP refusals, and exit when stdin closes.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Stdio;
+use std::sync::mpsc;
+use std::time::Duration;
 
-fn request(port: u16, raw: &str) -> String {
-    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    s.write_all(raw.as_bytes()).unwrap();
+fn request(port: u16, raw: &str) -> std::io::Result<String> {
+    let mut s = TcpStream::connect(("127.0.0.1", port))?;
+    s.set_read_timeout(Some(Duration::from_secs(5)))?;
+    s.write_all(raw.as_bytes())?;
     let mut out = String::new();
     // A read that ends early (the server closes after its answer) keeps what arrived; the assertions judge it.
     if let Err(e) = s.read_to_string(&mut out) {
         eprintln!("request read ended early: {e}");
     }
-    out
+    Ok(out)
 }
 
 // rk-test: contract
 #[test]
 fn loopback_listener_refuses_web_origins_foreign_hosts_and_unknown_leases() {
     let dir = tempfile::tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_playright-stream-server"))
-        .arg("--cache-dir")
-        .arg(dir.path())
-        .arg("--cache-limit-bytes")
-        .arg("1000000")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut child =
+        rightkit_child_process::command_std(env!("CARGO_BIN_EXE_playright-stream-server"))
+            .arg("--cache-dir")
+            .arg(dir.path())
+            .arg("--cache-limit-bytes")
+            .arg("1000000")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     let mut ready = String::new();
     stdout.read_line(&mut ready).unwrap();
@@ -44,27 +46,31 @@ fn loopback_listener_refuses_web_origins_foreign_hosts_and_unknown_leases() {
         &format!(
             "GET /s/{lease} HTTP/1.1\r\nHost: {host}\r\nOrigin: https://www.example.com\r\n\r\n"
         ),
-    );
+    )
+    .unwrap();
     assert!(r.starts_with("HTTP/1.1 403"), "{r}");
     assert!(!r.to_ascii_lowercase().contains("access-control"));
     let r = request(
         port,
         &format!("GET /s/{lease} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"),
-    );
+    )
+    .unwrap();
     assert!(r.starts_with("HTTP/1.1 403"), "{r}");
     let r = request(
         port,
         &format!("GET /s/{lease} HTTP/1.1\r\nHost: {host}\r\n\r\n"),
-    );
+    )
+    .unwrap();
     assert!(r.starts_with("HTTP/1.1 404"), "{r}");
-    let r = request(port, &format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n"));
+    let r = request(port, &format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n")).unwrap();
     assert!(r.starts_with("HTTP/1.1 404"), "{r}");
     let r = request(
         port,
         &format!("PUT /s/{lease} HTTP/1.1\r\nHost: {host}\r\n\r\n"),
-    );
+    )
+    .unwrap();
     assert!(r.starts_with("HTTP/1.1 405"), "{r}");
-    let r = request(port, "garbage\r\n\r\n");
+    let r = request(port, "garbage\r\n\r\n").unwrap();
     assert!(r.starts_with("HTTP/1.1 400"), "{r}");
 
     // A bad request on the control channel is answered, not fatal.
@@ -79,12 +85,15 @@ fn loopback_listener_refuses_web_origins_foreign_hosts_and_unknown_leases() {
 
     // Closing stdin ends the process.
     drop(child.stdin.take());
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        if child.try_wait().unwrap().is_some() {
-            break;
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        if let Err(e) = tx.send(child.wait()) {
+            eprintln!("exit status not delivered: {e}");
         }
-        assert!(Instant::now() < deadline, "did not exit after stdin closed");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    });
+    let status = rx.recv_timeout(Duration::from_secs(10));
+    assert!(
+        status.is_ok_and(|s| s.is_ok()),
+        "did not exit after stdin closed"
+    );
 }

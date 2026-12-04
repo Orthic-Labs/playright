@@ -425,7 +425,7 @@ impl Hub {
         let others: Vec<String> = self
             .alive
             .iter()
-            .filter(|id| opening.map_or(true, |o| &o.id != *id))
+            .filter(|id| opening.is_none_or(|o| &o.id != *id))
             .cloned()
             .collect();
         for id in others {
