@@ -65,15 +65,16 @@
     ]
   },
   "sidecars": {
-    "profiles": {
-      "dev": "dev",
-      "release": "release"
-    },
     "sidecars": [
       {
         "kind": "cargo-bin",
         "package": "playright-engine",
         "manifestPath": "crates/engine/Cargo.toml"
+      },
+      {
+        "kind": "cargo-bin",
+        "package": "playright-stream-server",
+        "manifestPath": "crates/stream-server/Cargo.toml"
       }
     ]
   },
