@@ -95,3 +95,12 @@ pub struct Lease { pub url: String /* http://127.0.0.1:<port>/s/<secret>/ */, pu
 - Rust tests are tagged `// rk-test: pure` (no process) or `// rk-test: contract` (real child process).
 - No product name ("PlayRight", "playright") inside `kit/`. Text that reaches the UI is passed in as labels or is an error code.
 - No command takes a URL to fetch from the UI, a script, a file path from the UI, or an mpv command string.
+
+## Build, CI and release
+
+- Every build, test and package goes through `rightkit-gate` (local compile through RustRight on the Mac and the Dell; `.rightkit-local-build.json` declares it). Class A (`rightkit-gate check`) passes before any push.
+- CI is the `right-git` `ci` lane only (`.rightgit.json`, rendered `.github/workflows/ci.yml`): `rightkit-gate --to compile` on Windows and macOS. No hand-written build or signing workflow lives in this repository.
+- Signed, notarized builds come only from the `right-git` `release-candidate` lane, after the gate's package stage and a passing QA receipt. That lane is held until RightKit ships the Tauri candidate scripts (`candidate.buildScript`, `checkScript`, `admissionScript`, `stageSummaryScript`).
+- RightKit crate and package pins follow the bundled feed (EC-05); the `rightkit-qa` crate and `right-release.config.json` `qa.version` move together (EC-03).
+- The RightKit lint set (`@rightkit/lint`) applies to every crate; no lint waivers.
+- Legal notices are generated from the committed lockfiles; app-specific sections (mpv/FFmpeg, librqbit) live in `legal/NOTICES.template.md`.

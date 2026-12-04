@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "compile": "github-actions-only",
+  "lanes": [
+    "ci"
+  ],
+  "matrix": {
+    "os": [
+      "windows-2025",
+      "macos-15"
+    ],
+    "node": [
+      "24"
+    ]
+  },
+  "packageManager": "pnpm@12.16.1",
+  "templateVersion": "1.8.0",
+  "profile": "rust-hybrid",
+  "gate": {
+    "path": "rust-toolchain.toml"
+  },
+  "rustCache": {
+    "workspaces": [
+      "."
+    ],
+    "requiredForGate": true
+  },
+  "ciAllOs": true
+}
