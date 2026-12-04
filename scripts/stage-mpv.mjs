@@ -13,11 +13,10 @@
 // Needs Node 22 and a `7z` on PATH (present on GitHub's Windows runners). No npm dependencies.
 
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -52,11 +51,8 @@ async function download(dest) {
   for (let attempt = 0; attempt < 4; attempt++) {
     for (const url of MIRRORS) {
       try {
-        const res = await fetch(url, { redirect: "follow", headers: { "user-agent": "stage-mpv/1" } });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        const type = res.headers.get("content-type") ?? "";
-        if (type.includes("text/html")) throw new Error("mirror answered with a web page");
-        await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
+        // curl, not fetch: Node's fetch has crashed mid-download on the Windows runners (undici assert).
+        execFileSync("curl", ["--fail", "--location", "--silent", "--show-error", "--retry", "3", "--connect-timeout", "30", "--user-agent", "stage-mpv/1", "--output", dest, url], { stdio: "inherit" });
         const digest = await sha256(dest);
         if (digest === ARCHIVE_SHA256) return;
         throw new Error(`archive digest ${digest} does not match the pin`);
