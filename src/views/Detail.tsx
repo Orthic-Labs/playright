@@ -1,13 +1,22 @@
 // Detail: one title's metadata, episodes, and the stream candidates the add-ons offer. A candidate is
 // played by id; the page never sees the stream URL. Torrent-backed streams need the peer-to-peer consent.
-import { useEffect, useMemo, useState } from "react";
-import { api, errorText, P2P_CONSENT_REQUIRED, MPV_MISSING, player, type Meta, type StreamCandidate } from "../lib/api";
+// The stream played last (stremio-core's StreamsBucket) is the primary pick and is marked in the list; opened with
+// `autoplay` (Resume, Next episode) the page plays that pick at once when there is one.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, errorText, P2P_CONSENT_REQUIRED, MPV_MISSING, player, type LastUsed, type Meta, type StreamCandidate } from "../lib/api";
 import { Button, Modal, Notice } from "../components/ui";
 
 const KIND_LABEL: Record<StreamCandidate["kind"], string> = { direct: "Direct", torrent: "P2P", external: "Browser", unsupported: "No" };
 type Filter = "all" | "direct" | "torrent";
 
-export default function Detail(props: { type: string; id: string; onPlaying: () => void; onBack: () => void }) {
+export default function Detail(props: {
+  type: string;
+  id: string;
+  videoId?: string;
+  autoplay?: boolean;
+  onPlaying: () => void;
+  onBack: () => void;
+}) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState("");
   const [videoId, setVideoId] = useState<string | null>(null);
@@ -19,6 +28,8 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
   const [inWatchlist, setInWatchlist] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [mpvMissing, setMpvMissing] = useState(false);
+  const [lastUsed, setLastUsed] = useState<LastUsed | null>(null);
+  const autoplayed = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -30,14 +41,17 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
         if (!live) return;
         setMeta(m);
         const seasons = [...new Set(m.videos.map((v) => v.season ?? 0))].sort((a, b) => a - b);
-        setSeason(seasons.find((s) => s > 0) ?? seasons[0] ?? null);
+        const opened = props.videoId ? m.videos.find((v) => v.id === props.videoId) : undefined;
+        autoplayed.current = false;
+        setVideoId(opened?.id ?? null);
+        setSeason(opened ? opened.season ?? 0 : seasons.find((s) => s > 0) ?? seasons[0] ?? null);
       })
       .catch((e) => live && setError(errorText(e)));
     api.watchlist().then((w) => live && setInWatchlist(w.some((x) => x.id === props.id))).catch(() => {});
     return () => {
       live = false;
     };
-  }, [props.type, props.id]);
+  }, [props.type, props.id, props.videoId]);
 
   const isSeries = (meta?.videos.length ?? 0) > 0;
   const target = isSeries ? videoId : props.id;
@@ -47,11 +61,13 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
     let live = true;
     setStreams(null);
     setStreamErrors([]);
+    setLastUsed(null);
     api
-      .streams(props.type, target)
+      .streams(props.type, target, props.id)
       .then((r) => {
         if (!live) return;
         setStreams(r.streams);
+        setLastUsed(r.lastUsed ?? null);
         setStreamErrors(r.errors ?? []);
       })
       .catch((e) => live && setStreamErrors([{ addonName: "", error: errorText(e) }]));
@@ -87,6 +103,15 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
     }
   };
 
+  // Resume and Next episode open the page with `autoplay`: the remembered stream plays at once, once per opening.
+  useEffect(() => {
+    if (!props.autoplay || autoplayed.current || !meta || !streams || !lastUsed) return;
+    const pick = streams.find((s) => s.candidateId === lastUsed.candidateId && s.kind !== "unsupported");
+    if (!pick) return;
+    autoplayed.current = true;
+    void play(pick);
+  }, [props.autoplay, meta, streams, lastUsed]);
+
   const toggleWatch = async () => {
     if (!meta) return;
     if (inWatchlist) await api.watchRemove(meta.id);
@@ -112,7 +137,8 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
     );
 
   const playable = (streams ?? []).filter((s) => s.kind !== "unsupported");
-  const best = playable.find((s) => s.kind === "direct") ?? playable.find((s) => s.kind === "torrent") ?? null;
+  const remembered = lastUsed ? playable.find((s) => s.candidateId === lastUsed.candidateId) ?? null : null;
+  const best = remembered ?? playable.find((s) => s.kind === "direct") ?? playable.find((s) => s.kind === "torrent") ?? null;
   const shown = (streams ?? []).filter((s) => filter === "all" || s.kind === filter);
   const groups = [...new Set(shown.map((s) => s.addonName))].map((name) => ({ name, items: shown.filter((s) => s.addonName === name) }));
   const video = meta.videos.find((v) => v.id === videoId);
@@ -220,6 +246,11 @@ export default function Detail(props: { type: string; id: string; onPlaying: () 
                         <strong>{s.name || s.addonName}</strong>
                         <span className="pr-muted">{s.kind === "unsupported" ? s.reason || "Not playable here" : s.title || s.addonName}</span>
                       </span>
+                      {s.candidateId === remembered?.candidateId && (
+                        <span className="pr-last" data-testid="stream-last-used">
+                          {lastUsed?.exact ? "Last played" : "Same release"}
+                        </span>
+                      )}
                       {busy === s.candidateId && <span className="pr-muted">Starting…</span>}
                     </button>
                   </li>

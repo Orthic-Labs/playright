@@ -108,6 +108,20 @@ export interface ProviderOffer {
   kind?: string;
 }
 
+/** The stream stremio-core remembers for this video: the same one (`exact`), or the same add-on's next release. */
+export interface LastUsed {
+  candidateId: string;
+  exact: boolean;
+}
+
+export interface NextVideo {
+  id: string;
+  title: string;
+  season?: number | null;
+  episode?: number | null;
+  thumbnail?: string | null;
+}
+
 export async function engine<T>(cmd: string, input: Record<string, unknown> = {}): Promise<T> {
   return invoke<T>("engine_call", { cmd, input });
 }
@@ -120,8 +134,14 @@ export const api = {
   catalogPage: (transportUrl: string, type: string, id: string, skip = 0, genre?: string) =>
     engine<{ items: MetaPreview[] }>("catalogs.page", { transportUrl, type, id, skip, genre }).then((r) => r.items),
   meta: (type: string, id: string) => engine<{ meta: Meta }>("meta.get", { type, id }).then((r) => r.meta),
-  streams: (type: string, id: string) =>
-    engine<{ streams: StreamCandidate[]; errors?: { addonName: string; error: string }[] }>("streams.list", { type, id }),
+  streams: (type: string, id: string, metaId?: string) =>
+    engine<{ streams: StreamCandidate[]; errors?: { addonName: string; error: string }[]; lastUsed?: LastUsed | null }>("streams.list", {
+      type,
+      id,
+      metaId,
+    }),
+  next: (type: string, id: string, videoId: string) =>
+    engine<{ next: NextVideo | null }>("meta.next", { type, id, videoId }).then((r) => r.next),
   resume: (mediaId: string, videoId?: string) =>
     engine<{ positionSec: number | null }>("progress.resume", { mediaId, videoId }).then((r) => r.positionSec),
   account: () => engine<{ signedIn: boolean; email?: string }>("account.status"),

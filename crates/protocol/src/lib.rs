@@ -23,8 +23,10 @@ pub mod methods {
     pub const CATALOGS_HOME: &str = "catalogs.home";
     pub const CATALOGS_PAGE: &str = "catalogs.page";
     pub const META_GET: &str = "meta.get";
+    pub const META_NEXT: &str = "meta.next";
     pub const STREAMS_LIST: &str = "streams.list";
     pub const STREAMS_RESOLVE: &str = "streams.resolve";
+    pub const STREAMS_PLAYED: &str = "streams.played";
     pub const ACCOUNT_STATUS: &str = "account.status";
     pub const ACCOUNT_LOGIN: &str = "account.login";
     pub const ACCOUNT_LOGOUT: &str = "account.logout";

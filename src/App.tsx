@@ -10,7 +10,7 @@ import { shell, shellBridge } from "./lib/shell";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
-import { errorText, on, player, services as hub, type HubState, type MetaPreview, type PlayerView, type ProgressItem, type ServiceInfo } from "./lib/api";
+import { errorText, on, player, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo } from "./lib/api";
 import { Button, Modal } from "./components/ui";
 import { STREMIO, SwitcherButton, Tray, sourcesOf, type TrayAction } from "./components/SourceSwitcher";
 import SearchField from "./components/SearchField";
@@ -26,7 +26,7 @@ import AppSettings from "./views/AppSettings";
 // Routes: Stremio's pages, a service (its native page fills the plane), a title's detail page, the player and settings.
 type Route =
   | { kind: "home" | "search" | "library" | "addons" | "player" | "settings" }
-  | { kind: "detail"; type: string; id: string }
+  | { kind: "detail"; type: string; id: string; videoId?: string; autoplay?: boolean }
   | { kind: "service"; id: string };
 
 type Phase = { kind: "loading" } | { kind: "setup" | "app"; licensing: boolean } | { kind: "error"; message: string };
@@ -137,7 +137,10 @@ export default function App() {
   const current = sources.find((s) => s.id === (svc?.id ?? STREMIO)) ?? sources[0];
 
   const openMeta = (m: { type: string; id: string }) => go({ kind: "detail", type: m.type, id: m.id });
-  const resume = (p: ProgressItem) => go({ kind: "detail", type: p.type, id: p.mediaId });
+  // Resume plays the stream played last for that video, at the saved position; the page stays for picking when none is known.
+  const resume = (p: ProgressItem) => go({ kind: "detail", type: p.type, id: p.mediaId, videoId: p.videoId ?? undefined, autoplay: true });
+  const playNext = (m: MediaRef, next: NextVideo) =>
+    m.mediaId && go({ kind: "detail", type: m.type ?? "series", id: m.mediaId, videoId: next.id, autoplay: true });
   const toPlayer = () => go({ kind: "player" });
 
   const onQuery = (q: string) => {
@@ -270,9 +273,9 @@ export default function App() {
       )}
       {route.kind === "library" && <Library onOpenMeta={openMeta} onPlaying={toPlayer} />}
       {route.kind === "addons" && <Addons />}
-      {route.kind === "detail" && <Detail key={`${route.type}:${route.id}`} type={route.type} id={route.id} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
+      {route.kind === "detail" && <Detail key={`${route.type}:${route.id}:${route.videoId ?? ""}`} type={route.type} id={route.id} videoId={route.videoId} autoplay={route.autoplay} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
       {route.kind === "service" && svc && <ServiceView key={svc.id} info={svc} state={stateOf(svc.id)} error={serviceError} />}
-      {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} />}
+      {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} onNext={playNext} />}
       {route.kind === "settings" && (
         <div className="pr-settings-wrap">
           <AppSettings services={list} />

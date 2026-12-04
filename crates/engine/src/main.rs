@@ -77,6 +77,12 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
         "none",
     ),
     (
+        "meta next",
+        "The episode after one video of a title, by stremio-core's next-video rule.",
+        "read",
+        "none",
+    ),
+    (
         "streams list",
         "Stream candidates for a title or episode, as opaque ids.",
         "read",
@@ -86,6 +92,12 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
         "streams resolve",
         "What a stream candidate plays: a direct link, a torrent or an external page.",
         "read",
+        "none",
+    ),
+    (
+        "streams played",
+        "Remember the stream a video was played with, so its next list (and the next episode) offers it first.",
+        "write",
         "none",
     ),
     (
@@ -218,6 +230,7 @@ const WRITE_METHODS: &[&str] = &[
     m::ADDONS_REMOVE,
     m::ACCOUNT_LOGIN,
     m::ACCOUNT_LOGOUT,
+    m::STREAMS_PLAYED,
     m::PROGRESS_SAVE,
     m::HISTORY_RECORD,
     m::WATCHLIST_ADD,
@@ -258,8 +271,10 @@ impl CommandSet for DomainCommands {
             m::CATALOGS_HOME,
             m::CATALOGS_PAGE,
             m::META_GET,
+            m::META_NEXT,
             m::STREAMS_LIST,
             m::STREAMS_RESOLVE,
+            m::STREAMS_PLAYED,
             m::ACCOUNT_STATUS,
             m::ACCOUNT_LOGIN,
             m::ACCOUNT_LOGOUT,
@@ -310,9 +325,31 @@ impl CommandSet for DomainCommands {
             m::META_GET => s
                 .meta(text(params, "type")?, text(params, "id")?)
                 .map_err(from_stremio),
-            m::STREAMS_LIST => s
-                .streams(text(params, "type")?, text(params, "id")?)
+            m::META_NEXT => s
+                .next_video(
+                    text(params, "type")?,
+                    text(params, "id")?,
+                    text(params, "videoId")?,
+                )
                 .map_err(from_stremio),
+            m::STREAMS_LIST => s
+                .streams(
+                    text(params, "type")?,
+                    text(params, "id")?,
+                    opt_text(params, "metaId"),
+                )
+                .map_err(from_stremio),
+            m::STREAMS_PLAYED => {
+                let meta_id = text(params, "metaId")?;
+                s.record_stream(
+                    text(params, "candidateId")?,
+                    text(params, "type")?,
+                    meta_id,
+                    opt_text(params, "videoId").unwrap_or(meta_id),
+                )
+                .map(|()| json!({}))
+                .map_err(from_stremio)
+            }
             m::STREAMS_RESOLVE => s
                 .resolve(text(params, "candidateId")?)
                 .map_err(from_stremio),

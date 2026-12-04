@@ -215,6 +215,9 @@ button { font: inherit; color: inherit; }
 .pr-dock { height: 68px; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 14px 6px; background: #000; }
 .pr-dock .pr-icon:hover { background: #ffffff1a; }
 .pr-dock-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pr-next { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.pr-next-go { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--pr-accent); color: var(--pr-on-accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pr-last { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 10px; background: var(--pr-accent-soft); font-size: 12px; white-space: nowrap; }
 .pr-seek { width: 100%; height: 14px; margin: 0; accent-color: var(--pr-accent); }
 .pr-time { font-variant-numeric: tabular-nums; font-size: 12.5px; color: #a3a09c; padding: 0 6px; }
 .pr-now { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }

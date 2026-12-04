@@ -28,8 +28,10 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 | `catalogs.home` | `{}` | `{ rows: CatalogRow[] }` (first page of every catalogue with no required extra) |
 | `catalogs.page` | `{ transportUrl, type, id, skip?, genre? }` | `{ items: MetaPreview[] }` |
 | `meta.get` | `{ type, id }` | `{ meta: Meta }` |
-| `streams.list` | `{ type, id }` (`id` = video id, or meta id for movies) | `{ streams: StreamCandidate[] }` |
+| `meta.next` | `{ type, id, videoId }` | `{ next: Video \| null }` (stremio-core `MetaItem::next_video`: same or next season, released) |
+| `streams.list` | `{ type, id, metaId? }` (`id` = video id, or meta id for movies) | `{ streams: StreamCandidate[], lastUsed: { candidateId, exact } \| null }` (stremio-core `StreamsBucket::last_stream_item`; `exact` false = same add-on, same binge group) |
 | `streams.resolve` | `{ candidateId }` | `{ kind: "direct", url, title } \| { kind: "torrent", infoHash, fileIdx?, trackers[], title } \| { kind: "external", url }` |
+| `streams.played` | `{ candidateId, type, metaId, videoId? }` | `{}` (records the stream in stremio-core's `StreamsBucket`, storage key `streams`) |
 | `account.status` | `{}` | `{ signedIn, email? }` |
 | `account.login` | `{ email, password }` | `{ signedIn, email }` |
 | `account.logout` | `{}` | `{ signedIn: false }` |

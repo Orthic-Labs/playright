@@ -348,7 +348,9 @@ fn launch_args(cfg: &MpvConfig) -> Result<Vec<String>, MpvError> {
         "--no-config".to_owned(),
         "--load-scripts=no".to_owned(),
         "--ytdl=no".to_owned(),
-        "--osc=yes".to_owned(),
+        // mpv's own on-screen controller only in its own window: embedded, the host draws the controls, and an OSC
+        // under them would wake on every hover and duplicate them.
+        format!("--osc={}", if cfg.wid.is_some() { "no" } else { "yes" }),
         "--keep-open=yes".to_owned(),
         "--hwdec=auto-safe".to_owned(),
         "--vo=gpu-next".to_owned(),
@@ -629,12 +631,12 @@ mod tests {
             assert!(args.iter().any(|a| a == required), "{required}");
         }
         assert!(!args.iter().any(|a| a.starts_with("--wid")));
+        assert!(args.iter().any(|a| a == "--osc=yes"));
         let mut with_wid = cfg();
         with_wid.wid = Some(1234);
-        assert!(launch_args(&with_wid)
-            .unwrap()
-            .iter()
-            .any(|a| a == "--wid=1234"));
+        let embedded = launch_args(&with_wid).unwrap();
+        assert!(embedded.iter().any(|a| a == "--wid=1234"));
+        assert!(embedded.iter().any(|a| a == "--osc=no"));
     }
 
     // rk-test: pure

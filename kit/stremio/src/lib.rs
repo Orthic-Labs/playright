@@ -3,7 +3,8 @@
 //! stremio-core is the engine: its add-on transport, protocol types and API requests are used as they are, on an
 //! [`env::DesktopEnv`] whose HTTP goes through `rightkit-http`. This crate adds what an app needs around it: the
 //! installed add-on collection (persisted, Cinemeta by default), catalogue rows, meta, stream lists as opaque
-//! candidates, and the Stremio account (sign-in, add-on collection and library sync).
+//! candidates, the Stremio account (sign-in, add-on collection and library sync), and stremio-core's own memory of the
+//! stream last played per title (`StreamsBucket`) and of the episode that follows (`MetaItem::next_video`).
 //!
 //! Every call is blocking and meant for an engine worker thread. Add-ons are untrusted: HTTPS only, public addresses
 //! only, bounded bodies. One failing add-on never fails a whole call; its row carries an `error`.
@@ -20,8 +21,8 @@ use std::sync::Mutex;
 use futures::executor::block_on;
 use serde_json::{json, Value};
 use stremio_core::addon_transport::{AddonHTTPTransport, AddonTransport};
-use stremio_core::constants::CINEMETA_URL;
-use stremio_core::runtime::EnvError;
+use stremio_core::constants::{CINEMETA_URL, STREAMS_STORAGE_KEY};
+use stremio_core::runtime::{Env, EnvError};
 use stremio_core::types::addon::{
     Descriptor, DescriptorFlags, ExtraValue, ResourcePath, ResourceResponse,
 };
@@ -30,6 +31,8 @@ use stremio_core::types::api::{
     DatastoreCommand, DatastoreRequest, LibraryItemsResponse,
 };
 use stremio_core::types::profile::AuthKey;
+use stremio_core::types::resource::{MetaItem, Stream};
+use stremio_core::types::streams::{StreamsBucket, StreamsItem, StreamsItemKey};
 use url::Url;
 
 use env::DesktopEnv;
@@ -43,6 +46,8 @@ pub const ROW_ITEMS: usize = 40;
 const ADDONS_KEY: &str = "installed_addons";
 const ACCOUNT_KEY: &str = "account";
 const LIBRARY_KEY: &str = "library_items";
+/// Streams remembered per title; the oldest are dropped past this many.
+const STREAMS_KEPT: usize = 2_000;
 
 /// A typed failure: a stable code for the app and a message for logs.
 #[derive(Debug, Clone)]
@@ -89,21 +94,29 @@ struct Account {
     email: String,
 }
 
+/// A listed stream: what it plays, the add-on's own stream record and the add-on that listed it.
+struct Listed {
+    candidate: Candidate,
+    raw: Value,
+    addon_url: Url,
+}
+
 /// The engine. One per process.
 pub struct Stremio {
     addons: Mutex<Vec<Descriptor>>,
-    candidates: Mutex<HashMap<String, Candidate>>,
+    candidates: Mutex<HashMap<String, Listed>>,
+    /// Meta fetched this run, by meta id, with the add-on that served it: stremio-core's last-stream and next-video
+    /// rules read the video list.
+    metas: Mutex<HashMap<String, (MetaItem, Url)>>,
     account: Mutex<Option<Account>>,
 }
 
 fn store_get<T: serde::de::DeserializeOwned + 'static>(key: &str) -> Result<Option<T>> {
-    use stremio_core::runtime::Env;
     block_on(DesktopEnv::get_storage::<T>(key))
         .map_err(|e| StremioError::new("storage", e.message()))
 }
 
 fn store_set<T: serde::Serialize>(key: &str, value: Option<&T>) -> Result<()> {
-    use stremio_core::runtime::Env;
     block_on(DesktopEnv::set_storage(key, value))
         .map_err(|e| StremioError::new("storage", e.message()))
 }
@@ -167,6 +180,25 @@ fn run_bounded<T: Send, R: Send>(jobs: Vec<T>, work: impl Fn(T) -> R + Sync) -> 
     out
 }
 
+/// Whether a listed stream is the remembered one: `Some(true)` for the same stream, `Some(false)` for the same add-on's
+/// stream of the same binge group, `None` otherwise.
+fn remembered_match(item: &StreamsItem, addon_url: &Url, raw: &Value) -> Result<Option<bool>> {
+    let played = serde_json::to_value(&item.stream)
+        .map_err(|e| StremioError::new("stream_unreadable", e.to_string()))?;
+    if &played == raw {
+        return Ok(Some(true));
+    }
+    let group = item.stream.behavior_hints.binge_group.as_deref();
+    let listed_group = raw
+        .get("behaviorHints")
+        .and_then(|h| h.get("bingeGroup"))
+        .and_then(Value::as_str);
+    Ok(
+        (group.is_some() && group == listed_group && &item.stream_transport_url == addon_url)
+            .then_some(false),
+    )
+}
+
 fn random_id() -> Result<String> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)
@@ -185,6 +217,7 @@ impl Stremio {
         let engine = Stremio {
             addons: Mutex::new(addons.unwrap_or_default()),
             candidates: Mutex::new(HashMap::new()),
+            metas: Mutex::new(HashMap::new()),
             account: Mutex::new(account),
         };
         Ok(engine)
@@ -411,7 +444,12 @@ impl Stremio {
         {
             match block_on(transport(&d.transport_url).resource(&path)) {
                 Ok(ResourceResponse::Meta { meta }) => {
-                    return Ok(json!({ "meta": map::meta(&meta) }))
+                    let view = map::meta(&meta);
+                    self.metas
+                        .lock()
+                        .unwrap_or_else(|p| p.into_inner())
+                        .insert(id.to_owned(), (meta, d.transport_url.clone()));
+                    return Ok(json!({ "meta": view }));
                 }
                 Ok(_) => {
                     last_error =
@@ -426,11 +464,18 @@ impl Stremio {
         ))
     }
 
-    /// `{ streams: StreamCandidate[] }` from every add-on that serves streams for this id. Candidates are kept in
-    /// memory and resolved by id; the app never sees a stream URL before it plays.
-    pub fn streams(&self, kind: &str, id: &str) -> Result<Value> {
+    /// `{ streams: StreamCandidate[], lastUsed }` from every add-on that serves streams for this id. Candidates are
+    /// kept in memory and resolved by id; the app never sees a stream URL before it plays. With `meta_id`, `lastUsed`
+    /// names the candidate stremio-core's rule picks from the streams played before: `{ candidateId, exact }`, where
+    /// `exact` is the very stream played for this video and otherwise the same add-on's stream of the same binge group
+    /// (the next episode of the release played last); `null` when none matches.
+    pub fn streams(&self, kind: &str, id: &str, meta_id: Option<&str>) -> Result<Value> {
         let addons = self.installed()?;
         let path = ResourcePath::without_extra("stream", kind, id);
+        let remembered = match meta_id {
+            Some(meta_id) => self.last_stream(meta_id, id)?,
+            None => None,
+        };
         let jobs: Vec<(Url, String)> = addons
             .iter()
             .filter(|d| d.manifest.is_resource_supported(&path))
@@ -446,24 +491,42 @@ impl Stremio {
                 Ok(_) => Err("the add-on answered with something other than streams".to_owned()),
                 Err(e) => Err(e.message()),
             };
-            (name, streams)
+            (url, name, streams)
         });
         let mut out = Vec::new();
         let mut errors = Vec::new();
         let mut table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
-        for (addon_name, result) in results {
+        let mut exact = None;
+        let mut same_group = None;
+        for (addon_url, addon_name, result) in results {
             match result {
                 Ok(streams) => {
                     for raw in streams {
                         let candidate = classify_stream(&raw);
                         let candidate_id = random_id()?;
+                        if let Some(item) = &remembered {
+                            match remembered_match(item, &addon_url, &raw)? {
+                                Some(true) if exact.is_none() => exact = Some(candidate_id.clone()),
+                                Some(false) if same_group.is_none() => {
+                                    same_group = Some(candidate_id.clone())
+                                }
+                                _ => {}
+                            }
+                        }
                         out.push(map::candidate_view(
                             &candidate_id,
                             &addon_name,
                             &raw,
                             &candidate,
                         ));
-                        table.insert(candidate_id, candidate);
+                        table.insert(
+                            candidate_id,
+                            Listed {
+                                candidate,
+                                raw,
+                                addon_url: addon_url.clone(),
+                            },
+                        );
                     }
                 }
                 Err(e) => errors.push(json!({ "addonName": addon_name, "error": e })),
@@ -473,20 +536,136 @@ impl Stremio {
         if table.len() > 5_000 {
             table.clear();
         }
-        Ok(json!({ "streams": out, "errors": errors }))
+        let last_used = match (exact, same_group) {
+            (Some(id), _) => json!({ "candidateId": id, "exact": true }),
+            (None, Some(id)) => json!({ "candidateId": id, "exact": false }),
+            (None, None) => Value::Null,
+        };
+        Ok(json!({ "streams": out, "errors": errors, "lastUsed": last_used }))
+    }
+
+    /// stremio-core's last stream for a video: the one played for it, else the latest played for one of the 30 videos
+    /// before it (`StreamsBucket::last_stream_item`). Without this run's meta only the video's own record counts.
+    fn last_stream(&self, meta_id: &str, video_id: &str) -> Result<Option<StreamsItem>> {
+        let bucket: StreamsBucket = store_get(STREAMS_STORAGE_KEY)?.unwrap_or_default();
+        let metas = self.metas.lock().unwrap_or_else(|p| p.into_inner());
+        Ok(match metas.get(meta_id) {
+            Some((meta, _)) => bucket.last_stream_item(video_id, meta).cloned(),
+            None => bucket
+                .items
+                .get(&StreamsItemKey {
+                    meta_id: meta_id.to_owned(),
+                    video_id: video_id.to_owned(),
+                })
+                .cloned(),
+        })
+    }
+
+    /// Remember that `candidate_id` was played for `video_id` of `meta_id`, as stremio-core's `StreamsBucket` does, so
+    /// the next list for this title (or its next episode) can offer it first. The per-stream state the video had is
+    /// carried over by stremio-core's own rule (`StreamsItem::adjusted_state`).
+    pub fn record_stream(
+        &self,
+        candidate_id: &str,
+        kind: &str,
+        meta_id: &str,
+        video_id: &str,
+    ) -> Result<()> {
+        let (stream, addon_url) = {
+            let table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
+            let listed = table.get(candidate_id).ok_or_else(|| {
+                StremioError::new(
+                    "unknown_candidate",
+                    "that stream is no longer listed; open the title again",
+                )
+            })?;
+            let stream: Stream = serde_json::from_value(listed.raw.clone())
+                .map_err(|e| StremioError::new("stream_unreadable", e.to_string()))?;
+            (stream, listed.addon_url.clone())
+        };
+        let meta_url = self
+            .metas
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(meta_id)
+            .map(|(_, url)| url.clone())
+            .unwrap_or_else(|| CINEMETA_URL.clone());
+        let mut bucket: StreamsBucket = store_get(STREAMS_STORAGE_KEY)?.unwrap_or_default();
+        let key = StreamsItemKey {
+            meta_id: meta_id.to_owned(),
+            video_id: video_id.to_owned(),
+        };
+        let state = bucket
+            .items
+            .get(&key)
+            .and_then(|previous| previous.adjusted_state(&stream));
+        bucket.items.insert(
+            key,
+            StreamsItem {
+                stream,
+                r#type: kind.to_owned(),
+                meta_id: meta_id.to_owned(),
+                video_id: video_id.to_owned(),
+                meta_transport_url: meta_url,
+                stream_transport_url: addon_url,
+                state,
+                mtime: DesktopEnv::now(),
+            },
+        );
+        if bucket.items.len() > STREAMS_KEPT {
+            let mut by_age: Vec<_> = bucket
+                .items
+                .iter()
+                .map(|(k, v)| (v.mtime, k.meta_id.clone(), k.video_id.clone()))
+                .collect();
+            by_age.sort();
+            let excess = bucket.items.len() - STREAMS_KEPT;
+            for (_, meta_id, video_id) in by_age.into_iter().take(excess) {
+                bucket.items.remove(&StreamsItemKey { meta_id, video_id });
+            }
+        }
+        store_set(STREAMS_STORAGE_KEY, Some(&bucket))
+    }
+
+    /// `{ next: Video | null }`: the episode after `video_id`, by stremio-core's rule (`MetaItem::next_video`: the next
+    /// video in the list, in the same season or the next one, already released). The title's meta is fetched when this
+    /// run has not seen it yet.
+    pub fn next_video(&self, kind: &str, meta_id: &str, video_id: &str) -> Result<Value> {
+        let known = self
+            .metas
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains_key(meta_id);
+        if !known {
+            self.meta(kind, meta_id)?;
+        }
+        let metas = self.metas.lock().unwrap_or_else(|p| p.into_inner());
+        let next = metas
+            .get(meta_id)
+            .and_then(|(meta, _)| meta.next_video(video_id, &DesktopEnv::now()))
+            .map(|v| {
+                json!({
+                    "id": v.id,
+                    "title": v.title,
+                    "season": v.series_info.as_ref().map(|s| s.season),
+                    "episode": v.series_info.as_ref().map(|s| s.episode),
+                    "thumbnail": v.thumbnail,
+                })
+            });
+        Ok(json!({ "next": next }))
     }
 
     /// What a candidate plays: `direct` (a URL for the native player), `torrent` (for the stream server) or
     /// `external` (for the browser). Unsupported candidates are refused.
     pub fn resolve(&self, candidate_id: &str) -> Result<Value> {
         let table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
-        let candidate = table.get(candidate_id).ok_or_else(|| {
+        let listed = table.get(candidate_id).ok_or_else(|| {
             StremioError::new(
                 "unknown_candidate",
                 "that stream is no longer listed; open the title again",
             )
         })?;
-        Ok(match candidate {
+        Ok(match &listed.candidate {
             Candidate::Direct { url, title } => {
                 json!({ "kind": "direct", "url": url, "title": title })
             }

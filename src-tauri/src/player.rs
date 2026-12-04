@@ -206,8 +206,34 @@ impl Player {
             .map(|n| n.to_string_lossy().into_owned())
     }
 
-    /// Play an engine stream candidate.
+    /// Play an engine stream candidate. Once it plays, the engine remembers it for the title (stremio-core's
+    /// `StreamsBucket`), so the title's next stream list, and its next episode's, offer it first.
     pub async fn play_candidate(
+        &self,
+        candidate_id: &str,
+        media: MediaRef,
+        resume: Option<f64>,
+    ) -> Result<Value, String> {
+        let played = media.media_id.clone().map(|meta_id| {
+            json!({
+                "candidateId": candidate_id,
+                "type": media.kind.clone().unwrap_or_else(|| "movie".into()),
+                "metaId": meta_id,
+                "videoId": media.video_id,
+            })
+        });
+        let mut opened = self.play_resolved(candidate_id, media, resume).await?;
+        if let Some(body) = played {
+            // Playback has started; a failure to remember the stream only costs the next list its first pick, so
+            // it is reported in the answer rather than failing the play.
+            if let Err(e) = crate::engine_request(&self.app, "streams.played", body).await {
+                opened["rememberError"] = Value::String(e);
+            }
+        }
+        Ok(opened)
+    }
+
+    async fn play_resolved(
         &self,
         candidate_id: &str,
         media: MediaRef,

@@ -1,13 +1,17 @@
 // Native playback. The picture is a native surface (Windows embeds mpv in it; macOS plays in mpv's own window), so
 // nothing is drawn over it: the controls sit in a black dock under the picture and the tracks panel opens beside it.
 // While playing, the dock and panel hide after 3 seconds without input and the picture grows; any input brings them back.
+// For an episode, the dock offers the next one (stremio-core's next-video rule, through the engine); when the episode
+// ends it starts by itself after a short countdown unless cancelled. N, Shift+N and the media Next key start it now.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatTime, player, type PlayerView, type Rect } from "../lib/api";
+import { api, formatTime, player, type MediaRef, type NextVideo, type PlayerView, type Rect } from "../lib/api";
 import { Button, Notice, useRectReporter } from "../components/ui";
 
 const IDLE_MS = 3000;
+/** Seconds between the end of an episode and the next one starting by itself. */
+const NEXT_COUNTDOWN = 10;
 
-export default function Player(props: { view: PlayerView; onClose: () => void }) {
+export default function Player(props: { view: PlayerView; onClose: () => void; onNext: (media: MediaRef, next: NextVideo) => void }) {
   const { view } = props;
   const st = view.state;
   const ref = useRef<HTMLDivElement>(null);
@@ -18,6 +22,48 @@ export default function Player(props: { view: PlayerView; onClose: () => void })
   const [idle, setIdle] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const paused = st?.status !== "playing";
+  const media = view.media;
+  const [next, setNext] = useState<NextVideo | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNext(null);
+    if (!media?.mediaId || !media.videoId) return;
+    let live = true;
+    api
+      .next(media.type ?? "series", media.mediaId, media.videoId)
+      .then((n) => live && setNext(n))
+      .catch(() => live && setNext(null));
+    return () => {
+      live = false;
+    };
+  }, [media?.mediaId, media?.videoId, media?.type]);
+
+  // One advance per episode: the countdown, a key and a click can all ask for it in the same moment.
+  const advanced = useRef(false);
+  useEffect(() => {
+    advanced.current = false;
+  }, [next]);
+  const playNext = useCallback(() => {
+    if (!media || !next || advanced.current) return;
+    advanced.current = true;
+    props.onNext(media, next);
+  }, [media, next, props]);
+
+  // The episode ended: count down, then start the next one. Any status other than ended cancels the count.
+  const ended = st?.status === "ended";
+  useEffect(() => {
+    if (!ended || !next) {
+      setCountdown(null);
+      return;
+    }
+    setCountdown(NEXT_COUNTDOWN);
+    const tick = window.setInterval(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => window.clearInterval(tick);
+  }, [ended, next]);
+  useEffect(() => {
+    if (countdown !== null && countdown <= 0) playNext();
+  }, [countdown, playNext]);
 
   const wake = useCallback(() => {
     setIdle(false);
@@ -46,10 +92,11 @@ export default function Player(props: { view: PlayerView; onClose: () => void })
       else if (e.key === "ArrowUp" && st) void player.control({ action: "volume", value: Math.min(130, st.volume + 5) });
       else if (e.key === "ArrowDown" && st) void player.control({ action: "volume", value: Math.max(0, st.volume - 5) });
       else if (e.key.toLowerCase() === "t") setPanel((p) => !p);
+      else if (e.key.toLowerCase() === "n" || e.key === "MediaTrackNext") playNext();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [st]);
+  }, [st, playNext]);
 
   if (!view.active || !st) {
     return (
@@ -142,6 +189,19 @@ export default function Player(props: { view: PlayerView; onClose: () => void })
             <span className="pr-time">{formatTime(position)} / {formatTime(st.duration)}</span>
             <strong className="pr-now">{view.media?.name}</strong>
             {view.peerToPeer && <span className="pr-badge">P2P</span>}
+            {next && (
+              <span className="pr-next" data-testid="next-episode">
+                <button type="button" className="pr-next-go" onClick={playNext} title={next.title}>
+                  {countdown !== null ? `Next in ${Math.max(0, countdown)}s` : "Next"} ·{" "}
+                  {next.season != null && next.episode != null ? `S${next.season} E${next.episode}` : next.title} ▸
+                </button>
+                {countdown !== null && (
+                  <button type="button" className="pr-icon" aria-label="Cancel next episode" onClick={() => setNext(null)}>
+                    ✕
+                  </button>
+                )}
+              </span>
+            )}
             <label className="pr-volume">
               <span aria-hidden="true">🔊</span>
               <input type="range" min={0} max={130} value={st.volume} aria-label="Volume" onChange={(e) => player.control({ action: "volume", value: Number(e.target.value) })} />
