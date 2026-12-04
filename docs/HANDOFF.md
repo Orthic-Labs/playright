@@ -22,9 +22,8 @@ Handoff from a cloud session to a local chat. Read this first, then `docs/IMPLEM
 | `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `media-services` (registry and hub state machine), `content-views` (child webviews with per-service profiles), `stremio`, `media-library`, `mpv` (helper over JSON IPC), `stream-server` (supervisor and lease client). |
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
-| `scripts/signing-config.mjs` | Generates the Tauri signing overlay that `release.yml` uses. |
 | `.github/workflows/build.yml` | Runs on every push to `main` or `claude/**`: tests, sidecars, unsigned bundles. |
-| `.github/workflows/release.yml` | Manual dispatch. Produces signed and notarized builds. **Has never run** (see Signing). |
+| `.github/workflows/release.yml` | Removed 2026-12-04: it signed outside the RightKit pipeline (no gate, no QA receipt). Signing moves to the right-git release-candidate lane. |
 
 ## Run locally
 
