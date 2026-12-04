@@ -4840,9 +4840,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-credentials"
-version = "0.5.11"
+version = "0.5.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c99985a0f2920a340d2ab5e7ba2cba371e6add3aa31d65bc489f19b908c8190"
+checksum = "66dd67076ce7f2af325b58e479dab20db876f785c4d0beb4ee7f656d8aea0b0b"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-child-process",
@@ -4922,9 +4922,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.2"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca5c43c845e2544ff49f846831a18120d2be3e5e7ef057f3ca58b81a9dd7c47d"
+checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
 dependencies = [
  "libc",
  "sha2 0.11.1",
@@ -5146,9 +5146,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.8.12"
+version = "0.8.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30bb20b65ca77122001eab60199c1742e6a6d3e12bfc9ea4ca7433bac35f4923"
+checksum = "43a1f82c55ceee5d9a77332c74fd3dc7a85fe79903a04a97585f61ed069ef9e6"
 dependencies = [
  "block2",
  "libc",

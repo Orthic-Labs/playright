@@ -33,16 +33,16 @@ tauri-plugin-updater = "=2.14.1"
 # M1 window host: rightkit-tauri-shell hosts the window (hardened webview, window state, single instance, watchdog). `logs`
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs). Its default `wv2-0_39` matches Tauri 2.12.
-rightkit-tauri-shell = { version = "=0.8.12", features = ["logs", "license"] }
+rightkit-tauri-shell = { version = "=0.8.14", features = ["logs", "license"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.2", features = ["credentials"] }
-rightkit-credentials = "=0.5.11"
+rightkit-credentials = "=0.5.14"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
 rightkit-job-queue = { version = "=0.6.2", default-features = false, features = ["supervisor"] }
 rightkit-child-process = "=0.5.17"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through playright-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.5"
-rightkit-fs = { version = "=0.5.2", features = ["fs"] }
+rightkit-fs = { version = "=0.5.3", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.4", default-features = false }
 # M15 logging (the shell's `logs` feature brings it in; declared so the owner is visible here).

@@ -12,7 +12,7 @@ publish = false
 # is vendored and published as a RightKit crate.
 stremio-core = { git = "https://github.com/Stremio/stremio-core", rev = "59be1830c26bb8a14ea11177a0a97930a2f44095" }
 rightkit-http = { version = "=0.4.1", default-features = false }
-rightkit-fs = { version = "=0.5.2", features = ["fs"] }
+rightkit-fs = { version = "=0.5.3", features = ["fs"] }
 http = "1"
 url = "2"
 futures = "0.3"
