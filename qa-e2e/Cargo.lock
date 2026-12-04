@@ -798,6 +798,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "playright-qa-e2e"
+version = "0.1.0"
+dependencies = [
+ "playright-qa-env",
+ "rightkit-qa",
+ "serde_json",
+]
+
+[[package]]
+name = "playright-qa-env"
+version = "0.1.0"
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -942,9 +955,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.10.22"
+version = "0.10.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9eaeb2b7c1ed4b6a1805db0437b1c32ccf1f8eff8515f1474a85f554719f5b4c"
+checksum = "13e2003b2254968b5e023c795bebd9a9a70e290372d67ce8cf00f7da30975d2e"
 dependencies = [
  "getrandom 0.4.3",
  "png",
@@ -986,19 +999,6 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "playright-qa-e2e"
-version = "0.1.0"
-dependencies = [
- "rightkit-qa",
- "playright-qa-env",
- "serde_json",
-]
-
-[[package]]
-name = "playright-qa-env"
-version = "0.1.0"
 
 [[package]]
 name = "ring"

@@ -71,7 +71,7 @@
       "publicUrl": "https://playright.example/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "0f9838c54e679ccdc8227c2086e1d857143757d4b6a64fcd921bc1f5f24f6b82"
+      "sha256": "6d1158f4ceb96ee6defdd18107aad361a3926c81dd4653b787bfc235d134f63e"
     }
   ],
   "appendices": [
@@ -79,7 +79,7 @@
       "id": "npm",
       "title": "PlayRight npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "7ab36133bf42c05f93823fdaa0d6a973db17dbaf6a100c9404bf1cb3eb54c529"
+      "sha256": "4ba9c2138aafdf017b8719e7a0a517d1d16283a4c9673debf636fad955c2f49e"
     }
   ]
 }

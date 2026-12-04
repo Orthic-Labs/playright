@@ -41,7 +41,7 @@
     "@rightkit/settings-ui": "0.7.9",
     "@rightkit/tauri": "0.4.7",
     "@rightkit/tauri-shell": "0.1.4",
-    "@rightkit/theme": "0.3.4",
+    "@rightkit/theme": "0.3.5",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-os": "2.4.0",
     "@tauri-apps/plugin-process": "2.4.0",

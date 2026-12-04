@@ -25,6 +25,6 @@ minimumReleaseAgeExclude:
   - '@rightkit/settings-ui@0.7.0'
   - '@rightkit/tauri-shell@0.1.3'
   - '@rightkit/tauri@0.3.0'
-  - '@rightkit/theme@0.3.1'
+  - '@rightkit/theme@0.3.1 || 0.3.5'
   - '@rightkit/outdated@0.3.0'
   - '@rightkit/ci@0.3.12'
