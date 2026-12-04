@@ -27,7 +27,9 @@ pub fn install(app: &AppHandle) {
 
 /// Hold the display awake while native playback runs; release it otherwise.
 pub fn playing(app: &AppHandle, on: bool) {
-    let Some(state) = app.try_state::<PowerState>() else { return };
+    let Some(state) = app.try_state::<PowerState>() else {
+        return;
+    };
     let mut awake = state.awake.lock().unwrap_or_else(|p| p.into_inner());
     if on && awake.is_none() {
         *awake = state

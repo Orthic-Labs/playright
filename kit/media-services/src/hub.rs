@@ -21,7 +21,7 @@
 //!    service view is closed, so "revoked" always means "gone".
 //! 5. Popups belong to their service and are closed with it (the host does that inside `close`).
 
-use crate::registry::{Background, Backend, ExclusiveAudio, Kind, Registry, Service};
+use crate::registry::{Backend, Background, ExclusiveAudio, Kind, Registry, Service};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
@@ -247,7 +247,8 @@ impl Hub {
             host.create(&svc, &start)
         };
         if let Err(e) = shown {
-            self.errors.insert(id.to_owned(), format!("could not open: {e}"));
+            self.errors
+                .insert(id.to_owned(), format!("could not open: {e}"));
             return Err(e);
         }
         self.active = Some(id.to_owned());
@@ -268,7 +269,12 @@ impl Hub {
     }
 
     /// Release one service now. Its profile (sign-in) stays on disk.
-    pub fn close(&mut self, host: &mut dyn ServiceHost, id: &str, now: Instant) -> Result<(), String> {
+    pub fn close(
+        &mut self,
+        host: &mut dyn ServiceHost,
+        id: &str,
+        now: Instant,
+    ) -> Result<(), String> {
         let svc = self.service(id)?;
         self.destroy(host, &svc, now)
     }
@@ -410,7 +416,12 @@ impl Hub {
             .unwrap_or(self.registry.defaults.max_warm)
     }
 
-    fn retire_others(&mut self, host: &mut dyn ServiceHost, opening: Option<&Service>, now: Instant) {
+    fn retire_others(
+        &mut self,
+        host: &mut dyn ServiceHost,
+        opening: Option<&Service>,
+        now: Instant,
+    ) {
         let others: Vec<String> = self
             .alive
             .iter()
@@ -507,7 +518,12 @@ impl Hub {
         }
     }
 
-    fn destroy(&mut self, host: &mut dyn ServiceHost, svc: &Service, now: Instant) -> Result<(), String> {
+    fn destroy(
+        &mut self,
+        host: &mut dyn ServiceHost,
+        svc: &Service,
+        now: Instant,
+    ) -> Result<(), String> {
         if host.exists(svc) {
             self.remember(host, svc);
             if let Err(e) = host.close(svc) {
@@ -619,9 +635,9 @@ mod tests {
             Ok(())
         }
         fn current_url(&self, svc: &Service) -> Option<Url> {
-            self.views
-                .contains(&svc.id)
-                .then(|| Url::parse(&format!("https://www.{}.com/watch/1?token=x", svc.id)).unwrap())
+            self.views.contains(&svc.id).then(|| {
+                Url::parse(&format!("https://www.{}.com/watch/1?token=x", svc.id)).unwrap()
+            })
         }
         fn stop_native(&mut self) -> Result<(), String> {
             self.native = false;
@@ -669,8 +685,10 @@ mod tests {
         let mut host = FakeHost::default();
         let t = Instant::now();
         h.open(&mut host, "netflix", None, t).unwrap();
-        h.open(&mut host, "prime", None, t + Duration::from_secs(1)).unwrap();
-        h.open(&mut host, "hotstar", None, t + Duration::from_secs(2)).unwrap();
+        h.open(&mut host, "prime", None, t + Duration::from_secs(1))
+            .unwrap();
+        h.open(&mut host, "hotstar", None, t + Duration::from_secs(2))
+            .unwrap();
         let s = describe(&h.snapshot(t));
         assert_eq!(s["netflix"], Status::Absent);
         assert_eq!(s["prime"], Status::Warm);
@@ -718,7 +736,10 @@ mod tests {
         host.fail_close.insert("netflix".into());
         assert!(h.close(&mut host, "netflix", t).is_err());
         let s = h.snapshot(t);
-        assert!(s.services.iter().any(|x| x.id == "netflix" && x.error.is_some()));
+        assert!(s
+            .services
+            .iter()
+            .any(|x| x.id == "netflix" && x.error.is_some()));
         assert_eq!(h.next_deadline(), Some(t + CLOSE_RETRY));
         host.fail_close.clear();
         h.evict_due(&mut host, t + CLOSE_RETRY);
@@ -774,6 +795,8 @@ mod tests {
         let mut h = hub();
         let mut host = FakeHost::default();
         let bad = Url::parse("https://evil.example/").unwrap();
-        assert!(h.open(&mut host, "netflix", Some(bad), Instant::now()).is_err());
+        assert!(h
+            .open(&mut host, "netflix", Some(bad), Instant::now())
+            .is_err());
     }
 }

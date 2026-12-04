@@ -6,15 +6,15 @@
 all-features = true
 
 [advisories]
-# Every ignore below mirrors an entry in RightKit's ci/advisory-exceptions.json (owner, evidence, reviewBy) and is mirrored in
-# .cargo/audit.toml. Drop an entry when the dependency that causes it moves on; never add one without recording why the
-# advisory does not apply to this app. cargo-deny reports an ignore that no longer matches as a warning, which is the cue to remove it.
+# Every ignore below is mirrored in .cargo/audit.toml. Drop an entry when the dependency that causes it moves on; never add
+# one without recording why the advisory does not apply to this app. cargo-deny reports an ignore that no longer matches as a warning, which is the cue to remove it.
 version = 2
 db-urls = ["https://github.com/rustsec/advisory-db"]
 unmaintained = "workspace"
 yanked = "deny"
 ignore = [
   { id = "RUSTSEC-2024-0429", reason = "glib arrives only through tauri's Linux/BSD-gated GTK dependency; RightKit release targets are Windows and macOS only. Invalidated the moment any GTK (Linux or BSD) target ships." },
+  { id = "RUSTSEC-2026-0293", reason = "ringbuf 0.4.8 arrives only through librqbit-utp 0.7.0 (librqbit 9.1.0, stream-server sidecar), which stores u8 (SharedRb<Heap<u8>>, stream_tx.rs:129); the double free needs an element whose Drop panics, and u8 has no Drop. Invalidated when librqbit-utp moves to ringbuf >=0.5.2 or stores another element type." },
 ]
 
 [licenses]
@@ -52,3 +52,6 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# stremio-core has no crates.io release; kit/stremio pins it to one commit (rev 59be1830), and it brings Stremio/local-search
+# from git. Remove both when stremio-core is published.
+allow-git = ["https://github.com/Stremio/stremio-core", "https://github.com/Stremio/local-search"]

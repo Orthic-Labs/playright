@@ -6,8 +6,8 @@ pub mod hub;
 pub mod registry;
 
 pub use hub::{
-    recordable, HubState, Hub, Opened, ServiceHost, ServiceInfo, ServiceState, Status,
-    CLOSE_RETRY, MAX_BACKGROUND_AUDIO,
+    recordable, Hub, HubState, Opened, ServiceHost, ServiceInfo, ServiceState, Status, CLOSE_RETRY,
+    MAX_BACKGROUND_AUDIO,
 };
 pub use registry::{
     host_matches, Backend, Background, Defaults, ExclusiveAudio, Kind, NavigationPolicy, Registry,

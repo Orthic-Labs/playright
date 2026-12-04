@@ -357,7 +357,15 @@ impl<R: Runtime> ContentViews<R> {
             user_agent: None,
             popup_title: String::new(),
         };
-        self.create(spec, Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 })?;
+        self.create(
+            spec,
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+        )?;
         let label = self.label(key);
         let cleared = self
             .app
@@ -437,8 +445,22 @@ mod tests {
     // rk-test: pure
     #[test]
     fn rect_clamps_into_window() {
-        let r = Rect { x: -5.0, y: 50.0, width: 5000.0, height: 10.0 }.clamped(1000.0, 700.0);
-        assert_eq!(r, Rect { x: 0.0, y: 50.0, width: 1000.0, height: 10.0 });
+        let r = Rect {
+            x: -5.0,
+            y: 50.0,
+            width: 5000.0,
+            height: 10.0,
+        }
+        .clamped(1000.0, 700.0);
+        assert_eq!(
+            r,
+            Rect {
+                x: 0.0,
+                y: 50.0,
+                width: 1000.0,
+                height: 10.0
+            }
+        );
     }
 
     // rk-test: pure

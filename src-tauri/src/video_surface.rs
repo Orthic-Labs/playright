@@ -67,7 +67,9 @@ impl Surface {
     }
 
     pub fn set_rect(&self, app: &AppHandle, rect: Rect) {
-        let Some(window) = app.get_webview_window(crate::services_hub::MAIN) else { return };
+        let Some(window) = app.get_webview_window(crate::services_hub::MAIN) else {
+            return;
+        };
         let scale = window.scale_factor().unwrap_or(1.0);
         let hwnd = self.hwnd.clone();
         let _ = app.run_on_main_thread(move || {

@@ -108,8 +108,16 @@ pub struct Player {
 
 fn sidecar(name: &str) -> PathBuf {
     let exe = std::env::current_exe().ok();
-    let dir = exe.as_ref().and_then(|p| p.parent()).map(PathBuf::from).unwrap_or_default();
-    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_owned() };
+    let dir = exe
+        .as_ref()
+        .and_then(|p| p.parent())
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let file = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
     dir.join(file)
 }
 
@@ -121,7 +129,11 @@ impl Player {
         Self {
             app: app.clone(),
             active: Mutex::new(None),
-            streams: Arc::new(StreamServer::new(sidecar("playright-stream-server"), cache, 2 * 1024 * 1024 * 1024)),
+            streams: Arc::new(StreamServer::new(
+                sidecar("playright-stream-server"),
+                cache,
+                2 * 1024 * 1024 * 1024,
+            )),
             video_rect: Mutex::new(None),
             files: Mutex::new(HashMap::new()),
             consent_file,
@@ -162,7 +174,8 @@ impl Player {
             if let Some(dir) = self.consent_file.parent() {
                 rightkit_fs::ensure_private_dir(dir).map_err(|e| e.to_string())?;
             }
-            rightkit_fs::atomic_write_private(&self.consent_file, b"granted").map_err(|e| e.to_string())
+            rightkit_fs::atomic_write_private(&self.consent_file, b"granted")
+                .map_err(|e| e.to_string())
         } else {
             let _ = std::fs::remove_file(&self.consent_file);
             Ok(())
@@ -190,8 +203,18 @@ impl Player {
     }
 
     /// Play an engine stream candidate.
-    pub async fn play_candidate(&self, candidate_id: &str, media: MediaRef, resume: Option<f64>) -> Result<Value, String> {
-        let resolved = crate::engine_request(&self.app, "streams.resolve", json!({ "candidateId": candidate_id })).await?;
+    pub async fn play_candidate(
+        &self,
+        candidate_id: &str,
+        media: MediaRef,
+        resume: Option<f64>,
+    ) -> Result<Value, String> {
+        let resolved = crate::engine_request(
+            &self.app,
+            "streams.resolve",
+            json!({ "candidateId": candidate_id }),
+        )
+        .await?;
         let kind = resolved.get("kind").and_then(Value::as_str).unwrap_or("");
         match kind {
             "external" => {
@@ -204,12 +227,16 @@ impl Player {
                 Ok(json!({ "opened": "external" }))
             }
             "direct" => {
-                let url = resolved.get("url").and_then(Value::as_str).ok_or("direct stream has no url")?;
+                let url = resolved
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .ok_or("direct stream has no url")?;
                 let parsed = url::Url::parse(url).map_err(|e| e.to_string())?;
                 if !matches!(parsed.scheme(), "http" | "https") {
                     return Err("only http(s) streams play".into());
                 }
-                self.start(Source::Url(parsed.to_string()), None, media, resume).await?;
+                self.start(Source::Url(parsed.to_string()), None, media, resume)
+                    .await?;
                 Ok(json!({ "opened": "native" }))
             }
             "torrent" => {
@@ -224,19 +251,30 @@ impl Player {
                 if info_hash.len() != 40 || !info_hash.chars().all(|c| c.is_ascii_hexdigit()) {
                     return Err("invalid info hash".into());
                 }
-                let file_idx = resolved.get("fileIdx").and_then(Value::as_u64).map(|n| n as u32);
+                let file_idx = resolved
+                    .get("fileIdx")
+                    .and_then(Value::as_u64)
+                    .map(|n| n as u32);
                 let trackers: Vec<String> = resolved
                     .get("trackers")
                     .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_owned)).take(30).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|t| t.as_str().map(str::to_owned))
+                            .take(30)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let server = Arc::clone(&self.streams);
-                let lease = tauri::async_runtime::spawn_blocking(move || server.lease(&info_hash, file_idx, &trackers))
+                let lease = tauri::async_runtime::spawn_blocking(move || {
+                    server.lease(&info_hash, file_idx, &trackers)
+                })
                 .await
                 .map_err(|e| e.to_string())?
                 .map_err(|e| e.to_string())?;
                 let url = lease.url.clone();
-                self.start(Source::Url(url), Some(lease), media, resume).await?;
+                self.start(Source::Url(url), Some(lease), media, resume)
+                    .await?;
                 Ok(json!({ "opened": "native", "peerToPeer": true }))
             }
             other => Err(format!("this stream cannot play here ({other})")),
@@ -266,7 +304,13 @@ impl Player {
         Ok(json!({ "opened": "native" }))
     }
 
-    async fn start(&self, source: Source, lease: Option<Lease>, media: MediaRef, resume: Option<f64>) -> Result<(), String> {
+    async fn start(
+        &self,
+        source: Source,
+        lease: Option<Lease>,
+        media: MediaRef,
+        resume: Option<f64>,
+    ) -> Result<(), String> {
         let services = self.app.state::<Services>();
         if let Err(e) = services.grant_native(&self.app).await {
             if let Some(l) = lease {
@@ -406,7 +450,9 @@ impl Player {
 /// mpv state arrived (helper thread). Drives the UI, progress checkpoints, the media tile and the
 /// end of playback.
 fn on_state(app: &AppHandle, state: PlayerState) {
-    let Some(player) = app.try_state::<Player>() else { return };
+    let Some(player) = app.try_state::<Player>() else {
+        return;
+    };
     let mut ended = false;
     {
         let mut guard = player.active.lock().unwrap();
@@ -444,7 +490,9 @@ fn on_state(app: &AppHandle, state: PlayerState) {
 
 /// Save progress for continue-watching (and the Stremio library through the engine).
 fn checkpoint(app: &AppHandle, media: &MediaRef, state: &PlayerState) {
-    let Some(media_id) = media.media_id.clone() else { return };
+    let Some(media_id) = media.media_id.clone() else {
+        return;
+    };
     if state.duration <= 0.0 || state.position <= 0.0 {
         return;
     }

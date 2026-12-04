@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use rightkit_content_views::{store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec};
+use rightkit_content_views::{
+    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec,
+};
 use rightkit_media_services::{
     recordable, Backend, Hub, HubState, NavigationPolicy, Opened, Registry, Service, ServiceHost,
     ServiceInfo, LABEL_PREFIX,
@@ -124,7 +126,9 @@ impl Services {
         let last_urls_file = data_root.join("shell").join("last-places.json");
         let mut hub = Hub::new(registry());
         if let Ok(text) = std::fs::read_to_string(&last_urls_file) {
-            if let Ok(map) = serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text) {
+            if let Ok(map) =
+                serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text)
+            {
                 hub.restore_last_urls(
                     map.into_iter()
                         .filter_map(|(k, v)| Url::parse(&v).ok().map(|u| (k, u))),
@@ -191,7 +195,11 @@ impl Services {
     }
 
     /// Run one model operation with the adapter. Callers hold `ops`.
-    fn with_host<T>(&self, app: &AppHandle, f: impl FnOnce(&mut Hub, &mut dyn ServiceHost) -> T) -> Result<T, String> {
+    fn with_host<T>(
+        &self,
+        app: &AppHandle,
+        f: impl FnOnce(&mut Hub, &mut dyn ServiceHost) -> T,
+    ) -> Result<T, String> {
         let rect = self.rect()?;
         let player = app.try_state::<Player>();
         let mut hub = self.hub.lock().unwrap();
@@ -229,7 +237,12 @@ impl Services {
         }
     }
 
-    pub async fn open(&self, app: &AppHandle, id: &str, target: Option<Url>) -> Result<Opened, String> {
+    pub async fn open(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        target: Option<Url>,
+    ) -> Result<Opened, String> {
         let svc = self.service(id)?;
         if svc.backend == Backend::External {
             open_in_browser(app, &svc.home_url())?;
@@ -330,7 +343,9 @@ impl Services {
         let svc = self.service(id)?;
         self.close(app, id).await?;
         let _op = self.ops.lock().await;
-        let result = self.views.clear_profile(&svc.id, profile_slot(&self.profiles_dir, &svc));
+        let result = self
+            .views
+            .clear_profile(&svc.id, profile_slot(&self.profiles_dir, &svc));
         self.settle(app);
         result
     }
@@ -383,7 +398,8 @@ impl Services {
                 match next {
                     None => services.wake.notified().await,
                     Some(at) => {
-                        let woke = tokio::time::timeout_at(at.into(), services.wake.notified()).await;
+                        let woke =
+                            tokio::time::timeout_at(at.into(), services.wake.notified()).await;
                         if woke.is_err() {
                             let _op = services.ops.lock().await;
                             let now = Instant::now();
@@ -405,9 +421,15 @@ impl Services {
 /// A title page was shown: record it as "opened" (never "watched"), stripped, in the engine.
 fn record_opened(app: &AppHandle, key: &str, title: String) {
     let services = app.state::<Services>();
-    let Ok(svc) = services.service(key) else { return };
-    let Some(url) = services.views.current_url(key) else { return };
-    let Some(url) = recordable(&svc, &url) else { return };
+    let Ok(svc) = services.service(key) else {
+        return;
+    };
+    let Some(url) = services.views.current_url(key) else {
+        return;
+    };
+    let Some(url) = recordable(&svc, &url) else {
+        return;
+    };
     let title: String = title.chars().take(200).collect();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

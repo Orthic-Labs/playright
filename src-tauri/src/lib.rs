@@ -135,16 +135,22 @@ async fn engine_call(
 }
 
 /// One engine call from Rust (the shell's own needs: stream resolution, history, progress).
-pub async fn engine_request(app: &tauri::AppHandle, cmd: &str, input: Value) -> Result<Value, String> {
+pub async fn engine_request(
+    app: &tauri::AppHandle,
+    cmd: &str,
+    input: Value,
+) -> Result<Value, String> {
     let engine = app
         .try_state::<Arc<EngineSupervisor>>()
         .ok_or("engine is not running")?
         .inner()
         .clone();
     let cmd = cmd.to_owned();
-    tauri::async_runtime::spawn_blocking(move || engine.call(&cmd, input).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.call(&cmd, input).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Open an https link in the system browser through the shell's scheme-checked opener.
@@ -179,8 +185,12 @@ const TRAY_STOP: &str = "playright.tray.stop";
 const TRAY_STOP_MUSIC: &str = "playright.tray.stop-music";
 
 fn on_tray(app: &tauri::AppHandle, payload: &str) {
-    let Ok(v) = serde_json::from_str::<Value>(payload) else { return };
-    let Some(id) = v.get("id").and_then(Value::as_str) else { return };
+    let Ok(v) = serde_json::from_str::<Value>(payload) else {
+        return;
+    };
+    let Some(id) = v.get("id").and_then(Value::as_str) else {
+        return;
+    };
     match id {
         TRAY_PLAY_PAUSE => {
             if let Some(p) = app.try_state::<player::Player>() {

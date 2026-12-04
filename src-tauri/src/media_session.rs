@@ -35,8 +35,12 @@ fn register(app: &AppHandle) -> Option<NowPlaying> {
             Command::SeekBy(rightkit_now_playing::Direction::Backward, d) => {
                 Some(ControlAction::SeekRelative(-d.as_secs_f64()))
             }
-            Command::Seek(rightkit_now_playing::Direction::Forward) => Some(ControlAction::SeekRelative(10.0)),
-            Command::Seek(rightkit_now_playing::Direction::Backward) => Some(ControlAction::SeekRelative(-10.0)),
+            Command::Seek(rightkit_now_playing::Direction::Forward) => {
+                Some(ControlAction::SeekRelative(10.0))
+            }
+            Command::Seek(rightkit_now_playing::Direction::Backward) => {
+                Some(ControlAction::SeekRelative(-10.0))
+            }
             Command::SetPosition(at) => Some(ControlAction::SeekAbsolute(at.as_secs_f64())),
             Command::Stop => {
                 if let Some(p) = handler_app.try_state::<Player>() {
@@ -54,7 +58,9 @@ fn register(app: &AppHandle) -> Option<NowPlaying> {
 }
 
 pub fn set_track(app: &AppHandle, media: &MediaRef) {
-    let Some(session) = app.try_state::<MediaSession>() else { return };
+    let Some(session) = app.try_state::<MediaSession>() else {
+        return;
+    };
     let mut guard = session.0.lock().unwrap_or_else(|p| p.into_inner());
     if guard.is_none() {
         *guard = register(app);
@@ -73,7 +79,9 @@ pub fn set_track(app: &AppHandle, media: &MediaRef) {
 }
 
 pub fn set_state(app: &AppHandle, state: &PlayerState) {
-    let Some(session) = app.try_state::<MediaSession>() else { return };
+    let Some(session) = app.try_state::<MediaSession>() else {
+        return;
+    };
     let mut guard = session.0.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(np) = guard.as_mut() {
         let position = Some(Duration::from_secs_f64(state.position.max(0.0)));

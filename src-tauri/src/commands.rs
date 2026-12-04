@@ -14,7 +14,9 @@ use crate::services_hub::{Action, Services};
 fn id_ok(id: &str) -> Result<(), String> {
     let ok = !id.is_empty()
         && id.len() <= 64
-        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
     if ok {
         Ok(())
     } else {
@@ -58,7 +60,11 @@ pub fn service_states(services: State<'_, Services>) -> HubState {
 }
 
 #[tauri::command]
-pub async fn open_service(app: AppHandle, services: State<'_, Services>, id: String) -> Result<Opened, String> {
+pub async fn open_service(
+    app: AppHandle,
+    services: State<'_, Services>,
+    id: String,
+) -> Result<Opened, String> {
     id_ok(&id)?;
     services.open(&app, &id, None).await
 }
@@ -69,31 +75,52 @@ pub async fn show_home(app: AppHandle, services: State<'_, Services>) -> Result<
 }
 
 #[tauri::command]
-pub async fn close_service(app: AppHandle, services: State<'_, Services>, id: String) -> Result<(), String> {
+pub async fn close_service(
+    app: AppHandle,
+    services: State<'_, Services>,
+    id: String,
+) -> Result<(), String> {
     id_ok(&id)?;
     services.close(&app, &id).await
 }
 
 #[tauri::command]
-pub async fn service_action(services: State<'_, Services>, id: String, action: Action) -> Result<(), String> {
+pub async fn service_action(
+    services: State<'_, Services>,
+    id: String,
+    action: Action,
+) -> Result<(), String> {
     id_ok(&id)?;
     services.action(&id, action).await
 }
 
 #[tauri::command]
-pub async fn search_service(app: AppHandle, services: State<'_, Services>, id: String, query: String) -> Result<(), String> {
+pub async fn search_service(
+    app: AppHandle,
+    services: State<'_, Services>,
+    id: String,
+    query: String,
+) -> Result<(), String> {
     id_ok(&id)?;
     services.search(&app, &id, &query).await
 }
 
 #[tauri::command]
-pub async fn open_externally(app: AppHandle, services: State<'_, Services>, id: String) -> Result<(), String> {
+pub async fn open_externally(
+    app: AppHandle,
+    services: State<'_, Services>,
+    id: String,
+) -> Result<(), String> {
     id_ok(&id)?;
     services.open_externally(&app, &id).await
 }
 
 #[tauri::command]
-pub async fn reset_service_profile(app: AppHandle, services: State<'_, Services>, id: String) -> Result<(), String> {
+pub async fn reset_service_profile(
+    app: AppHandle,
+    services: State<'_, Services>,
+    id: String,
+) -> Result<(), String> {
     id_ok(&id)?;
     services.reset_profile(&app, &id).await
 }
@@ -141,7 +168,10 @@ pub async fn player_open_file(app: AppHandle, player: State<'_, Player>) -> Resu
             .set_title("Open a video or audio file")
             .add_filter(
                 "Media",
-                &["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "wmv", "flv", "mp3", "flac", "m4a", "ogg", "opus", "wav"],
+                &[
+                    "mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "wmv", "flv", "mp3",
+                    "flac", "m4a", "ogg", "opus", "wav",
+                ],
             )
             .pick_file()
     })

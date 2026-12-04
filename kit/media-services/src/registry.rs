@@ -277,7 +277,9 @@ impl Service {
     /// True when the URL's path looks like a title page (`watchUrlPattern`).
     pub fn is_title_page(&self, url: &Url) -> bool {
         match self.watch_url_pattern.as_deref() {
-            Some(p) => p.split('|').any(|frag| !frag.is_empty() && url.path().contains(frag)),
+            Some(p) => p
+                .split('|')
+                .any(|frag| !frag.is_empty() && url.path().contains(frag)),
             None => false,
         }
     }
