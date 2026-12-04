@@ -171,6 +171,9 @@ jobs:
         run: pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$RUNNER_TEMP/tauri.sign.conf.json"
 
       - name: Verify signatures
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
           if [ "${{ runner.os }}" = "macOS" ]; then
@@ -178,12 +181,26 @@ jobs:
               codesign --verify --deep --strict --verbose=2 "$app"
               spctl --assess --type execute --verbose "$app"
             done
+            # Tauri notarizes the .app only; the DMG is submitted on its own, then stapled.
             for dmg in target/${{ matrix.target }}/release/bundle/dmg/*.dmg; do
-              xcrun stapler validate "$dmg" || { xcrun stapler staple "$dmg" && xcrun stapler validate "$dmg"; }
+              xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 30m
+              xcrun stapler staple "$dmg"
+              xcrun stapler validate "$dmg"
             done
           else
-            for exe in target/${{ matrix.target }}/release/bundle/nsis/*.exe target/${{ matrix.target }}/release/playright.exe; do
-              "$AZURE_SIGNTOOL_PATH" verify //pa //v "$exe"
+            # Verify the installer, then the binaries inside it: those are what users run.
+            # (target/<triple>/release/playright.exe is left unsigned by the bundler, so it is not checked.)
+            for installer in target/${{ matrix.target }}/release/bundle/nsis/*.exe; do
+              "$AZURE_SIGNTOOL_PATH" verify //pa //v "$installer"
+              payload="$RUNNER_TEMP/nsis-payload"
+              rm -rf "$payload"
+              7z x -y -o"$payload" "$installer" > /dev/null
+              found_main=0
+              while IFS= read -r -d '' exe; do
+                case "$(basename "$exe")" in uninstall.exe) continue ;; playright.exe) found_main=1 ;; esac
+                "$AZURE_SIGNTOOL_PATH" verify //pa "$exe"
+              done < <(find "$payload" -type f -iname '*.exe' -print0)
+              [ "$found_main" = 1 ] || { echo "playright.exe not found in $installer payload"; exit 1; }
             done
           fi
 
