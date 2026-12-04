@@ -16,14 +16,13 @@ use crate::player::{ControlAction, MediaRef, Player};
 pub struct MediaSession(Mutex<Option<NowPlaying>>);
 
 fn register(app: &AppHandle) -> Option<NowPlaying> {
-    #[allow(unused_mut)]
-    let mut config = Config::native("playright", "PlayRight");
+    let config = Config::native("playright", "PlayRight");
     #[cfg(windows)]
-    {
+    let config = {
         let window = app.get_webview_window(crate::services_hub::MAIN)?;
         let hwnd = window.hwnd().ok()?;
-        config = config.with_window_handle(hwnd.0 as usize);
-    }
+        config.with_window_handle(hwnd.0 as usize)
+    };
     let handler_app = app.clone();
     NowPlaying::register(config, move |command| {
         let action = match command {

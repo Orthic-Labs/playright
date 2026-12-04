@@ -190,7 +190,6 @@ impl<R: Runtime> ContentViews<R> {
         let max_popups = self.max_popups;
         let popup_title = spec.popup_title.clone();
 
-        #[allow(unused_mut)]
         let mut builder = WebviewBuilder::new(label, WebviewUrl::External(spec.url))
             .devtools(false)
             .focused(true)

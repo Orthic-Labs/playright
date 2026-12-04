@@ -543,11 +543,11 @@ impl Drop for Endpoint {
     }
 }
 
-#[allow(dead_code)]
-fn _assert_send_sync() {
+// Compile-time check that Mpv can cross threads.
+const _: fn() = || {
     fn is<T: Send + Sync>() {}
     is::<Mpv>();
-}
+};
 
 /// Exposed for hosts that verify a staged binary before use.
 pub fn is_executable_file(path: &Path) -> bool {

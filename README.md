@@ -10,7 +10,7 @@ The current plan is the Unified Media Hub pack, revision 3 final (2026-12-04), i
 - [`plan/docs/01-ARCHITECTURE.md`](plan/docs/01-ARCHITECTURE.md): the design.
 - [`plan/docs/02-IMPLEMENTATION-GUIDE.md`](plan/docs/02-IMPLEMENTATION-GUIDE.md): milestones M−1 to M6.
 - [`plan/docs/05-RIGHTKIT-INTEGRATION.md`](plan/docs/05-RIGHTKIT-INTEGRATION.md): RightKit ownership contract (normative).
-- [`plan/starter/`](plan/starter/): historical R2 prototype, a donor for extraction, not the base.
+- `plan/starter/`: historical R2 prototype, removed 2026-12-04 (still inside `plan/unified-media-hub-pack-r3-final.zip`).
 - [`plan/unified-media-hub-pack-r3-final.zip`](plan/unified-media-hub-pack-r3-final.zip): the pack as received.
 
 ## Superseded
