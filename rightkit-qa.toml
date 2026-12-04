@@ -1,28 +1,29 @@
-# QA config (`rightkit-qa run --tier fast`). Scenarios are declarative TOML in tests/scenarios; they drive the installed app
-# and its engine on the owner's real data under the [snapshot] below, with system audio muted.
+# Rust QA harness config. There is one build (ADR-0005, GATE-CONTRACT GC-A07): QA drives the installed app through the owner door
+# of its rightkit-control service, on the owner's real data under the [snapshot] below, with system audio muted and no network.
+# `rightkit-qa journeys run --root <app root>` reads this file and journeys.toml from the app root.
 app = "playright"
 app_root = "."
 scenarios = ["tests/scenarios"]
 default_tier = "fast"
 
 [engine]
-package = "playright-engine"
-build = ["rustright", "cargo", "build", "-p", "playright-engine"]
+# The engine under test is the one inside the installed bundle (Tauri `externalBin`). Windows names it through env
+# RIGHTKIT_QA_ENGINE (%LOCALAPPDATA%\PlayRight\playright-engine.exe).
+binary = { darwin = "/Applications/PlayRight.app/Contents/MacOS/playright-engine" }
 
-# The installed app (the one release build), launched hidden on the real data and driven through rightkit-control's owner
-# door, which opens only on a computer holding an owner pass (ADR-0005). Nothing is built for QA. On Windows the installed
-# binary is passed with --ui-binary (%LOCALAPPDATA%\PlayRight\playright.exe).
 [ui]
+# The installed app. Windows names the installed exe through env RIGHTKIT_QA_UI_BINARY (%LOCALAPPDATA%\PlayRight\playright.exe).
+# The whole bundle, not the executable inside it: the runner copies it with its signature intact.
 binaries = { darwin = "/Applications/PlayRight.app" }
 window_label = "main"
-door = "owner"
 mode = "hidden"
 package = "playright"
-startup_timeout_s = 90
+bin = "playright"
+workspace_root = "."
 cargo_toml = "src-tauri/Cargo.toml"
 rust_sources = ["src-tauri/src/lib.rs"]
 package_json = "package.json"
-workspace_root = "."
+startup_timeout_s = 90
 
 [audio]
 system_mute = true

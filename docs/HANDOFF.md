@@ -25,7 +25,7 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
 | `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |
-| `rightkit-qa.toml`, `journeys.toml`, `tests/scenarios/` | QA: the engine black box, and the installed app driven hidden through `rightkit-control`. |
+| `rightkit-qa.toml`, `journeys.toml`, `tests/scenarios/`, `qa-e2e/` | QA: the engine black-box scenario, and the installed-app journeys in `qa-e2e/tests/` (app launch, first run, and `release.rs`, which runs both), driven hidden through `rightkit-control`'s owner door. |
 | `docs/design/` | The UI redesign: `DESIGN.md` and HTML mockups. |
 
 ## Build and check
