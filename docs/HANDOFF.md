@@ -1,14 +1,16 @@
-# PlayRight handoff (2026-12-04)
+# PlayRight handoff (updated 2026-12-04)
 
-Handoff from a cloud session to a local chat. Read this first, then `docs/IMPLEMENTATION-CONTRACT.md`.
+Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONTRACT.md` (its "Build, CI and release" section holds the build rules) and `docs/design/DESIGN.md` (the UI redesign).
 
 ## State
 
-- **Branch:** `claude/pensive-carson-3q76mg` (not merged, no PR). Head when written: `2ceee24`.
-- **Plan:** the Unified Media Hub pack R3 in `plan/` replaces the old r0.1 plan, which is archived in `docs/archive/`.
-- **Phases:** M−1 to M6 are all implemented.
-- **CI:** green on both platforms ([run 47245963588](https://github.com/Orthic-Labs/PlayRight/actions/runs/47245963588)). It builds an **unsigned** macOS arm64 `.app` and `.dmg`, and a Windows x64 NSIS installer, and uploads them as workflow artifacts.
-- **Not tested by hand.** The owner asked not to stop for testing. Only `cargo test --workspace`, `pnpm typecheck` and the CI bundles have run. No real torrent has been streamed, and no service page, mpv window or Windows embedding has been seen working. **The first job locally is a manual smoke test** (checklist below).
+- **Branch:** `claude/pensive-carson-3q76mg`, to be merged into `main` once Class A and the gated CI pass. Tracking issue: #2.
+- **Plan:** the Unified Media Hub pack R3 in `plan/` (`plan/docs/`, and the pack zip, which also holds the R2 prototype). The old r0.1 plan is archived in `docs/archive/`.
+- **Phases:** M−1 to M6 are implemented. Only compiled; no feature has been seen working end to end.
+- **Build:** through `rightkit-gate` only (local compile through RustRight; `.rightkit-local-build.json`). CI is the `right-git` `ci` lane (`.github/workflows/ci.yml`).
+- **Signed builds:** none on the current pipeline. The `release-candidate` lane waits for RightKit's Tauri candidate scripts. The `release` environment (Apple and Azure secrets, variables, federated credential) is provisioned.
+- **QA:** headless, on the installed app, through `rightkit-control`'s owner door (ADR-0005). No QA receipt exists yet.
+- **Redesign:** `docs/design/DESIGN.md` and `docs/design/mockups/`; not implemented.
 
 ## Layout
 
@@ -22,24 +24,26 @@ Handoff from a cloud session to a local chat. Read this first, then `docs/IMPLEM
 | `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `media-services` (registry and hub state machine), `content-views` (child webviews with per-service profiles), `stremio`, `media-library`, `mpv` (helper over JSON IPC), `stream-server` (supervisor and lease client). |
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
-| `.github/workflows/build.yml` | Runs on every push to `main` or `claude/**`: tests, sidecars, unsigned bundles. |
-| `.github/workflows/release.yml` | Removed 2026-12-04: it signed outside the RightKit pipeline (no gate, no QA receipt). Signing moves to the right-git release-candidate lane. |
+| `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |
+| `rightkit-qa.toml`, `journeys.toml`, `tests/scenarios/` | QA: the engine black box, and the installed app driven hidden through `rightkit-control`. |
+| `docs/design/` | The UI redesign: `DESIGN.md` and HTML mockups. |
 
-## Run locally
+## Build and check
+
+Everything goes through the gate; direct `cargo` is refused on the Mac and the Dell.
 
 ```sh
-pnpm install --frozen-lockfile --ignore-scripts
-cargo test --locked --workspace
-# sidecars must exist as src-tauri/binaries/<name>-<target-triple>[.exe]
-T=$(rustc -vV | sed -n 's/host: //p')
-cargo build --release -p playright-engine -p playright-stream-server
-for b in playright-engine playright-stream-server; do cp target/release/$b src-tauri/binaries/$b-$T; done
-# Windows only: node scripts/stage-mpv.mjs --target $T
-# macOS: brew install mpv   (not bundled on macOS; find_mpv checks Homebrew, /usr/local, /Applications/mpv.app)
-pnpm exec tauri dev
+pnpm install --frozen-lockfile --ignore-scripts    # the one install form the gate's door admits (or --lockfile-only)
+rightkit-gate check --commit HEAD                  # Class A, before any push
+rightkit-gate --to compile                         # compile, lint and test scans
+rightkit-gate --to package --platform win|mac      # the one build (release profile)
 ```
 
-## Smoke-test checklist (nothing below is verified)
+Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS uses an installed mpv (`brew install mpv`; `find_mpv` checks Homebrew, /usr/local and /Applications/mpv.app).
+
+## Behaviour to prove (nothing below is verified)
+
+Each item becomes a QA journey run headless on the installed app; none is checked by hand.
 
 1. **Startup:** the app starts, setup and onboarding pass, and Home shows Cinemeta catalogue rows.
 2. **Detail and streams:** open a title. The episodes show, and streams list once a stream add-on is installed (Add-ons → manifest URL).
@@ -61,30 +65,16 @@ Likely trouble spots:
 - librqbit IPv6/UDP binding (it falls back to IPv4).
 - First-run behaviour when mpv is missing (expects the `MPV_MISSING` notice).
 
-## Signing (blocked on the owner)
+## Signing
 
-`release.yml` copies Orthic-Labs/legion's setup: Developer ID plus notarytool, and Azure Artifact Signing with the same pinned client and SDK hashes. To make it work:
-
-1. In PlayRight, create a GitHub environment named `release`.
-   - **Secrets:** `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_KEYCHAIN_PASSWORD`, `APPLE_API_KEY_BASE64`, `APPLE_API_KEY`, `APPLE_API_ISSUER`.
-   - **Variables:** `APPLE_DEVELOPER_ID`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`, `AZURE_ARTIFACT_SIGNING_PROFILE`.
-2. In Azure, add a federated credential on Legion's app registration with subject `repo:Orthic-Labs/PlayRight:environment:release`.
-3. Under Actions, run **release** and fix whatever the first run surfaces.
-4. Optionally, make `build.yml` sign as well once the environment exists.
-
-Untested assumptions in `release.yml`:
-- Tauri signs the `externalBin` sidecars, including mpv.exe, through `signCommand`.
-- `signtool verify //pa` works from Git Bash.
-- The DMG is stapled; if not, the verify step staples it.
-
-Updater artifacts stay off: there is no updater key, and the `tauri.conf.json` updater endpoint and pubkey are still placeholders.
+Signing runs only in the `right-git` `release-candidate` lane, after the gate's package stage and a passing QA receipt. The `release` environment already holds the Apple secrets (`APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_KEYCHAIN_PASSWORD`, `APPLE_API_KEY_BASE64`, `APPLE_API_KEY`, `APPLE_API_ISSUER`), the Apple and Azure variables, and the Entra federated credential `github-playright-release-idbound`. A one-off run on 2026-12-04 (run 47286881169, since removed) proved the secrets: notarized app and DMG, Authenticode on the installer and every bundled exe. Two facts from it for the lane: Tauri notarizes the `.app` but not the DMG, and on Windows the exes to verify are the ones inside the NSIS installer.
 
 ## Known deviations and open items
 
 **Deviations from the plan or repo rules:**
 - **`kit/` crates:** not published to RightKit, so the shell uses path deps instead of the registry-pin rule. Publish them and switch to exact pins later.
-- **stremio-core:** a git dep at rev `59be1830c26bb8a14ea11177a0a97930a2f44095`. This violates `deny.toml`'s unknown-git rule.
-- **rightkit-gate:** `pnpm check` was not run. `pnpm install` ran with `--ignore-scripts`, so the gate hook is not installed.
+- **stremio-core:** a git dep at rev `59be1830c26bb8a14ea11177a0a97930a2f44095`, with Stremio/local-search through it; both are allowed by name in `deny.toml`.
+- **ringbuf advisory:** RUSTSEC-2026-0293 (ringbuf 0.4.8 through librqbit-utp) is recorded in `.rightkit/advisory-exceptions.json`, `deny.toml` and `.cargo/audit.toml`: librqbit-utp stores `u8`, which has no `Drop`. It needs the owner's approval.
 - **G3 overlay:** simplified. Modals hide the native view instead of compositing over it.
 - **Repo visibility:** the repo is public; R3 assumed private.
 
@@ -93,13 +83,13 @@ Updater artifacts stay off: there is no updater key, and the `tauri.conf.json` u
 - The WebView2 audio-state confirmation for background audio.
 
 **Code and legal items:**
-- **Version pins:** `rightkit-child-process` was bumped to `=0.5.17` everywhere so `rightkit-power` resolves; all pins must move together. Tauri uses the `unstable` feature for `Window::add_child`.
-- **Legal:** the Windows mpv (shinchiro build) is GPL and about 121 MB uncompressed. `legal/THIRD_PARTY_NOTICES.md` has a notice and source offer; get legal review before release. The legal manifest digest was updated to match.
+- **Version pins:** RightKit pins follow the bundled feed (Class A EC-05). Tauri uses the `unstable` feature for `Window::add_child`.
+- **Legal:** the Windows mpv (shinchiro build) is GPL and about 121 MB uncompressed. Its notice and source offer live in `legal/NOTICES.template.md`, so regenerating the notices keeps them; get legal review before release.
 - **Unused C dependency:** the stream server pulls in `aws-lc-sys`. It built on both runners without NASM settings.
-- **Clippy:** minor warnings (complex types in content-views, `map_or` in hub, `&PathBuf` in services_hub).
+- **Lint:** the RightKit lint set (`@rightkit/lint`) applies to every crate; it bans `unwrap`, `expect`, direct file and environment calls, and unsafe code outside declared FFI crates.
 
 ## Commit conventions
 
-- Work on the branch above.
+- One push per batch, after Class A passes on the commit.
+- Every commit cites an issue (`Refs #N`); a commit that changes code or behaviour also names its contract section (`Contract: docs/IMPLEMENTATION-CONTRACT.md#<heading>`).
 - No model names in commits or code.
-- End commit messages with the repo's co-author and session trailer lines (see `git log`).

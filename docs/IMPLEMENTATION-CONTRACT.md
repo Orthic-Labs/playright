@@ -102,6 +102,6 @@ pub struct Lease { pub url: String /* http://127.0.0.1:<port>/s/<secret>/ */, pu
 - CI is the `right-git` `ci` lane only (`.rightgit.json`, rendered `.github/workflows/ci.yml`): `rightkit-gate --to compile` on Windows and macOS. No hand-written build or signing workflow lives in this repository.
 - Signed, notarized builds come only from the `right-git` `release-candidate` lane, after the gate's package stage and a passing QA receipt. That lane is held until RightKit ships the Tauri candidate scripts (`candidate.buildScript`, `checkScript`, `admissionScript`, `stageSummaryScript`).
 - RightKit crate and package pins follow the bundled feed (EC-05).
-- QA drives the installed app through `rightkit-control` (ADR-0005), which every build includes: its public door answers `health`, and its owner door opens only on a computer holding an owner pass. There is no `qa-native` feature and no engine override.
+- QA drives the installed app through `rightkit-control` (ADR-0005), which every build includes: its public door answers `health`, and its owner door opens only on a computer holding an owner pass.
 - The RightKit lint set (`@rightkit/lint`) applies to every crate; no lint waivers.
 - Legal notices are generated from the committed lockfiles; app-specific sections (mpv/FFmpeg, librqbit) live in `legal/NOTICES.template.md`.

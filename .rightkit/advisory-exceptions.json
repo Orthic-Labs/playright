@@ -9,6 +9,9 @@
       "affectedVersions": [
         "0.4.8"
       ],
+      "dependents": [
+        "librqbit-utp 0.7.0"
+      ],
       "owner": "playright",
       "rationale": "The double free needs a ring-buffer element whose Drop panics. librqbit-utp stores u8 (SharedRb<Heap<u8>>), and u8 has no Drop.",
       "evidence": "librqbit-utp-0.7.0/src/stream_tx.rs:129 `type RingBuf = SharedRb<Heap<u8>>;`; fixed upstream in ringbuf >=0.5.2, which librqbit-utp 0.7.0 (latest) does not use yet.",

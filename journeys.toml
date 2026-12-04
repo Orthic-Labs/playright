@@ -8,15 +8,11 @@ app = "playright"
 [tests]
 untagged_baseline = 0
 
-# The app's one QA build: the shell with the control server (qa-native) and the embedded frontend (custom-protocol), and the
-# engine. Features are named package by package so the manifest can list them.
+# The engine journey builds the engine alone, with no extra features. The app journeys drive the installed app through
+# rightkit-control's owner door; nothing is built for them.
 [build]
-command = ["rustright", "cargo", "build", "--manifest-path", "Cargo.toml", "-p", "playright", "-p", "playright-engine", "--features", "playright/qa-native,playright/custom-protocol"]
-features = ["playright/custom-protocol", "playright/qa-native"]
-
-[[build.artifacts]]
-role = "app"
-cargo_package = "playright"
+command = ["rustright", "cargo", "build", "--locked", "--manifest-path", "Cargo.toml", "-p", "playright-engine"]
+features = []
 
 [[build.artifacts]]
 role = "engine"
@@ -37,7 +33,7 @@ release_critical = true
 id = "J-002"
 title = "The app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, supervises its engine and answers the doctor call from the window"
 platforms = ["macos", "windows"]
-surface = "native-ui"
+surface = "installed"
 runner = "scenario"
 entry = "tests/scenarios/app-launch.scenario.toml"
 tier = "fast"
@@ -47,7 +43,7 @@ release_critical = true
 id = "J-003"
 title = "First run records the legal acceptance in the native receipt, keeps the setup progress in the settings document, reports licensing disabled, and is not shown again on relaunch"
 platforms = ["macos", "windows"]
-surface = "native-ui"
+surface = "installed"
 runner = "scenario"
 entry = "tests/scenarios/first-run.scenario.toml"
 tier = "fast"
