@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Commands for the trusted shell UI only. Service webviews (svc-*) and sign-in popups match no capability and get no IPC. Never add a `remote` block here.",
+  "webviews": ["main"],
+  "permissions": [
+    "core:event:default",
+    "allow-list-services",
+    "allow-service-states",
+    "allow-open-service",
+    "allow-show-home",
+    "allow-close-service",
+    "allow-service-action",
+    "allow-search-service",
+    "allow-open-externally"
+  ]
+}
