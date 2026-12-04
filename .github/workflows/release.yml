@@ -1,0 +1,215 @@
+name: release
+
+# Signed builds, run by hand. Same credentials and names as Orthic-Labs/legion's release-candidate
+# workflow, held in this repository's protected `release` environment:
+#   macOS  : secrets APPLE_CERTIFICATE_BASE64, APPLE_CERTIFICATE_PASSWORD, APPLE_KEYCHAIN_PASSWORD,
+#            APPLE_API_KEY_BASE64 (the .p8), APPLE_API_KEY (key id), APPLE_API_ISSUER;
+#            variable APPLE_DEVELOPER_ID ("Developer ID Application: … (TEAMID)").
+#   Windows: Azure Artifact Signing over GitHub OIDC; variables AZURE_CLIENT_ID, AZURE_TENANT_ID,
+#            AZURE_SUBSCRIPTION_ID, AZURE_ARTIFACT_SIGNING_ENDPOINT, AZURE_ARTIFACT_SIGNING_ACCOUNT,
+#            AZURE_ARTIFACT_SIGNING_PROFILE. The Entra app needs a federated credential for
+#            repo:Orthic-Labs/PlayRight:environment:release.
+# Tauri signs the app, its sidecars (engine, stream server, and mpv on Windows) and the installer;
+# the macOS DMG is notarized and stapled. Output: workflow artifacts (and a draft release if asked).
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to build
+        type: choice
+        options: [both, macos, windows]
+        default: both
+      draft_release:
+        description: Attach the signed installers to a draft GitHub release (tag v<version>)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          mac='{"name":"macOS (arm64)","os":"macos-15","target":"aarch64-apple-darwin","bundles":"app,dmg","exe":""}'
+          win='{"name":"Windows (x64)","os":"windows-2025","target":"x86_64-pc-windows-msvc","bundles":"nsis","exe":".exe"}'
+          case "$PLATFORMS" in
+            macos) echo "include=[$mac]" >> "$GITHUB_OUTPUT" ;;
+            windows) echo "include=[$win]" >> "$GITHUB_OUTPUT" ;;
+            *) echo "include=[$mac,$win]" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  signed:
+    name: Signed ${{ matrix.name }}
+    needs: matrix
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install frontend packages
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build sidecars
+        env:
+          SIDECARS: playright-engine playright-stream-server
+        run: |
+          cargo build --locked --release --target ${{ matrix.target }} $(printf -- '-p %s ' $SIDECARS)
+          mkdir -p src-tauri/binaries
+          for bin in $SIDECARS; do
+            cp "target/${{ matrix.target }}/release/${bin}${{ matrix.exe }}" "src-tauri/binaries/${bin}-${{ matrix.target }}${{ matrix.exe }}"
+          done
+
+      - name: Stage mpv (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/stage-mpv.mjs --target ${{ matrix.target }}
+
+      # ---------- macOS: Developer ID identity in a temporary keychain (as legion) ----------
+      - name: Install Apple signing identity in temporary keychain
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          certificate_path="$RUNNER_TEMP/apple-signing.p12"
+          key_path="$RUNNER_TEMP/AuthKey.p8"
+          keychain_path="$RUNNER_TEMP/apple-signing.keychain-db"
+          printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 --decode > "$certificate_path"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$key_path"
+          security create-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security import "$certificate_path" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path"
+          security set-key-partition-list -S apple-tool:,apple: -k "$APPLE_KEYCHAIN_PASSWORD" "$keychain_path"
+          security list-keychain -d user -s "$keychain_path"
+          rm -f "$certificate_path"
+          printf 'APPLE_API_KEY_PATH=%s\n' "$key_path" >> "$GITHUB_ENV"
+
+      # ---------- Windows: Azure Artifact Signing (as legion, same pinned tools) ----------
+      - name: Authenticate to Azure with GitHub OIDC
+        if: runner.os == 'Windows'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install pinned Artifact Signing client
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tools = Join-Path $env:RUNNER_TEMP 'artifact-signing-tools'
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+          $client = Join-Path $tools 'client.zip'
+          $sdk = Join-Path $tools 'sdk.zip'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/1.0.128/microsoft.artifactsigning.client.1.0.128.nupkg' -OutFile $client
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.26100.4188/microsoft.windows.sdk.buildtools.10.0.26100.4188.nupkg' -OutFile $sdk
+          if ((Get-FileHash $client -Algorithm SHA256).Hash -ne '74BD7D27E6CE1051409C38D9B46BC8DF0400ECD643D51FFBF2AC00869061E40B') { throw 'Artifact Signing client hash mismatch' }
+          if ((Get-FileHash $sdk -Algorithm SHA256).Hash -ne '180DEB372659029864C10A0C04787833234D64AACD1D2C0661D2C00295D8E022') { throw 'Windows SDK Build Tools hash mismatch' }
+          Expand-Archive $client (Join-Path $tools 'client')
+          Expand-Archive $sdk (Join-Path $tools 'sdk')
+          "AZURE_ARTIFACT_SIGNING_DLIB_PATH=$tools\client\bin\x64\Azure.CodeSigning.Dlib.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "AZURE_SIGNTOOL_PATH=$tools\sdk\bin\10.0.26100.0\x64\signtool.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Write signing config
+        env:
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          APPLE_DEVELOPER_ID: ${{ vars.APPLE_DEVELOPER_ID }}
+        run: node scripts/signing-config.mjs "${{ runner.os }}" "$RUNNER_TEMP" > "$RUNNER_TEMP/tauri.sign.conf.json"
+
+      - name: Bundle, sign and notarize
+        env:
+          # Notarization (macOS): App Store Connect API key, as legion.
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$RUNNER_TEMP/tauri.sign.conf.json"
+
+      - name: Verify signatures
+        run: |
+          set -euo pipefail
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            for app in target/${{ matrix.target }}/release/bundle/macos/*.app; do
+              codesign --verify --deep --strict --verbose=2 "$app"
+              spctl --assess --type execute --verbose "$app"
+            done
+            for dmg in target/${{ matrix.target }}/release/bundle/dmg/*.dmg; do
+              xcrun stapler validate "$dmg" || { xcrun stapler staple "$dmg" && xcrun stapler validate "$dmg"; }
+            done
+          else
+            for exe in target/${{ matrix.target }}/release/bundle/nsis/*.exe target/${{ matrix.target }}/release/playright.exe; do
+              "$AZURE_SIGNTOOL_PATH" verify //pa //v "$exe"
+            done
+          fi
+
+      - name: Remove Apple signing material
+        if: always() && runner.os == 'macOS'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/apple-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Upload signed bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: playright-signed-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            target/${{ matrix.target }}/release/bundle/nsis/*.exe
+
+      - name: Attach to draft release
+        if: inputs.draft_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          tag="v$version"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "PlayRight $version" --notes "Signed build from ${GITHUB_SHA}." --target "$GITHUB_SHA" || true
+          shopt -s nullglob
+          gh release upload "$tag" --clobber target/${{ matrix.target }}/release/bundle/dmg/*.dmg target/${{ matrix.target }}/release/bundle/nsis/*.exe
