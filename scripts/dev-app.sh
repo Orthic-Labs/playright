@@ -14,6 +14,8 @@ cargo build --locked --release -p playright-engine -p playright-stream-server
 mkdir -p src-tauri/binaries
 cp "target/release/playright-engine$ext" "src-tauri/binaries/playright-engine-$host$ext"
 cp "target/release/playright-stream-server$ext" "src-tauri/binaries/playright-stream-server-$host$ext"
+# Windows bundles mpv beside the app (tauri.windows.conf.json externalBin binaries/mpv): one pinned, hash-checked build.
+case "$host" in *windows*) node scripts/stage-mpv.mjs --target "$host" ;; esac
 
 overrides='{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
 rm -rf dist-dev && mkdir -p dist-dev
