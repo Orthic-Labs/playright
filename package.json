@@ -27,7 +27,8 @@
     "release:upload:update:win": "right-release upload --config right-release.config.json --platform win --tier update",
     "deps:check": "right-release deps --check",
     "deps:audit": "right-release deps --audit",
-    "deps:update": "right-release deps --update"
+    "deps:update": "right-release deps --update",
+    "ci:dev-app": "bash scripts/dev-app.sh"
   },
   "dependencies": {
     "@rightkit/app-update": "0.4.8",
