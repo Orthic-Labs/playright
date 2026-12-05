@@ -36,6 +36,8 @@ input = { n = 1, s = "kept" }
 kind = "cli"
 label = "unknown command is a refusal (exit 2) with a stable error code"
 command = "frobnicate"
+lifecycle = "cold"
+cold_reason = "non-method"
 allow_error = true
   [[step.expect]]
   path = "code"
@@ -48,6 +50,8 @@ allow_error = true
 kind = "cli"
 label = "the CLI contract (M22) lists every tool with its effect, needs no data root"
 command = "contract"
+lifecycle = "cold"
+cold_reason = "non-method"
   [[step.expect]]
   path = "json.schema"
   eq = "rightkit-agent-tools/app-contract/1"
