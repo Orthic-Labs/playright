@@ -1,0 +1,30 @@
+[package]
+name = "playright-stream-server"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.98.0"
+description = "Loopback stream server sidecar: torrent-backed files served by lease over HTTP range requests"
+publish = false
+
+[[bin]]
+name = "playright-stream-server"
+path = "src/main.rs"
+
+[dependencies]
+# rust-tls: rustls on aws-lc-rs for trackers and SHA-1 (reqwest 0.13 uses aws-lc-rs under either TLS feature, so this keeps
+# one crypto library and no OpenSSL anywhere).
+librqbit = { version = "=9.1.0", default-features = false, features = ["rust-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"
+anyhow = "1"
+# Cache removal: remove_tree reports the entries it could not remove, and clear_dir turns those into errors.
+rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+
+[dev-dependencies]
+tempfile = "3"
+rightkit-child-process = "=0.5.17"
+
+[lints]
+workspace = true

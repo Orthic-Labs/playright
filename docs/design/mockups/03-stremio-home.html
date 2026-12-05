@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stremio Home · PlayRight mockup</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="win " id="w"></div>
+<script src="mock.js"></script>
+<script>
+w.innerHTML = bar({ mono: "S", name: "Stremio", own: true, start: stremioTabs("Home"), find: "Search films and series" }) + `
+<main class="plane"><div class="scroll"><div class="page">
+  <section aria-label="Continue watching">
+    <div class="deck">
+      <button class="resume big art focus" style="--h:205"><i class="shade"></i>
+        <p>Series · Season 2, episode 4</p><h3>The Long Tide</h3>
+        <div class="go"><span class="btn">${I.play}Resume</span><p>31 min left · press Enter</p></div>
+        <div class="prog"><i style="width:42%"></i></div></button>
+      <div class="side">
+        <button class="resume art" style="--h:20"><i class="shade"></i><h3>Paper Lanterns</h3><p>Film · 1 h 12 min left</p><div class="prog"><i style="width:35%"></i></div></button>
+        <button class="resume art" style="--h:140"><i class="shade"></i><h3>Northern Line</h3><p>S1 E7 · 8 min left</p><div class="prog"><i style="width:84%"></i></div></button>
+      </div>
+      <div class="side">
+        <button class="resume art" style="--h:285"><i class="shade"></i><h3>Glasshouse</h3><p>Film · 54 min left</p><div class="prog"><i style="width:52%"></i></div></button>
+        <button class="resume art" style="--h:55"><i class="shade"></i><h3>Field Notes</h3><p>S3 E1 · 44 min left</p><div class="prog"><i style="width:9%"></i></div></button>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="row-head"><h2>Opened in your services</h2><span class="dim">pages you opened, not watch history</span></div>
+    <div class="opened">
+      <button><span class="mono">N</span><div><b>Harbour Lights</b><small>Netflix · yesterday</small></div></button>
+      <button><span class="mono">Y</span><div><b>How a tide table works</b><small>YouTube · yesterday</small></div></button>
+      <button><span class="mono">P</span><div><b>The Cartographers</b><small>Prime Video · Tuesday</small></div></button>
+      <button><span class="mono">SC</span><div><b>Night drive mix</b><small>SoundCloud · Monday</small></div></button>
+      <button><span class="mono">A</span><div><b>Slow Orbit</b><small>Apple TV · last week</small></div></button>
+    </div>
+  </section>
+  <section>
+    <div class="row-head"><h2>Popular films</h2><span class="dim">Cinemeta</span><button class="more">See all</button></div>
+    ${shelf([["Salt Road","2026",12],["Quiet Engines","2025",190],["The Ninth Wave","2026",230],["Marrow","2024",340],["Open Water","2026",170],["Vesper","2025",265],["Low Sun","2026",40],["Ironwood","2023",95]])}
+  </section>
+  <section>
+    <div class="row-head"><h2>Popular series</h2><span class="dim">Cinemeta</span><button class="more">See all</button></div>
+    ${shelf([["Halcyon","3 seasons",300],["Tin Roof","1 season",25],["Meridian","2 seasons",210],["Fathom","4 seasons",180],["Kestrel","1 season",75],["Afterglow","2 seasons",320],["Dry Dock","5 seasons",150],["Lumen","1 season",250]])}
+  </section>
+</div></div></main>`;
+</script>
+</body>
+</html>

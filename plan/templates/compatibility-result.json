@@ -1,0 +1,51 @@
+{
+  "_how_to_use": "Copy to docs/compatibility/<platform>-<service>.json and fill in from a real test. Leave null what you did not test. Never put passwords, cookies or tokens in this file.",
+  "service": "netflix",
+  "platform": "windows-x64",
+  "status": "untested",
+  "_status_values": ["qualified", "partial", "blocked_drm", "blocked_auth", "blocked_region", "blocked_other", "untested"],
+  "test_date_utc": null,
+  "app_commit": null,
+  "environment": {
+    "os_build": null,
+    "web_runtime": null,
+    "gpu_and_driver": null,
+    "display_hdcp": null
+  },
+  "account": {
+    "region_eligible": null,
+    "plan_tier": null
+  },
+  "sign_in": {
+    "method": null,
+    "worked": null,
+    "popup_or_mfa_worked": null,
+    "survives_view_destroy": null,
+    "survives_app_restart": null
+  },
+  "playback": {
+    "title_type": null,
+    "protected_playback_20_min": null,
+    "max_quality_in_hub": null,
+    "max_quality_in_browser_control": null,
+    "audio_ok": null,
+    "subtitles_ok": null,
+    "seek_ok": null,
+    "fullscreen_ok": null,
+    "sleep_wake_ok": null
+  },
+  "hub_behaviour": {
+    "audio_stops_on_switch": null,
+    "pause_request_effective": null,
+    "background_audio_silent_when_another_service_opens": null,
+    "caps_respected_after_rapid_switching": null,
+    "popups_close_with_service": null,
+    "user_agent_override_needed": null,
+    "off_list_hosts_seen": [],
+    "ipc_rejected_from_service_view": null
+  },
+  "backend_decision": null,
+  "_backend_values": ["embedded", "external"],
+  "sanitized_error": null,
+  "notes": null
+}

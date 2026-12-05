@@ -1,0 +1,28 @@
+# PlayRight Third-Party Notices
+
+Build provenance: PlayRight 0.1.0, effective 2026-10-24.
+inputs: pnpm-lock.yaml sha256 559a47c08d9f2337ee223b7c3d0bed0ac9155bbad99773ffa3c2d5409cf4b9df; Cargo.lock sha256 faa5ca68a90226bac4691c751a9982f8a7f40f220cbb6f7cadfd996845dd30ec; legal/THIRD_PARTY_NPM_LICENSES.html sha256 bef792a0b183ff62530de50ebc8ee228bac60fd4d0db8d53461e413c2507d8b2.
+generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
+
+PlayRight includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.
+
+## npm packages
+
+The production npm packages bundled into the PlayRight interface, with their licence texts, are in the appendix THIRD_PARTY_NPM_LICENSES.html (sha256 above). RightKit packages (`@rightkit/*`) are Damned Ventures LLC software under the Right Suite licence documents and are not listed there.
+
+## Rust crates
+
+The Rust crates linked into the PlayRight program are exactly those locked by Cargo.lock (sha256 above); each crate's licence is declared in its manifest on crates.io.
+
+## mpv and FFmpeg (Windows builds only)
+
+The Windows installer bundles `mpv.exe`, a build of mpv (https://mpv.io) that statically links FFmpeg
+(https://ffmpeg.org) and other libraries. That build is distributed under the GNU General Public License,
+version 3 or later (parts of it under GPLv2+/LGPLv2.1+). PlayRight runs it as a separate helper process.
+The exact source of the bundled build is identified in `scripts/stage-mpv.mjs` (archive name and SHA-256);
+the corresponding source code is available from the mpv and FFmpeg projects, and on request from the publisher
+for three years from distribution. macOS builds do not bundle mpv; they use an mpv the user has installed.
+
+## librqbit (stream server sidecar)
+
+`playright-stream-server` uses librqbit (Apache-2.0) and its dependencies under their respective licences.

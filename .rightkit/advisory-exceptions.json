@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "_comment": "Advisory exceptions for this Cargo workspace (RightKit class A policy, as ci/advisory-exceptions.json in RightKit). deny.toml and .cargo/audit.toml must match it exactly; approvedBy needs a person.",
+  "exceptions": [
+    {
+      "id": "RUSTSEC-2026-0293",
+      "crate": "ringbuf",
+      "path": "librqbit 9.1.0 -> librqbit-utp 0.7.0 -> ringbuf 0.4.8 (crates/stream-server)",
+      "affectedVersions": [
+        "0.4.8"
+      ],
+      "dependents": [
+        "librqbit-utp 0.7.0"
+      ],
+      "owner": "playright",
+      "rationale": "The double free needs a ring-buffer element whose Drop panics. librqbit-utp stores u8 (SharedRb<Heap<u8>>), and u8 has no Drop.",
+      "evidence": "librqbit-utp-0.7.0/src/stream_tx.rs:129 `type RingBuf = SharedRb<Heap<u8>>;`; fixed upstream in ringbuf >=0.5.2, which librqbit-utp 0.7.0 (latest) does not use yet.",
+      "reviewBy": "2027-03-04",
+      "approvedBy": "Adrian D'Souza (2026-12-04, in the playr chat: \"no exception is ok. approved\")"
+    }
+  ]
+}
