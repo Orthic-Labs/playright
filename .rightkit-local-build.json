@@ -1,0 +1,7 @@
+{
+  "allow": "build-test-publish",
+  "repository": "Orthic-Labs/playright",
+  "grantedBy": "Adrian D'Souza",
+  "grantedOn": "2026-12-04",
+  "reason": "Every public repository compiles and tests locally through the gate first (docs/rules/rightkit.md, 'Public local build & test; publication through CI'); CI qualifies, signs and publishes."
+}

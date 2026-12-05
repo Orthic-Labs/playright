@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search · PlayRight mockup</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="win " id="w"></div>
+<script src="mock.js"></script>
+<script>
+const offer = (m, n) => `<button class="chip"><span class="mono">${m}</span>${n}</button>`;
+const res = (t, sub, h, offers = "") => `<div>${poster(t, sub, h)}<div class="offers">${offers}</div></div>`;
+w.innerHTML = bar({ mono: "S", name: "Stremio", own: true, start: stremioTabs(""), findOn: "tide" }) + `
+<main class="plane"><div class="scroll"><div class="page" style="gap:18px">
+  <div class="search-head">
+    <h1>12 results for “tide”</h1>
+    <div class="seg"><button aria-pressed="true">All</button><button>Films</button><button>Series</button></div>
+    <span class="in-svc" style="margin-left:auto"><span class="muted">Search “tide” in</span>${offer("N","Netflix")}${offer("P","Prime Video")}${offer("J","JioHotstar")}${offer("A","Apple TV")}${offer("Y","YouTube")}${offer("SC","SoundCloud")}</span>
+  </div>
+  <section class="best">
+    <div class="art" style="--h:205"></div>
+    <div>
+      <p class="dim" style="font-size:12px">Best match · Series · 2024–2026</p>
+      <h2>The Long Tide</h2>
+      <p class="desc">A harbour pilot returns to the town she left and finds the tide tables no longer match the sea.</p>
+      <div class="cta" style="margin-top:12px"><button class="btn pri">${I.play}Resume S2 E4</button><button class="btn">Details</button>${offer("N","Also on Netflix")}</div>
+    </div>
+  </section>
+  <div class="grid">
+    ${res("Tidewater","Film · 2025",190, offer("P","Prime Video"))}
+    ${res("Riptide Season","Series · 2023",15, offer("N","Netflix") + offer("A","Apple TV"))}
+    ${res("Low Tide Club","Film · 2026",285)}
+    ${res("The Tide Clerk","Film · 2019",130, '<span class="chip" style="opacity:.6">Other service</span>')}
+    ${res("Spring Tide","Series · 2022",55, offer("J","JioHotstar"))}
+    ${res("Tidelands Road","Film · 2024",330)}
+    ${res("Ebb","Film · 2021",235, offer("P","Prime Video"))}
+  </div>
+  <p class="foot">Where to watch comes from TMDB (JustWatch data). It is a guide, not proof that a title plays on your plan.</p>
+</div></div></main>`;
+</script>
+</body>
+</html>

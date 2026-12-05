@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell candidates · PlayRight mockup</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="win " id="w"></div>
+<script src="mock.js"></script>
+<script>
+const body = '<div class="mview"><div class="native" style="font-size:11px;color:var(--rk-ink-3)">service page</div>';
+w.outerHTML = `<div class="sheet">
+  <h1>Three shells, scored against the brief</h1>
+  <div class="cands">
+    <div class="cand"><h2>A · Bar and tray (chosen)</h2>
+      <div class="mini"><div class="mbar"><i class="blk acc" style="width:34px"></i><i class="blk" style="width:10px"></i><i class="blk" style="width:10px"></i><span style="flex:1"></span><i class="blk" style="width:90px"></i><span style="flex:1"></span><i class="blk" style="width:24px"></i></div><div class="mbody">${body}</div></div></div>
+      <p>One 40 px bar: source switcher, back and forward, search, caption buttons. The switcher drops a tray that pushes the page down. The service gets the full window width.</p></div>
+    <div class="cand"><h2>B · Icon rail</h2>
+      <div class="mini"><div class="mbar"><span style="flex:1"></span><i class="blk" style="width:24px"></i></div><div class="mbody"><div class="mrail"><i class="acc"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>${body}</div></div></div>
+      <p>A 52 px rail with one icon per destination and service (AppShell <code>sidebarRail</code>). Fast, but services are always on screen and the page loses 52 px of width.</p></div>
+    <div class="cand"><h2>C · Palette only</h2>
+      <div class="mini"><div class="mbar"><span style="flex:1"></span><i class="blk" style="width:24px"></i></div><div class="mbody">${body}<i class="pill"></i></div></div></div>
+      <p>No navigation on screen; everything goes through Ctrl K. Least chrome, but the palette is a modal, so the service page hides every time you switch, and nothing shows where you are.</p></div>
+  </div>
+  <table class="score">
+    <tr><th>Test from the brief</th><th>A · Bar and tray</th><th>B · Icon rail</th><th>C · Palette only</th></tr>
+    <tr><td>No sidebar, or icons only</td><td class="win">No sidebar</td><td>Icons only</td><td>No sidebar</td></tr>
+    <tr><td>Services in a switcher, not always visible</td><td class="win">Yes</td><td>No, all seven always visible</td><td>Yes</td></tr>
+    <tr><td>Service body is 100% the service</td><td class="win">Full width, minus the bar</td><td>Loses 52 px of width</td><td>Full width, minus the bar</td></tr>
+    <tr><td>Service stays visible while switching</td><td class="win">Yes, it is resized</td><td>Yes</td><td>No, a modal hides it</td></tr>
+    <tr><td>You can see where you are</td><td class="win">Named in the bar</td><td>Highlighted icon</td><td>Window title only</td></tr>
+    <tr><td>Works with what RightKit ships today</td><td class="win">Yes (planeBar)</td><td>Yes (sidebarRail)</td><td>Yes, with the hide</td></tr>
+  </table>
+</div>`;
+</script>
+</body>
+</html>

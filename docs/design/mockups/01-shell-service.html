@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell with a service open · PlayRight mockup</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="win " id="w"></div>
+<script src="mock.js"></script>
+<script>
+w.innerHTML = bar({ mono: "N", name: "Netflix", start: svcNav, find: "Search Netflix", end: nowPlaying("SoundCloud · Night drive mix") }) + `
+<main class="plane">
+  <div class="native">
+    <span class="corner tl">x 0 · y 40</span>
+    <div class="native-card">
+      <span class="mono" style="width:44px;height:44px;border-radius:12px;font-size:16px">N</span>
+      <h2>Netflix's own page fills this whole area</h2>
+      <p class="muted">A native web view sits exactly over the body: no sidebar, no margin, no rounded corner.</p>
+      <code>content rect = window width × (window height − 40)</code>
+    </div>
+    <span class="corner br">1280 × 760</span>
+  </div>
+</main>`;
+</script>
+</body>
+</html>
