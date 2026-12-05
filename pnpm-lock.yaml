@@ -229,8 +229,8 @@ importers:
         specifier: 0.4.0
         version: 0.4.0
       '@rightkit/lint':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.2
+        version: 0.2.2
       '@rightkit/qa':
         specifier: 0.7.0
         version: 0.7.0
@@ -324,8 +324,8 @@ packages:
       react:
         optional: true
 
-  '@rightkit/lint@0.1.0':
-    resolution: {integrity: sha512-YduA/SnaK0k0JhubfXmPLVVeVqYoPLcLhqVZwrVD1PEsAKFALgfW+8zMeFSamP5M6GHqfFhcvYL9FpjYkOJm/A==}
+  '@rightkit/lint@0.2.2':
+    resolution: {integrity: sha512-7Py22DDgUYHaCe8t/5oQ7usqweHBGrIhz3h2h8FH3Raw29Im1+NWiYd0w8jCbxiFL+H9yu99v6Pb/U2E0UQtWw==}
     hasBin: true
 
   '@rightkit/logs@0.1.7':
@@ -1164,7 +1164,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@rightkit/lint@0.1.0':
+  '@rightkit/lint@0.2.2':
     dependencies:
       smol-toml: 1.9.1
 
