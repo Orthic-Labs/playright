@@ -1,0 +1,52 @@
+{
+  "fingerprints": [
+    "rustc --version",
+    "node --version",
+    "pnpm --version"
+  ],
+  "checks": [
+    { "id": "fmt-root", "cmd": "cargo fmt --all -- --check", "dir": ".", "reads": ["."] },
+    { "id": "fmt-qa-e2e", "cmd": "cargo fmt --all -- --check", "dir": "qa-e2e", "reads": ["."] }
+  ],
+  "workspaces": [
+    {
+      "id": "root",
+      "dir": ".",
+      "reads": ["."],
+      "setup": [
+        { "cmd": "pnpm install --frozen-lockfile" },
+        { "cmd": "pnpm exec vite build" },
+        { "cmd": "node scripts/stage-mpv.mjs" }
+      ],
+      "b": [
+        "cargo build --locked --release -p playright-engine -p playright-stream-server",
+        "node scripts/stage-sidecars.mjs",
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
+        "cargo test --workspace --locked --release --no-run"
+      ],
+      "build": [
+        "cargo build --locked --release -p playright-engine -p playright-stream-server",
+        "node scripts/stage-sidecars.mjs",
+        "cargo build --workspace --locked --release"
+      ],
+      "package": [
+        "pnpm exec tauri build --ci --bundles nsis --config src-tauri/tauri.gate.conf.json"
+      ],
+      "tests": [
+        "cargo test --workspace --locked --release --no-fail-fast"
+      ]
+    },
+    {
+      "id": "qa-e2e",
+      "dir": "qa-e2e",
+      "reads": ["."],
+      "b": [
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
+        "cargo test --workspace --locked --release --no-run"
+      ],
+      "build": [
+        "cargo build --workspace --locked --release"
+      ]
+    }
+  ]
+}
