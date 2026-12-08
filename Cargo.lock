@@ -4732,9 +4732,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.4"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d04a6c5361417b26f196c6b14de4bbf3f65630321c2852f7207ca70e8108ab3b"
+checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
 dependencies = [
  "object",
  "rightkit-daemon",
@@ -4894,9 +4894,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.5.11"
+version = "0.5.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e351e9cbc2a5e12d218f478885c9cb92345ed521d30bba7e72fe467570ed1956"
+checksum = "91ef898db1089a20bdee85a1ad331db9b6a5dbc59166583b4f63a285e6690100"
 dependencies = [
  "libc",
  "rightkit-fs",
@@ -4916,9 +4916,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-device"
-version = "0.5.2"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bad205329397658176d43ef12f4b82ae7069013de90a3f420b0b4804577fac80"
+checksum = "859325fa98a52120b0810098a47fbee1de6b94fba7534c79892c965d5cfc819f"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-credentials",
@@ -4964,9 +4964,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-job-queue"
-version = "0.6.2"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d048c298af4eb31ca70d508e01a3feb64f4f408faa2550232b9db748ea90214c"
+checksum = "749afd49e3cab77043d57da80e9f924192b41dee7c5b4aa3f29866736fb07a97"
 dependencies = [
  "rightkit-child-process",
  "rightkit-db",
@@ -5154,9 +5154,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.8.14"
+version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43a1f82c55ceee5d9a77332c74fd3dc7a85fe79903a04a97585f61ed069ef9e6"
+checksum = "d71a794ec3d5069a6822040a2175b3a51c57357f3b76be97b792229114c17ddd"
 dependencies = [
  "block2",
  "libc",

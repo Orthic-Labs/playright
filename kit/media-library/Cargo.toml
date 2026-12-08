@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # M9: SQLite through rightkit-db (its re-exported rusqlite, bundled SQLite on every OS).
-rightkit-db = { version = "=0.5.11", features = ["bundled"] }
+rightkit-db = { version = "=0.5.12", features = ["bundled"] }
 # M11: the TMDB key lives in the OS credential store.
 rightkit-credentials = "=0.5.14"
 # M17: TMDB calls, first-party to api.themoviedb.org.
