@@ -10,7 +10,7 @@
 // source offer belong in legal/THIRD_PARTY_NOTICES.md. To move the pin: change ASSET and both digests together, after
 // downloading and hashing the new archive yourself.
 //
-// Needs Node 22 and a `7z` on PATH (present on GitHub's Windows runners). No npm dependencies.
+// Needs Node 22 and `7z` on PATH (GitHub's Windows runners) or Windows' own tar.exe (bsdtar). No npm dependencies.
 
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -83,7 +83,15 @@ async function main() {
     const extracted = join(work, "x");
     // Only mpv.exe: the build is one static executable. d3dcompiler_43.dll is for Windows releases older than the
     // Windows 11 minimum, and the updater and installer scripts are not shipped.
-    execFileSync("7z", ["x", "-y", `-o${extracted}`, archive, "mpv.exe"], { stdio: "ignore" });
+    // 7z where it is installed (GitHub's Windows runners); otherwise Windows' own bsdtar, whose libarchive reads 7z.
+    try {
+      execFileSync("7z", ["x", "-y", `-o${extracted}`, archive, "mpv.exe"], { stdio: "ignore" });
+    } catch (e) {
+      if (e?.code !== "ENOENT") throw e;
+      mkdirSync(extracted, { recursive: true });
+      const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+      execFileSync(tar, ["-xf", archive, "-C", extracted, "mpv.exe"], { stdio: "ignore" });
+    }
     const exe = join(extracted, "mpv.exe");
     const digest = await sha256(exe);
     if (digest !== EXE_SHA256) throw new Error(`mpv.exe digest ${digest} does not match the pin`);
