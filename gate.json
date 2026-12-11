@@ -1,48 +1,115 @@
 {
-  "fingerprints": [
-    "rustc --version",
-    "node --version",
-    "pnpm --version"
-  ],
   "checks": [
-    { "id": "fmt-root", "cmd": "cargo fmt --all -- --check", "dir": ".", "reads": ["."] },
-    { "id": "fmt-qa-e2e", "cmd": "cargo fmt --all -- --check", "dir": "qa-e2e", "reads": ["."] }
+    {
+      "id": "fmt-root",
+      "dir": ".",
+      "reads": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "clippy.toml",
+        "crates/engine",
+        "crates/env",
+        "crates/protocol",
+        "crates/stream-server",
+        "crates/win-surface",
+        "kit/content-views",
+        "kit/media-library",
+        "kit/media-services",
+        "kit/mpv",
+        "kit/stream-server",
+        "kit/stremio",
+        "rust-toolchain.toml",
+        "src-tauri"
+      ],
+      "cmd": "cargo fmt --all -- --check"
+    },
+    {
+      "id": "lock-root",
+      "dir": ".",
+      "reads": [
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
+    },
+    {
+      "id": "fmt-qa-e2e",
+      "dir": "qa-e2e",
+      "reads": [
+        "clippy.toml",
+        "qa-e2e",
+        "rust-toolchain.toml"
+      ],
+      "cmd": "cargo fmt --all -- --check"
+    },
+    {
+      "id": "lock-qa-e2e",
+      "dir": "qa-e2e",
+      "reads": [
+        "qa-e2e/Cargo.toml",
+        "qa-e2e/Cargo.lock"
+      ],
+      "cmd": "cargo metadata --locked --offline --no-deps"
+    }
   ],
   "workspaces": [
     {
       "id": "root",
       "dir": ".",
-      "reads": ["."],
-      "setup": [
-        { "cmd": "pnpm install --frozen-lockfile" },
-        { "cmd": "pnpm exec vite build" },
-        { "cmd": "node scripts/stage-mpv.mjs" }
+      "reads": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "clippy.toml",
+        "crates/engine",
+        "crates/env",
+        "crates/protocol",
+        "crates/stream-server",
+        "crates/win-surface",
+        "kit/content-views",
+        "kit/media-library",
+        "kit/media-services",
+        "kit/mpv",
+        "kit/stream-server",
+        "kit/stremio",
+        "right-release.config.json",
+        "rust-toolchain.toml",
+        "src-tauri"
       ],
       "b": [
-        "cargo build --locked --release -p playright-engine -p playright-stream-server",
-        "node scripts/stage-sidecars.mjs",
         "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
-        "cargo test --workspace --locked --release --no-run"
+        "cargo test --workspace --locked --release --no-run --lib --bins --tests"
       ],
       "build": [
-        "cargo build --locked --release -p playright-engine -p playright-stream-server",
-        "node scripts/stage-sidecars.mjs",
         "cargo build --workspace --locked --release"
       ],
       "package": [
-        "pnpm exec tauri build --ci --bundles nsis --config src-tauri/tauri.gate.conf.json"
+        {
+          "cmd": "pnpm exec right-release package --config right-release.config.json --platform win",
+          "systems": [
+            "windows"
+          ]
+        },
+        {
+          "cmd": "pnpm exec right-release package --config right-release.config.json --platform mac",
+          "systems": [
+            "macos"
+          ]
+        }
       ],
       "tests": [
-        "cargo test --workspace --locked --release --no-fail-fast"
+        "cargo test --workspace --locked --release --no-fail-fast --lib --bins --tests"
       ]
     },
     {
       "id": "qa-e2e",
       "dir": "qa-e2e",
-      "reads": ["."],
+      "reads": [
+        "clippy.toml",
+        "qa-e2e",
+        "rust-toolchain.toml"
+      ],
       "b": [
-        "cargo clippy --workspace --all-targets --locked --release -- -D warnings",
-        "cargo test --workspace --locked --release --no-run"
+        "cargo clippy --workspace --all-targets --locked --release -- -D warnings"
       ],
       "build": [
         "cargo build --workspace --locked --release"
