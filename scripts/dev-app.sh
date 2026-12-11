@@ -10,10 +10,11 @@ ext=""
 case "$host" in *windows*) ext=".exe" ;; esac
 
 pnpm run build
+TARGET_DIR="${CARGO_TARGET_DIR:-${GATE_TARGET_DIR:-target}}"
 cargo build --locked --release -p playright-engine -p playright-stream-server
 mkdir -p src-tauri/binaries
-cp "target/release/playright-engine$ext" "src-tauri/binaries/playright-engine-$host$ext"
-cp "target/release/playright-stream-server$ext" "src-tauri/binaries/playright-stream-server-$host$ext"
+cp "$TARGET_DIR/release/playright-engine$ext" "src-tauri/binaries/playright-engine-$host$ext"
+cp "$TARGET_DIR/release/playright-stream-server$ext" "src-tauri/binaries/playright-stream-server-$host$ext"
 # Windows bundles mpv beside the app (tauri.windows.conf.json externalBin binaries/mpv): one pinned, hash-checked build.
 case "$host" in *windows*) node scripts/stage-mpv.mjs --target "$host" ;; esac
 
@@ -22,11 +23,11 @@ rm -rf dist-dev && mkdir -p dist-dev
 case "$host" in
   *apple-darwin)
     pnpm exec tauri build --ci --bundles app --config "$overrides"
-    ditto -c -k --keepParent target/release/bundle/macos/PlayRight.app dist-dev/PlayRight-macos.zip
+    ditto -c -k --keepParent "$TARGET_DIR/release/bundle/macos/PlayRight.app" dist-dev/PlayRight-macos.zip
     ;;
   *windows*)
     pnpm exec tauri build --ci --bundles nsis --config "$overrides"
-    cp target/release/bundle/nsis/*-setup.exe dist-dev/
+    cp "$TARGET_DIR/release/bundle/nsis/"*-setup.exe dist-dev/
     ;;
   *) echo "dev-app: no dev build for $host" >&2; exit 1 ;;
 esac
