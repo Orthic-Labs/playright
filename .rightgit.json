@@ -35,7 +35,6 @@
       "kind": "custom",
       "file": "dev-build.yml",
       "on": {
-        "pull_request": true,
         "workflow_dispatch": true
       },
       "runsOn": [
