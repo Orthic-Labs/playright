@@ -51,11 +51,11 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@rightkit/ci": "0.5.0",
+    "@rightkit/ci": "0.5.1",
     "@rightkit/lint": "0.2.3",
     "@rightkit/qa": "0.7.0",
     "@rightkit/qa-chrome": "0.1.12",
-    "@rightkit/release": "0.6.99",
+    "@rightkit/release": "0.6.100",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.12.4",
     "@types/react": "^19.3.0",
