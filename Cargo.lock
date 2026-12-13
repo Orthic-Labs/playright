@@ -4778,9 +4778,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.17"
+version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c4a7765bb745c8805c9a7912e8e79af04f9c6822119cd0886b1510504b288fd"
+checksum = "5cc709f5494a47a41c47f3771d5d1afaf2546f8a72f2495152acfb8daf20bc8b"
 dependencies = [
  "libc",
  "windows 0.62.2",
@@ -4809,10 +4809,15 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.3"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5273deb4acb15f1f7a613ae1c7e84ea07a6dfc76404608014672cc3b33632380"
+checksum = "85c20115b15b96f3bd92a2eaf6cf521230bff8a28ff735f55bbc029cedaf864c"
 dependencies = [
+ "cairo-rs",
+ "gdk-sys",
+ "gtk",
+ "gtk-sys",
+ "javascriptcore-rs-sys",
  "libc",
  "rightkit-agent-tools",
  "rightkit-automation",
@@ -4824,6 +4829,8 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tauri",
+ "webkit2gtk",
+ "webkit2gtk-sys",
  "webview2-com",
  "windows 0.61.3",
  "windows 0.62.2",
@@ -4874,9 +4881,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.5"
+version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d451d85c5d917e4778620e2cc57375aa2aa0768da282510ffc516940fad179f"
+checksum = "42e81402c9b7af76a85fb089e7430eb4ea3e9982a0f55d6eabac2055e4487333"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
@@ -4941,9 +4948,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e67f024a49531003eb6202119c310147bdc58f05bfa77d846d8fdfe1550226d9"
+checksum = "594892bf204b0d369b98b61a5b7909def43204eacbd8dcadf6e87b87824c246a"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -5073,9 +5080,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-power"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94e62cde2e75b36cf012a9a8d95e451da7ac352bb3dfe0df4813a1fbeb5a1143"
+checksum = "5564b78a1c20dde672d7ad35685159228fa05e12a76a9a59465a074af3d00e04"
 dependencies = [
  "block2",
  "log",

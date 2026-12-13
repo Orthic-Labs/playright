@@ -24,7 +24,7 @@ rightkit-fs = { version = "=0.5.3", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"
-rightkit-child-process = "=0.5.17"
+rightkit-child-process = "=0.5.18"
 
 [lints]
 workspace = true

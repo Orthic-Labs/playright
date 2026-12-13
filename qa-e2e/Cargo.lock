@@ -892,9 +892,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.3"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5273deb4acb15f1f7a613ae1c7e84ea07a6dfc76404608014672cc3b33632380"
+checksum = "85c20115b15b96f3bd92a2eaf6cf521230bff8a28ff735f55bbc029cedaf864c"
 dependencies = [
  "libc",
  "ring",
@@ -955,11 +955,12 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.10.23"
+version = "0.10.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13e2003b2254968b5e023c795bebd9a9a70e290372d67ce8cf00f7da30975d2e"
+checksum = "084e4b595d506ff4dceeb61227760ddc8831b0572017e6b15511131134873808"
 dependencies = [
  "getrandom 0.4.3",
+ "libc",
  "png",
  "rightkit-automation",
  "rightkit-child-process",
@@ -969,6 +970,7 @@ dependencies = [
  "rightkit-fs",
  "rightkit-roots",
  "rightkit-sidecar",
+ "ring",
  "serde",
  "serde_json",
  "toml",
