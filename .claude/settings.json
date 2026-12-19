@@ -1,15 +1,1 @@
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node node_modules/@rightkit/release/bin/rightkit-agent-hook.mjs"
-          }
-        ]
-      }
-    ]
-  }
-}
+{}
