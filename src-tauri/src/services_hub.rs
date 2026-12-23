@@ -112,7 +112,7 @@ impl ServiceHost for Host<'_> {
     }
 }
 
-fn profile_slot(dir: &PathBuf, svc: &Service) -> ProfileSlot {
+fn profile_slot(dir: &std::path::Path, svc: &Service) -> ProfileSlot {
     let key = svc.profile_key();
     ProfileSlot {
         data_dir: dir.join(key),
