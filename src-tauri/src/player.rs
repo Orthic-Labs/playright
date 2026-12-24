@@ -341,6 +341,8 @@ impl Player {
         media: MediaRef,
         resume: Option<f64>,
     ) -> Result<(), String> {
+        // Taken before the native flag is set: a stop still finishing would clear it for this title.
+        let _turn = self.turn.lock().await;
         let services = self.app.state::<Services>();
         if let Err(e) = services.grant_native(&self.app).await {
             if let Some(l) = lease {
@@ -348,8 +350,6 @@ impl Player {
             }
             return Err(e);
         }
-        // No await below: the turn is held until the new title is loaded.
-        let _turn = self.turn.lock().await;
         // One native player: a new title replaces the current one in the same helper.
         let previous_lease = {
             let mut guard = locked(&self.active);
