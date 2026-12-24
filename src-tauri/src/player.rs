@@ -97,6 +97,8 @@ struct Active {
 pub struct Player {
     app: AppHandle,
     active: Mutex<Option<Active>>,
+    /// Held while a title starts and while one is stopped, so the end of a stop cannot take down the next title.
+    turn: tauri::async_runtime::Mutex<()>,
     streams: Arc<StreamServer>,
     video_rect: Mutex<Option<rightkit_content_views::Rect>>,
     files: Mutex<HashMap<String, PathBuf>>,
@@ -130,6 +132,7 @@ impl Player {
         Self {
             app: app.clone(),
             active: Mutex::new(None),
+            turn: tauri::async_runtime::Mutex::new(()),
             streams: Arc::new(StreamServer::new(
                 sidecar("playright-stream-server"),
                 cache,
@@ -345,6 +348,8 @@ impl Player {
             }
             return Err(e);
         }
+        // No await below: the turn is held until the new title is loaded.
+        let _turn = self.turn.lock().await;
         // One native player: a new title replaces the current one in the same helper.
         let previous_lease = {
             let mut guard = locked(&self.active);
@@ -450,6 +455,12 @@ impl Player {
         self.stop_inner(true);
     }
 
+    /// A stop asked for by the person: it waits for a title that is just starting.
+    pub async fn stop_in_turn(&self) {
+        let _turn = self.turn.lock().await;
+        self.stop();
+    }
+
     /// A service asks for the foreground: native playback ends first.
     pub fn stop_for_service(&self) -> Result<(), String> {
         self.stop_inner(false);
@@ -512,6 +523,7 @@ fn on_state(app: &AppHandle, state: PlayerState) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Some(p) = app.try_state::<Player>() {
+                let _turn = p.turn.lock().await;
                 let still_ended = locked(&p.active)
                     .as_ref()
                     .map(|a| !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error))

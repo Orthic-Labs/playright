@@ -403,6 +403,11 @@ impl Services {
 
     /// Release every view (quit).
     pub fn close_all_now(&self, app: &AppHandle) {
+        // Called on the UI thread: an open or close in progress holds `hub` while it waits for that thread,
+        // so its views are left to the exit.
+        let Ok(_op) = self.ops.try_lock() else {
+            return;
+        };
         let now = Instant::now();
         note(
             "close services",

@@ -44,9 +44,12 @@ fn register(app: &AppHandle) -> Option<NowPlaying> {
             }
             Command::SetPosition(at) => Some(ControlAction::SeekAbsolute(at.as_secs_f64())),
             Command::Stop => {
-                if let Some(p) = handler_app.try_state::<Player>() {
-                    p.stop();
-                }
+                let app = handler_app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Some(p) = app.try_state::<Player>() {
+                        p.stop_in_turn().await;
+                    }
+                });
                 None
             }
             _ => None,

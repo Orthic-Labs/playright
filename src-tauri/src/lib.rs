@@ -230,7 +230,7 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 if let Some(p) = app.try_state::<player::Player>() {
-                    p.stop();
+                    p.stop_in_turn().await;
                 }
             });
         }

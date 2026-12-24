@@ -200,6 +200,14 @@ export interface Rect {
   height: number;
 }
 
+// Tauri runs each async command on its own: where the content area is and whether an overlay covers it
+// are sent one at a time, or an older value can land last.
+let contentQueue: Promise<unknown> = Promise.resolve();
+function inOrder(run: () => Promise<void>): Promise<void> {
+  const next = contentQueue.then(run);
+  contentQueue = next.catch(() => {});
+  return next;
+}
 export const services = {
   list: () => invoke<ServiceInfo[]>("list_services"),
   states: () => invoke<HubState>("service_states"),
@@ -210,8 +218,8 @@ export const services = {
   search: (id: string, query: string) => invoke<void>("search_service", { id, query }),
   openExternally: (id: string) => invoke<void>("open_externally", { id }),
   resetProfile: (id: string) => invoke<void>("reset_service_profile", { id }),
-  setRect: (rect: Rect) => invoke<void>("set_content_rect", { rect }),
-  setOverlay: (open: boolean) => invoke<void>("set_overlay", { open }),
+  setRect: (rect: Rect) => inOrder(() => invoke<void>("set_content_rect", { rect })),
+  setOverlay: (open: boolean) => inOrder(() => invoke<void>("set_overlay", { open })),
 };
 
 // ---------- shell: player ----------

@@ -195,7 +195,7 @@ pub fn player_control(player: State<'_, Player>, control: ControlAction) -> Resu
 
 #[tauri::command]
 pub async fn player_stop(player: State<'_, Player>) -> Result<(), String> {
-    player.stop();
+    player.stop_in_turn().await;
     Ok(())
 }
 
