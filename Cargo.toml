@@ -4,6 +4,8 @@
 [workspace]
 resolver = "2"
 members = ["src-tauri", "crates/*", "kit/*"]
+# Moved to RightKit and out of the build; their files wait for deletion.
+exclude = ["kit/content-views", "kit/media-library", "kit/media-services", "kit/mpv", "crates/env", "crates/win-surface"]
 
 # One build output (GATE-CONTRACT GC-A07): every gate build uses [profile.release]; no other profile table.
 [profile.release]

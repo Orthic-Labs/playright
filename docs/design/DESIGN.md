@@ -33,7 +33,7 @@ The mockups use invented titles and coloured placeholders for artwork. A service
 
 ## Two facts that shape everything
 
-1. **HTML cannot be drawn over a service page.** Each service is a native child web view placed over the content rectangle (`kit/content-views`). Any menu, tooltip, dialog or palette that the main web view opens over that rectangle is hidden behind it. Today the app hides the service while a modal is open (`set_overlay`).
+1. **HTML cannot be drawn over a service page.** Each service is a native child web view placed over the content rectangle (`rightkit-content-views`). Any menu, tooltip, dialog or palette that the main web view opens over that rectangle is hidden behind it. Today the app hides the service while a modal is open (`set_overlay`).
 2. **HTML cannot be drawn over the video on Windows.** mpv renders into a child window (`video_surface.rs`, `--wid`), which sits above the web view. On macOS mpv plays in its own window.
 
 So the design never floats anything over those two rectangles. Controls live in the bar, in rows that push the rectangle, or in panels beside it. This is also why the switcher is a tray and not a floating menu.
@@ -279,7 +279,7 @@ None of these block the design; each has a stated way to ship without it. RightK
 | # | Gap | Package | Without it |
 |---|---|---|---|
 | 1 | No single signal for "an overlay is open" (palette, dialog, menu, tooltip). The app needs it to hide a service view. | `@rightkit/react-shell` | The app watches `useShell().palette.open` and wraps each dialog itself |
-| 2 | No still image of a hidden service view to show behind an overlay, and no compositing of HTML above a native view (plan gap G3). | `rightkit-content-views` (`kit/content-views` here) | The plane shows the "still open behind this" line |
+| 2 | No still image of a hidden service view to show behind an overlay, and no compositing of HTML above a native view (plan gap G3). | `rightkit-content-views` | The plane shows the "still open behind this" line |
 | 3 | Shortcuts do not reach the app while focus is in a child web view or the mpv window. | `@rightkit/tauri-shell` / `rightkit-content-views` | Shortcuts work once focus is on the bar; the bar's controls are all clickable |
 | 4 | `MediaPlayer` in `@rightkit/media-ui` drives an HTML media element. There is no transport bar that takes position, duration and tracks from an outside player. | `@rightkit/media-ui` | The dock is built in the app from `Slider`, `IconButton` and `Listbox`; `media-ui` is not a dependency yet |
 | 5 | No horizontal shelf (a scrolling row with paging and arrow-key focus). | `@rightkit/react-shell` | Built in the app on platform-ui's list helpers |
@@ -304,7 +304,7 @@ No app code was written. In the order to do them:
 | `src/views/ServiceView.tsx` | Full-bleed plane, the state lines, the progress line. |
 | `src/styles.css` | Remove the `pr-btn`, `pr-notice`, `pr-modal` rules; add layout for the bar, tray, deck, shelf, detail, dock. Set `--rk-titlebar-height: 40px` and map `--rk-brand` and `--rk-brand-dark` to the brand colours (the shell currently shows RightKit's default purple). |
 | `src/lib/api.ts` | Add what the new screens read: last-used stream per title, next episode, `set_immersive`. |
-| `src-tauri/src/player.rs`, `kit/mpv` | Start embedded mpv without its own on-screen controls (`--osc=no`), since the dock replaces them. Report pointer activity over the video (mpv's `mouse-pos` property) as an event so the dock can reappear. Handle Next and Previous. |
+| `src-tauri/src/player.rs`, `rightkit-mpv` | Start embedded mpv without its own on-screen controls (`--osc=no`), since the dock replaces them. Report pointer activity over the video (mpv's `mouse-pos` property) as an event so the dock can reappear. Handle Next and Previous. |
 | `src-tauri/src/media_session.rs` | Map the Next and Previous media keys. |
 | `crates/engine` | Store the last stream used per title; return the next episode for a video. |
 | `src-tauri/resources/services.json` | No change. |

@@ -7,11 +7,11 @@ publish = false
 description = "Native QA of the PlayRight desktop app on rightkit-qa: drives the installed app through the owner door (ADR-0005)."
 
 [workspace]
-members = ["crates/env"]
+# Out of the build; its files wait for deletion.
+exclude = ["crates/env"]
 
 [dependencies]
-rightkit-qa = { version = "=0.10.25", default-features = false }
-playright-qa-env = { path = "crates/env" }
+rightkit-qa = { version = "=0.11.0", default-features = false }
 serde_json = "1"
 
 [profile.release]

@@ -1,6 +1,7 @@
 // Small presentational pieces shared by the views. No state of record lives here.
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
-import type { MetaPreview, Rect } from "../lib/api";
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useFocusTrap, useLatest } from "@rightkit/platform-ui/headless";
+import type { MetaPreview } from "../lib/api";
 import { services } from "../lib/api";
 
 export function Button(props: {
@@ -75,47 +76,25 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "error" | 
 /** A modal over the content area. Native service views cannot be drawn over, so the shell hides
  *  the visible service while one is open. */
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useLatest(onClose);
+  // No autofocus: a repeated Enter must not press a consent or sign-out button.
+  useFocusTrap(dialog, true, { autoFocus: false, scope: "document" });
   useEffect(() => {
     void services.setOverlay(true).catch(() => {});
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("keydown", key);
       void services.setOverlay(false).catch(() => {});
     };
-  }, [onClose]);
+  }, [close]);
   return (
     <div className="pr-scrim" role="presentation" onClick={onClose}>
-      <div className="pr-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} className="pr-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
         {children}
       </div>
     </div>
   );
-}
-
-/** Reports an element's rectangle (window logical pixels) whenever it moves or resizes. */
-export function useRectReporter(ref: RefObject<HTMLElement | null>, report: (r: Rect) => void, active = true) {
-  const last = useRef("");
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !active) return;
-    const send = () => {
-      const b = el.getBoundingClientRect();
-      const r = { x: Math.round(b.left), y: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
-      if (r.width < 1 || r.height < 1) return;
-      const key = `${r.x},${r.y},${r.width},${r.height}`;
-      if (key === last.current) return;
-      last.current = key;
-      report(r);
-    };
-    send();
-    const ro = new ResizeObserver(send);
-    ro.observe(el);
-    window.addEventListener("resize", send);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", send);
-    };
-  }, [ref, report, active]);
 }

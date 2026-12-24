@@ -3,7 +3,7 @@
 // loads, when it fails, or while a dialog hides it).
 import { useCallback, useRef } from "react";
 import { services, type Rect, type ServiceInfo, type ServiceState } from "../lib/api";
-import { useRectReporter } from "../components/ui";
+import { useRectReporter } from "@rightkit/platform-ui/react";
 
 export default function ServiceView(props: { info: ServiceInfo; state?: ServiceState; error?: string }) {
   const ref = useRef<HTMLDivElement>(null);

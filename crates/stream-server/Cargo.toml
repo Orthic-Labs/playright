@@ -20,11 +20,11 @@ serde_json = "1"
 getrandom = "0.3"
 anyhow = "1"
 # Cache removal: remove_tree reports the entries it could not remove, and clear_dir turns those into errors.
-rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+rightkit-fs = { version = "=0.5.6", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"
-rightkit-child-process = "=0.5.18"
+rightkit-child-process = "=0.5.20"
 
 [lints]
 workspace = true

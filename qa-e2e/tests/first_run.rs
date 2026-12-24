@@ -8,9 +8,9 @@ const RECEIPT: &str = "legal-receipt.json";
 const SETTINGS: &str = "settings.json";
 
 fn first_run_scenario(sc: &Scenario) -> Step<()> {
-    let mut app = must("launch the app", App::launch(sc))?;
+    let mut app = must("launch the app", launch(sc))?;
     must("the owner door reports health", app.assert_healthy())?;
-    must("#root has rendered text", app.wait_root_text())?;
+    must("#root has rendered text", app.wait_text(ROOT))?;
 
     let gate_shown = must("read the legal gate", app.count(LEGAL_GATE))? > 0;
     if gate_shown {
@@ -24,7 +24,10 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
             );
         }
     }
-    must("reach the main view", app.enter_main_view())?;
+    must(
+        "reach the main view",
+        app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT),
+    )?;
 
     let receipt = must("read the receipt", data_file(RECEIPT))?
         .ok_or_else(|| format!("no {RECEIPT} in the app's data root after the agreement"))?;
@@ -42,7 +45,7 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
     }
     must("stop the app", app.stop_checked())?;
 
-    let mut app = must("launch the app again", App::launch(sc))?;
+    let mut app = must("launch the app again", launch(sc))?;
     must(
         "the owner door reports health after the restart",
         app.assert_healthy(),

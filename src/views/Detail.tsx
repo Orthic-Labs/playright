@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText, P2P_CONSENT_REQUIRED, MPV_MISSING, player, type LastUsed, type Meta, type StreamCandidate } from "../lib/api";
 import { Button, Modal, Notice } from "../components/ui";
+import { detectPlatform } from "../lib/platform";
 
 const KIND_LABEL: Record<StreamCandidate["kind"], string> = { direct: "Direct", torrent: "P2P", external: "Browser", unsupported: "No" };
 type Filter = "all" | "direct" | "torrent";
@@ -143,7 +144,7 @@ export default function Detail(props: {
   const groups = [...new Set(shown.map((s) => s.addonName))].map((name) => ({ name, items: shown.filter((s) => s.addonName === name) }));
   const video = meta.videos.find((v) => v.id === videoId);
   const playLabel = isSeries ? (video ? `Play S${video.season} E${video.episode}` : "Choose an episode") : "Play";
-  const onMac = navigator.userAgent.includes("Mac");
+  const onMac = detectPlatform() === "macos";
 
   return (
     <div className="pr-detail" data-testid="detail">

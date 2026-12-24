@@ -20,12 +20,10 @@ use std::sync::Arc;
 use rightkit_app_settings::Document;
 use rightkit_credentials::Store;
 use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseSetup,
-};
+use rightkit_license::{LicenseClient, LicenseClientConfig, LicenseSetup};
 use rightkit_tauri_shell::host::{
-    DeclaredDocument, DocumentReceiptStore, HostServices, LegalManifest, LegalReceiptService,
-    ServiceTrust, SettingsBridge, SettingsHostService, StaticSchema,
+    DocumentReceiptStore, HostServices, LegalManifest, LegalReceiptService, ServiceTrust,
+    SettingsBridge, SettingsHostService, StaticSchema,
 };
 use serde_json::Value;
 
@@ -58,38 +56,19 @@ pub const LICENSE: Option<LicenseRegistration> = None;
 const LEGAL_MANIFEST_JSON: &str = include_str!("../../legal/legal-manifest.json");
 const LEGAL_CONTRACT_JSON: &str = include_str!("../../src/generated/legal-contract.json");
 
-/// The manifest the receipt service compares a declaration with: the contract's acceptance version and material
-/// digest, and every document as `@rightkit/legal`'s `acceptanceDeclaration` lists it (id, role, version, sha256,
-/// treatment, material; no title or URL).
+/// The manifest the receipt service compares a declaration with: what `@rightkit/legal` lists from the bundled
+/// manifest, which must carry the acceptance contract's version and material digest.
 pub fn legal_manifest() -> Result<LegalManifest, String> {
-    let manifest: Value = serde_json::from_str(LEGAL_MANIFEST_JSON).map_err(|e| e.to_string())?;
+    let manifest = LegalManifest::from_browser_manifest_json(LEGAL_MANIFEST_JSON)
+        .map_err(|e| e.to_string())?;
     let contract: Value = serde_json::from_str(LEGAL_CONTRACT_JSON).map_err(|e| e.to_string())?;
-    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_owned);
-    let version =
-        text(&contract, "acceptanceVersion").ok_or("legal contract has no acceptanceVersion")?;
-    if text(&manifest, "acceptanceVersion").as_deref() != Some(version.as_str()) {
-        return Err(
-            "legal manifest and contract disagree on the acceptance version; run legal-snapshot"
-                .into(),
-        );
+    let text = |key: &str| contract.get(key).and_then(Value::as_str);
+    if text("acceptanceVersion") != Some(manifest.version())
+        || text("materialSha256") != Some(manifest.documents_hash())
+    {
+        return Err("legal manifest and contract disagree; run legal-snapshot".into());
     }
-    let digest = text(&contract, "materialSha256").ok_or("legal contract has no materialSha256")?;
-    let documents = manifest
-        .get("documents")
-        .and_then(Value::as_array)
-        .ok_or("legal manifest has no documents")?
-        .iter()
-        .map(|d| DeclaredDocument {
-            id: text(d, "id"),
-            role: text(d, "role"),
-            version: text(d, "version"),
-            sha256: text(d, "sha256"),
-            treatment: text(d, "treatment"),
-            material: d.get("material").and_then(Value::as_bool),
-            ..DeclaredDocument::default()
-        })
-        .collect();
-    LegalManifest::new(version, digest, documents).map_err(|e| e.to_string())
+    Ok(manifest)
 }
 
 /// The settings bridge over `<data root>/settings.json`.
@@ -110,20 +89,6 @@ pub fn legal_service(data_root: &Path) -> Result<LegalReceiptService, String> {
         legal_manifest()?,
         DocumentReceiptStore::new(document),
     ))
-}
-
-/// The device identity, as the licence client binds activations to it.
-pub struct DeviceIds(pub Arc<DeviceService<CredentialStore>>);
-
-impl DeviceIdSource for DeviceIds {
-    fn device_id(&self) -> Result<String, DeviceIdError> {
-        self.0.get_or_create().map_err(|_| DeviceIdError)
-    }
-
-    fn device_id_hash(&self) -> Result<String, DeviceIdError> {
-        self.device_id()
-            .map(|id| rightkit_device::device_id_hash(&id))
-    }
 }
 
 /// Disabled without a registration; otherwise a client over the app's credential store and its private
@@ -154,7 +119,7 @@ pub fn license_client(
     setup: LicenseSetup,
     device: Arc<DeviceService<CredentialStore>>,
 ) -> Result<LicenseClient, String> {
-    LicenseClient::new(setup, Arc::new(DeviceIds(device))).map_err(|e| e.to_string())
+    LicenseClient::new(setup, device).map_err(|e| e.to_string())
 }
 
 /// The app's HTTP client (M17): first-party to the licence host, HTTPS only, with the shared timeouts, bounded

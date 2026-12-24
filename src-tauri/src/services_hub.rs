@@ -9,11 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec,
+    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
     recordable, Backend, Hub, HubState, NavigationPolicy, Opened, Registry, Service, ServiceHost,
-    ServiceInfo, LABEL_PREFIX,
+    ServiceInfo,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -26,6 +26,8 @@ use crate::{locked, note};
 
 pub const MAIN: &str = "main";
 pub const STATE_EVENT: &str = "service-states";
+/// Service view labels. No capability may match them: the `main` capability must never cover a service page.
+const LABEL_PREFIX: &str = "svc-";
 const SERVICES_JSON: &str = include_str!("../resources/services.json");
 
 /// The registry this app ships. Invalid configuration is a startup failure, which is the right time.
@@ -146,14 +148,26 @@ impl Services {
                     services.emit(&off_app);
                 }
             }),
+            // Called on the UI thread, which must not wait for `hub`: a lifecycle call holds it while it waits for
+            // that thread.
             on_title: Arc::new(move |key, title| {
-                record_opened(&title_app, key, title);
+                let (app, key) = (title_app.clone(), key.to_owned());
+                tauri::async_runtime::spawn(async move { record_opened(&app, &key, title) });
             }),
         };
         Ok(Self {
             ops: tauri::async_runtime::Mutex::new(()),
             hub: Mutex::new(hub),
-            views: ContentViews::new(app.clone(), MAIN, LABEL_PREFIX, hooks),
+            views: ContentViews::new(
+                app.clone(),
+                ViewsConfig {
+                    parent: MAIN.to_owned(),
+                    prefix: LABEL_PREFIX.to_owned(),
+                    popup_prefix: "popup-".to_owned(),
+                    max_popups: 3,
+                },
+                hooks,
+            ),
             rect: Mutex::new(None),
             overlay: AtomicBool::new(false),
             wake: Notify::new(),

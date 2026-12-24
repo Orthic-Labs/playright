@@ -1,6 +1,7 @@
 // The source switcher: a button in the bar and a tray that drops below it. The tray is a row of the layout (the
 // shell's plane bar), so it pushes the content down instead of covering it: HTML cannot draw over a native service
 // view. Stremio is the first source; every non-test service follows in registry order.
+import { mediaClock } from "@rightkit/media-ui";
 import type { HubState, ServiceInfo, ServiceState } from "../lib/api";
 
 export const STREMIO = "stremio";
@@ -14,8 +15,6 @@ export function sourcesOf(list: ServiceInfo[]): Source[] {
   ];
 }
 
-const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.max(0, Math.floor(sec % 60))).padStart(2, "0")}`;
-
 function stateLine(source: Source, state: ServiceState | undefined, current: boolean): { text: string; dot?: "ok" | "warn" } {
   if (source.id === STREMIO) return current ? { text: "Showing now", dot: "ok" } : { text: "Home, library, add-ons" };
   if (source.backend === "external") return { text: "Opens in your browser ↗" };
@@ -23,7 +22,7 @@ function stateLine(source: Source, state: ServiceState | undefined, current: boo
     case "active":
       return { text: "Showing now", dot: "ok" };
     case "warm":
-      return { text: state.closesInSeconds != null ? `Kept ready for ${clock(state.closesInSeconds)}` : "Kept ready", dot: "warn" };
+      return { text: state.closesInSeconds != null ? `Kept ready for ${mediaClock(state.closesInSeconds)}` : "Kept ready", dot: "warn" };
     case "background":
       return { text: "Playing", dot: "ok" };
     default:

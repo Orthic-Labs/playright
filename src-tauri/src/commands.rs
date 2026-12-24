@@ -49,14 +49,17 @@ impl RectIn {
     }
 }
 
+// Every command that takes the hub lock is async, so it runs off the UI thread: a lifecycle call holds that lock
+// while it waits for the UI thread.
+
 #[tauri::command]
-pub fn list_services(services: State<'_, Services>) -> Vec<ServiceInfo> {
-    services.infos()
+pub async fn list_services(services: State<'_, Services>) -> Result<Vec<ServiceInfo>, String> {
+    Ok(services.infos())
 }
 
 #[tauri::command]
-pub fn service_states(services: State<'_, Services>) -> HubState {
-    services.snapshot()
+pub async fn service_states(services: State<'_, Services>) -> Result<HubState, String> {
+    Ok(services.snapshot())
 }
 
 #[tauri::command]
@@ -127,13 +130,13 @@ pub async fn reset_service_profile(
 
 /// Where the content area is (window logical pixels). Immersive mode reports the whole window.
 #[tauri::command]
-pub fn set_content_rect(services: State<'_, Services>, rect: RectIn) -> Result<(), String> {
+pub async fn set_content_rect(services: State<'_, Services>, rect: RectIn) -> Result<(), String> {
     services.set_rect(rect.rect()?)
 }
 
 /// An app overlay (menu, dialog, palette) opened or closed over the content area.
 #[tauri::command]
-pub fn set_overlay(services: State<'_, Services>, open: bool) -> Result<(), String> {
+pub async fn set_overlay(services: State<'_, Services>, open: bool) -> Result<(), String> {
     services.set_overlay(open)
 }
 
@@ -191,8 +194,9 @@ pub fn player_control(player: State<'_, Player>, control: ControlAction) -> Resu
 }
 
 #[tauri::command]
-pub fn player_stop(player: State<'_, Player>) {
+pub async fn player_stop(player: State<'_, Player>) -> Result<(), String> {
     player.stop();
+    Ok(())
 }
 
 #[tauri::command]

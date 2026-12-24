@@ -26,9 +26,9 @@ rightkit-sidecar = "=0.3.4"
 rightkit-agent-tools = { version = "=0.4.8", default-features = false }
 # M11: the TMDB key in the OS credential store.
 rightkit-credentials = "=0.5.14"
-# G5 and G8 (plan/docs/05 section 6), staged in kit/ until they are published from RightKit.
+# G5 and G8 (plan/docs/05 section 6); rightkit-stremio is staged in kit/ until it is published from RightKit.
 rightkit-stremio = { path = "../../kit/stremio" }
-rightkit-media-library = { path = "../../kit/media-library" }
+rightkit-media-library = "=0.1.0"
 serde_json = "1"
 
 [lints]

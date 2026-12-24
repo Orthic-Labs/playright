@@ -7,7 +7,6 @@
 //! the shell's host caller policy.
 
 pub mod commands;
-pub mod main_guard;
 pub mod media_session;
 pub mod player;
 pub mod power;
@@ -26,6 +25,7 @@ use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_job_queue::{EngineSupervisor, SupervisorConfig};
+use rightkit_tauri_shell::engine::EnginePolicy;
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
 use serde_json::Value;
@@ -114,6 +114,31 @@ fn device_get_or_create(
     device.get_or_create().map_err(|e| e.to_string())
 }
 
+/// The engine methods the window may call: every `engine(...)` call in `src/lib/api.ts`.
+const RENDERER_METHODS: [&str; 21] = [
+    "account.login",
+    "account.logout",
+    "account.status",
+    "addons.install",
+    "addons.list",
+    "addons.remove",
+    "catalogs.home",
+    "catalogs.page",
+    "history.list",
+    "library.list",
+    "meta.get",
+    "meta.next",
+    "progress.list",
+    "progress.resume",
+    "search.unified",
+    "streams.list",
+    "tmdb.set",
+    "tmdb.status",
+    "watchlist.add",
+    "watchlist.list",
+    "watchlist.remove",
+];
+
 /// One engine call. The blocking supervisor call runs off the UI thread, so a slow command never
 /// stalls the window.
 #[tauri::command]
@@ -122,6 +147,10 @@ async fn engine_call(
     cmd: String,
     input: Value,
 ) -> Result<Value, String> {
+    EnginePolicy::default()
+        .allow_methods(RENDERER_METHODS)
+        .check_method(&cmd)
+        .map_err(|e| e.to_string())?;
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         engine.call(&cmd, input).map_err(|e| e.to_string())
@@ -197,9 +226,13 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
             }
         }
         TRAY_STOP => {
-            if let Some(p) = app.try_state::<player::Player>() {
-                p.stop();
-            }
+            // Off the UI thread: stopping takes the hub lock (see `commands`).
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Some(p) = app.try_state::<player::Player>() {
+                    p.stop();
+                }
+            });
         }
         TRAY_STOP_MUSIC => {
             let app = app.clone();
@@ -233,23 +266,19 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ),
     );
     // The shell plugin goes first so single-instance arbitration runs before any other plugin works.
-    // The shell without its page-wide JS hardening and navigation policy, which main_guard applies
-    // to the app's own page only (embedded service pages have their own origin policy).
+    // Its webview policy stays on `main`: embedded service pages and their popups have their own origin policy.
     let shell_config = Shell::builder("playright")
         .app_name("PlayRight")
         .frameless(true)
         .close_to_tray(true)
         .tray(tray_spec())
         .state_dir(data_root.join("shell"))
+        .webview_policy_main_only()
         .build();
     let shell = rightkit_tauri_shell::ShellPlugin::builder()
         .shell(shell_config)
-        .without(rightkit_tauri_shell::Module::JsHardening)
-        .without(rightkit_tauri_shell::Module::NavigationPolicy)
         .build();
-    let builder = tauri::Builder::default()
-        .plugin(shell)
-        .plugin(main_guard::plugin());
+    let builder = tauri::Builder::default().plugin(shell);
     let store = credential_store()?;
     let device = device_service(store.clone())?;
     let license = services::license_setup(services::LICENSE.as_ref(), store, &data_root)

@@ -365,8 +365,8 @@ impl Player {
         }
         let running = locked(&self.active).is_some();
         if !running {
-            let path = playright_env::value("PATH");
-            let program_files = playright_env::value("ProgramFiles");
+            let path = rightkit_env::var_os("PATH");
+            let program_files = rightkit_env::var_os("ProgramFiles");
             let binary = find_mpv(&[sidecar("mpv")], path.as_deref(), program_files.as_deref())
                 .ok_or(MPV_MISSING)?;
             let wid = self.surface_handle();

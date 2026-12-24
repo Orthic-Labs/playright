@@ -4,8 +4,10 @@
 // For an episode, the dock offers the next one (stremio-core's next-video rule, through the engine); when the episode
 // ends it starts by itself after a short countdown unless cancelled. N, Shift+N and the media Next key start it now.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, formatTime, player, type MediaRef, type NextVideo, type PlayerView, type Rect } from "../lib/api";
-import { Button, Notice, useRectReporter } from "../components/ui";
+import { mediaClock } from "@rightkit/media-ui";
+import { useRectReporter } from "@rightkit/platform-ui/react";
+import { api, player, type MediaRef, type NextVideo, type PlayerView, type Rect } from "../lib/api";
+import { Button, Notice } from "../components/ui";
 
 const IDLE_MS = 3000;
 /** Seconds between the end of an episode and the next one starting by itself. */
@@ -178,7 +180,7 @@ export default function Player(props: { view: PlayerView; onClose: () => void; o
             onPointerUp={commit}
             onKeyUp={commit}
             aria-label="Position"
-            aria-valuetext={`${formatTime(position)} of ${formatTime(st.duration)}`}
+            aria-valuetext={`${mediaClock(position)} of ${mediaClock(st.duration)}`}
           />
           <div className="pr-dock-row">
             <button type="button" className="pr-icon pr-icon-lg" aria-label={paused ? "Play" : "Pause"} onClick={() => player.control({ action: "toggle-pause" })} data-testid="play-pause">
@@ -186,7 +188,7 @@ export default function Player(props: { view: PlayerView; onClose: () => void; o
             </button>
             <button type="button" className="pr-icon" aria-label="Back 10 seconds" onClick={() => player.control({ action: "seek-relative", value: -10 })}>↺10</button>
             <button type="button" className="pr-icon" aria-label="Forward 30 seconds" onClick={() => player.control({ action: "seek-relative", value: 30 })}>30↻</button>
-            <span className="pr-time">{formatTime(position)} / {formatTime(st.duration)}</span>
+            <span className="pr-time">{mediaClock(position)} / {mediaClock(st.duration)}</span>
             <strong className="pr-now">{view.media?.name}</strong>
             {view.peerToPeer && <span className="pr-badge">P2P</span>}
             {next && (

@@ -16,12 +16,12 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 
 | Path | What |
 |---|---|
-| `src-tauri/src/` | The Tauri shell. `lib.rs` wires everything. `services_hub.rs` handles service views and their lifecycle. `player.rs` handles mpv, torrent leases, progress and the consent gate. `commands.rs` holds the UI commands (typed ids only). `main_guard.rs` applies the shell's hardening and navigation policy to the `main` webview only. Also `media_session.rs`, `power.rs`, and `video_surface.rs` (Windows child HWND for `mpv --wid`). |
+| `src-tauri/src/` | The Tauri shell. `lib.rs` wires everything. `services_hub.rs` handles service views and their lifecycle. `player.rs` handles mpv, torrent leases, progress and the consent gate. `commands.rs` holds the UI commands (typed ids only). `lib.rs` keeps the shell's hardening and navigation policy to the `main` webview (`webview_policy_main_only`). Also `media_session.rs`, `power.rs`, and `video_surface.rs` (Windows child HWND for `mpv --wid`). |
 | `src-tauri/resources/services.json` | The service registry: ids, URLs, allow-lists, background policy, TMDB provider ids. It is compiled in. |
 | `crates/engine` | The `playright-engine` sidecar. A Stremio-core based command table: add-ons, catalogues, meta, streams, account, library, progress, history, watchlist, unified search, TMDB. |
 | `crates/stream-server` | The `playright-stream-server` sidecar. librqbit, loopback HTTP, a lease per stream; it refuses `Origin` and foreign `Host` headers. |
 | `crates/protocol` | Shared engine protocol types. |
-| `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `media-services` (registry and hub state machine), `content-views` (child webviews with per-service profiles), `stremio`, `media-library`, `mpv` (helper over JSON IPC), `stream-server` (supervisor and lease client). |
+| `kit/*` | Plan gaps still staged here as `publish = false` crates: `stremio` and `stream-server` (supervisor and lease client). `media-services`, `content-views`, `media-library` and `mpv` are RightKit crates now (`rightkit-*`); their old folders are out of the build. |
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
 | `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |

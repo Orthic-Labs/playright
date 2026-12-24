@@ -20,7 +20,7 @@ use rightkit_job_queue::{
     run_cli, serve, CommandSet, Dispatcher, Job, JobCommands, JobControl, JobHandler, JobLocks,
     JobStore, Runner, Sink, CONTRACT_VERSION,
 };
-use rightkit_media_library::{Library, LibraryError};
+use rightkit_media_library::{Config, Library, LibraryError, Limits};
 use rightkit_stremio::{Stremio, StremioConfig, StremioError};
 use serde_json::{json, Value};
 
@@ -225,19 +225,6 @@ struct DomainCommands {
     library: Library,
 }
 
-const WRITE_METHODS: &[&str] = &[
-    m::ADDONS_INSTALL,
-    m::ADDONS_REMOVE,
-    m::ACCOUNT_LOGIN,
-    m::ACCOUNT_LOGOUT,
-    m::STREAMS_PLAYED,
-    m::PROGRESS_SAVE,
-    m::HISTORY_RECORD,
-    m::WATCHLIST_ADD,
-    m::WATCHLIST_REMOVE,
-    m::TMDB_SET,
-];
-
 fn from_stremio(e: StremioError) -> JobError {
     JobError::new(e.code, e.message)
 }
@@ -297,7 +284,12 @@ impl CommandSet for DomainCommands {
     }
 
     fn call(&self, method: &str, params: &Value, dry_run: bool, _emit: &Sink) -> JobResult<Value> {
-        if dry_run && WRITE_METHODS.contains(&method) {
+        // The contract's effects decide: a dry run changes nothing.
+        if dry_run
+            && TOOLS
+                .iter()
+                .any(|(name, _, effect, _)| *effect == "write" && name.replace(' ', ".") == method)
+        {
             return Ok(json!({ "dryRun": true, "method": method }));
         }
         let s = &self.stremio;
@@ -420,8 +412,33 @@ fn domain(data: &Path) -> Result<DomainCommands, String> {
     let credentials = rightkit_credentials::Namespace::new(CREDENTIAL_NAMESPACE)
         .ok()
         .map(|ns| rightkit_credentials::Store::open(rightkit_credentials::Config::new(ns)));
-    let library = Library::open(&data.join("library.db"), credentials, &user_agent())
-        .map_err(|e| e.to_string())?;
+    let library = Library::open(
+        &data.join("library.db"),
+        credentials,
+        Config {
+            tmdb_account: "tmdb-api-key".to_owned(),
+            user_agent: user_agent(),
+            limits: Limits {
+                history_cap: 500,
+                history_page: 30,
+                progress_scan: 200,
+                min_resume_sec: 30.0,
+                finished: 0.95,
+                provider_lookups: 8,
+                tmdb_timeout: std::time::Duration::from_secs(15),
+                tmdb_response_bytes: 2 * 1024 * 1024,
+                tmdb_key_bytes: 1024,
+                service_id_chars: 64,
+                url_chars: 2048,
+                title_chars: 300,
+                watchlist_id_chars: 200,
+                media_id_chars: 300,
+                type_chars: 32,
+                name_chars: 300,
+            },
+        },
+    )
+    .map_err(|e| e.to_string())?;
     Ok(DomainCommands { stremio, library })
 }
 

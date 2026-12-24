@@ -4,10 +4,13 @@ use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
 fn app_launch_scenario(sc: &Scenario) -> Step<()> {
-    let mut app = must("launch the app", App::launch(sc))?;
+    let mut app = must("launch the app", launch(sc))?;
     must("the owner door reports health", app.assert_healthy())?;
-    must("#root has rendered text", app.wait_root_text())?;
-    must("reach the main view", app.enter_main_view())?;
+    must("#root has rendered text", app.wait_text(ROOT))?;
+    must(
+        "reach the main view",
+        app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT),
+    )?;
 
     let platform = must("read the platform", app.text_of(PLATFORM_TEXT))?;
     if platform.trim().is_empty() {
