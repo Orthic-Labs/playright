@@ -114,6 +114,7 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
             }}
           >
             <SourceIcon source={s} />
+            <span className="pr-provider-name" aria-hidden="true">{s.name}</span>
           </button>
         );
       })}

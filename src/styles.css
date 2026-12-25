@@ -53,15 +53,25 @@ button:disabled { cursor: default; }
 .pr-small { font-size: 12.5px; }
 .pr-grow { flex: 1 1 20px; }
 
-/* Title bar: one icon per source, then the page's own controls. Empty parts drag the window (the shell owns that). */
-.pr-providers { display: flex; align-items: center; gap: 2px; height: 100%; padding-left: 6px; }
+/* Title bar: one icon per source, then the page's own controls. Empty parts drag the window (the shell owns that).
+   The open source is a tab joined to the page below, so the row reaches over the bar's bottom line. The others are grey
+   until the pointer or the keyboard is on them; their name then shows under the icon, where it moves nothing. */
+.pr-providers { display: flex; align-items: center; gap: 2px; height: calc(100% + 1px); margin-bottom: -1px; padding: 0 24px 0 6px; }
 .rk-top :has(> .pr-providers), .pr-providers { min-width: 0; flex-shrink: 1; }
 .pr-providers { overflow-x: auto; scrollbar-width: none; }
 .pr-provider { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; touch-action: none; }
-.pr-provider:hover .pr-mark { filter: brightness(1.2); }
+.pr-provider .pr-mark { filter: grayscale(1); opacity: .6; }
+.pr-provider[data-source="netflix"] .pr-mark img { filter: grayscale(1) brightness(3.5); }
+.pr-provider[data-source="netflix"]:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark img { filter: none; }
+.pr-provider:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark { filter: none; opacity: 1; }
+.pr-provider-name { font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
+.pr-provider:not(.pr-provider-on) .pr-provider-name { position: absolute; top: 100%; left: 50%; margin-top: -14px; padding: 1px 4px 0; border-radius: 4px; background: var(--rk-top-bg, var(--rk-chrome)); transform: translateX(-50%); opacity: 0; transition: opacity .12s ease; }
+.pr-provider:not(.pr-provider-on):is(:hover, :focus-visible) { z-index: 1; }
+.pr-provider:not(.pr-provider-on):is(:hover, :focus-visible) .pr-provider-name { opacity: 1; }
+.pr-provider:not(.pr-provider-on):is(:hover, :focus-visible) .pr-mark { transform: translateY(-7px) scale(.8); }
 .pr-provider-moving { opacity: .6; }
 /* A logo keeps its own shape on the bar; only the stand-in letters sit in a tile. The radius softens a full-square one. */
-.pr-mark { position: relative; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: #e6dfd8; font-size: 12px; font-weight: 700; transition: filter .12s ease; }
+.pr-mark { position: relative; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: #e6dfd8; font-size: 12px; font-weight: 700; transition: filter .12s ease, opacity .12s ease, transform .12s ease; }
 .pr-mark[data-icon="wait"], .pr-mark[data-icon="none"] { background: #2e2925; }
 .pr-mark img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 7px; object-fit: contain; }
 .pr-mark[data-icon="wait"] img { opacity: 0; }
@@ -70,7 +80,13 @@ button:disabled { cursor: default; }
 .pr-mark[data-source="netflix"][data-icon="full"] { background: linear-gradient(#333, #1a1a1a); }
 .pr-mark[data-source="netflix"][data-icon="full"] img { inset: 6px; width: 18px; height: 18px; border-radius: 0; }
 .pr-provider { position: relative; }
-.pr-provider-on::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: -1px; height: 3px; border-radius: 2px; background: var(--pr-accent); }
+.pr-provider-on { --tab: #0f0f0f; align-self: flex-end; gap: 8px; width: auto; height: calc(100% - 8px); margin: 0 4px; padding: 0 14px 0 10px; box-sizing: border-box; border: 1px solid var(--pr-line-2); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--tab); }
+.pr-provider-on .pr-provider-name { font-size: 13px; }
+.pr-provider-on[data-source="stremio"] { --tab: var(--pr-bg); }
+/* The services whose pages follow the system's light mode. */
+@media (prefers-color-scheme: light) {
+  .pr-provider-on:is([data-source="youtube"], [data-source="appletv"]) { --tab: #fff; color: #0f0f0f; }
+}
 .pr-bar-end { display: flex; align-items: center; height: 100%; min-width: 0; }
 .pr-bar-sep { width: 1px; height: 20px; background: var(--pr-line-2); margin: 0 6px; }
 .pr-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--pr-ink-2); }
