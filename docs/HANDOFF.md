@@ -7,7 +7,7 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 - **Branch:** work lands on `main` through pull requests. Issues 19 to 27 hold the open work.
 - **Plan:** the Unified Media Hub pack R3 in `plan/` (`plan/docs/`, and the pack zip, which also holds the R2 prototype). The old r0.1 plan is archived in `docs/archive/`.
 - **Services:** Prime Video, JioHotstar, Apple TV, YouTube and SoundCloud play on both systems; `docs/compatibility/` records what the owner saw. Every file is still `partial`: quality against a browser, seek, full screen and sign-in after a restart are not recorded. Netflix is untested.
-- **Service pages are held to their allow-lists** (`navigationPolicy: enforce`), may not use the camera, microphone, notifications or location, and a refused page can be opened in the browser from the title bar. `kit/content-views/tests/guard.rs --run` proves it against a hostile page.
+- **Service pages are held to their allow-lists** (`navigationPolicy: enforce`), may not use the camera, microphone, notifications or location, and a refused page can be opened in the browser from the title bar. `kit/content-views/tests/guard.rs --run` proves it against a hostile page (passed on Windows; not yet run on the Mac).
 - **Stremio:** browse, stream list, direct and torrent playback on Windows (J-007). Torrentio is set up on PlayRight's own screen (J-009). It is not bundled.
 - **Build:** Go `gate` only (`gate build … --to package`). CI is the `right-git` `ci` lane (`.github/workflows/ci.yml`), run when the owner asks.
 - **Signed builds:** made and installed locally on both computers. Nothing is released; the release lane has not been used for this pipeline.
