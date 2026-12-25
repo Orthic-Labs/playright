@@ -102,6 +102,7 @@ Left to right on Windows; on macOS the traffic lights come first and there are n
 - The names are always written out. Under 1100 px the buttons sit closer together and the now-playing pill drops to its icon.
 - The now-playing pill appears when the player is playing and you are looking at something else. Click returns to it.
 - Sign out is in Settings, under Reset sign-in.
+- Settings has a checkbox per platform. An unchecked one leaves the bar, the shortcuts, search and Home, and keeps its sign-in. Stremio always stays.
 
 ### Stremio's own row
 
@@ -170,7 +171,7 @@ The dock is black so it reads as part of the picture's letterbox. A true overlay
 ### Library and Add-ons
 
 - **Library:** tabs for Continue watching, Watchlist and Stremio library, as poster grids, plus an "Open a file" button (`player_open_file`). Signed out of Stremio, the third tab holds a sign-in prompt that opens Settings.
-- **Add-ons:** a list with logo, name, version, what it provides (catalogues, streams, types) and an Official badge. "Add an add-on" takes an `https://` manifest URL. Remove asks for confirmation. An add-on that failed to load on Home shows its error here with Retry.
+- **Add-ons:** a list with logo, name, version, what it provides (catalogues, streams, types) and an Official badge. The address field takes an add-on's address. Configure opens the add-on's own settings page in the content area, and its Install button installs it here. Remove asks for confirmation. An add-on that failed to load on Home shows its error here with Retry.
 - **Settings** stays a page: the app's own sections above RightKit's `SettingsPanel`.
 
 ## States

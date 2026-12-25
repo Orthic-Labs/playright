@@ -16,6 +16,8 @@ export interface Addon {
   catalogs: { type: string; id: string; name: string; extraRequired: string[] }[];
   official: boolean;
   protected?: boolean;
+  /** It has a configuration page of its own. */
+  configurable?: boolean;
 }
 
 export interface MetaPreview {
@@ -199,6 +201,13 @@ export interface Rect {
   width: number;
   height: number;
 }
+
+/** An add-on's own configuration page, shown over the content area. Its install link arrives as `addon-configured`. */
+export const addonConfig = {
+  open: (address: string, rect: Rect) => invoke<void>("open_addon_config", { address, rect }),
+  place: (rect: Rect) => invoke<void>("place_addon_config", { rect }),
+  close: () => invoke<void>("close_addon_config"),
+};
 
 export const services = {
   list: () => invoke<ServiceInfo[]>("list_services"),
