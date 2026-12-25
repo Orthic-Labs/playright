@@ -4150,6 +4150,7 @@ version = "0.1.0"
 dependencies = [
  "playright-env",
  "playright-protocol",
+ "plist",
  "rfd",
  "rightkit-app-settings",
  "rightkit-child-process",

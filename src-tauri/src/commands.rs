@@ -244,3 +244,19 @@ pub fn stream_consent(player: State<'_, Player>, granted: bool) -> Result<bool, 
 pub fn stream_consent_status(player: State<'_, Player>) -> bool {
     player.consent()
 }
+
+/// Open the page a service was refused in the default browser.
+#[tauri::command]
+pub fn open_blocked(app: AppHandle, services: State<'_, Services>) -> Result<(), String> {
+    services.open_blocked(&app)
+}
+
+/// Small and above other windows, or back to normal. Off the main thread, which carries out the window changes.
+#[tauri::command]
+pub async fn set_mini(
+    app: AppHandle,
+    mini: State<'_, crate::mini::Mini>,
+    on: bool,
+) -> Result<(), String> {
+    mini.set(&app, on)
+}

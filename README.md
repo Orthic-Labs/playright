@@ -1,8 +1,8 @@
 # PlayRight
 
-One desktop app instead of a browser full of streaming tabs: Netflix, Prime Video, JioHotstar, Apple TV, YouTube and SoundCloud as signed-in web views that are released when you are not watching them, plus a Netflix-style home for Stremio add-ons with a native mpv player. The design targets Windows 11 and macOS 14+ and is built on RightKit.
+One desktop app instead of a browser full of streaming tabs: Netflix, Prime Video, JioHotstar, Apple TV, YouTube, YouTube Music and SoundCloud as signed-in web views that are released when you are not watching them, plus a Netflix-style home for Stremio add-ons with a native mpv player. The design targets Windows 11 and macOS 15+ and is built on RightKit.
 
-**Status: design, with code that has not yet been run end to end.** The repository holds the design pack in [`plan/`](plan/) and the code for it. According to [`docs/HANDOFF.md`](docs/HANDOFF.md) (updated 4 December 2026), milestones M−1 to M6 are implemented but only compiled, no feature has been seen working end to end, and the current pipeline has produced no signed builds or QA receipts. The repository has no release.
+**Status: in use by its owner; not released.** On Windows 11 and on an Apple silicon Mac, Prime Video, JioHotstar, Apple TV, YouTube and SoundCloud open and play; each result, and what it does not cover yet, is in [`docs/compatibility/`](docs/compatibility/). Netflix is untested. Stremio streams, direct and torrent, play inside the window on Windows (journey J-007); on the Mac they play in the player's own window. [`docs/HANDOFF.md`](docs/HANDOFF.md) has the details and the open items.
 
 ## Plan
 

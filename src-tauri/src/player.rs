@@ -451,6 +451,20 @@ impl Player {
         a.mpv.control(action.into()).map_err(|e| e.to_string())
     }
 
+    /// Keep the player's own window above others (macOS). An embedded picture follows its window.
+    pub fn keep_above(&self, on: bool) -> Result<(), String> {
+        if cfg!(windows) {
+            return Ok(());
+        }
+        match locked(&self.active).as_ref() {
+            Some(a) => a
+                .mpv
+                .control(Control::KeepAbove(on))
+                .map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
     pub fn stop(&self) {
         self.stop_inner(true);
     }

@@ -10,6 +10,7 @@ pub mod addon_config;
 pub mod commands;
 pub mod main_guard;
 pub mod media_session;
+mod mini;
 pub mod player;
 pub mod power;
 pub mod services;
@@ -289,6 +290,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 services.user_agent(),
             ));
             app.manage(services);
+            app.manage(mini::Mini::default());
             app.manage(player::Player::new(app.handle(), &data_root));
             power::install(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
@@ -310,6 +312,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::service_action,
             commands::search_service,
             commands::open_externally,
+            commands::open_blocked,
+            commands::set_mini,
             commands::reset_service_profile,
             commands::open_addon_config,
             commands::place_addon_config,

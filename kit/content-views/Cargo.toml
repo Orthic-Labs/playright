@@ -1,7 +1,7 @@
 [package]
 name = "rightkit-content-views"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 rust-version = "1.98.0"
 publish = false
 description = "Embedded remote-content web views as children of an app window: bounds, show, hide, close, per-slot profiles, origin policy with a log mode, popups, no IPC."
@@ -14,3 +14,10 @@ url = "2"
 
 [lints]
 workspace = true
+
+[[test]]
+name = "guard"
+harness = false
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }

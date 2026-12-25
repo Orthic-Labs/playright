@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec,
+    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
     recordable, Backend, Hub, HubState, NavigationPolicy, Opened, Registry, Service, ServiceHost,
@@ -26,6 +26,8 @@ use crate::{locked, note};
 
 pub const MAIN: &str = "main";
 pub const STATE_EVENT: &str = "service-states";
+/// A page outside the service's allow-list was refused.
+const BLOCKED_EVENT: &str = "service-blocked";
 const SERVICES_JSON: &str = include_str!("../resources/services.json");
 
 /// The registry this app ships. Invalid configuration is a startup failure, which is the right time.
@@ -48,6 +50,9 @@ pub struct Services {
     last_urls_file: PathBuf,
     /// Host names only, never a path or a query: sign-in addresses carry secrets.
     off_list_file: PathBuf,
+    user_agent: Option<String>,
+    /// The address refused last, kept in memory only, for "open it in the browser".
+    blocked: Mutex<Option<Url>>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -114,8 +119,28 @@ impl ServiceHost for Host<'_> {
 
 /// What a service page is told the browser is. Windows' web view already sends Edge's own name and version.
 fn user_agent(hub: &Hub) -> Option<String> {
-    let safari = &hub.registry().defaults.user_agent_mac;
-    safari.clone().filter(|_| cfg!(target_os = "macos"))
+    let template = hub.registry().defaults.user_agent_mac.as_deref()?;
+    Some(template.replace("{safari}", &safari_version()?))
+}
+
+/// The installed Safari's version, which is the web view's own engine.
+#[cfg(target_os = "macos")]
+fn safari_version() -> Option<String> {
+    let info = plist::Value::from_file("/Applications/Safari.app/Contents/Info.plist");
+    let version = info
+        .ok()?
+        .as_dictionary()?
+        .get("CFBundleShortVersionString")?
+        .as_string()?
+        .to_owned();
+    let plain = version.starts_with(|c: char| c.is_ascii_digit())
+        && version.chars().all(|c| c.is_ascii_digit() || c == '.');
+    plain.then_some(version)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn safari_version() -> Option<String> {
+    None
 }
 
 fn profile_slot(dir: &Path, svc: &Service) -> ProfileSlot {
@@ -156,7 +181,24 @@ impl Services {
                 let (app, key, url) = (off_app.clone(), key.to_owned(), url.clone());
                 tauri::async_runtime::spawn(async move {
                     let services = app.state::<Services>();
-                    let fresh = locked(&services.hub).note_off_list(&key, &url);
+                    let (fresh, refused) = {
+                        let mut hub = locked(&services.hub);
+                        let policy = hub.registry().defaults.navigation_policy;
+                        (
+                            hub.note_off_list(&key, &url),
+                            policy == NavigationPolicy::Enforce,
+                        )
+                    };
+                    if let (true, Some(host)) = (refused, url.host_str()) {
+                        let blocked = json!({
+                            "id": key, "host": host, "canOpen": url.scheme() == "https",
+                        });
+                        *locked(&services.blocked) = Some(url.clone());
+                        note(
+                            "tell the page was refused",
+                            app.emit_to(MAIN, BLOCKED_EVENT, blocked),
+                        );
+                    }
                     if fresh {
                         services.persist_off_list();
                         services.emit(&app);
@@ -167,10 +209,22 @@ impl Services {
                 record_opened(&title_app, key, title);
             }),
         };
+        let user_agent = user_agent(&hub);
         Ok(Self {
+            user_agent,
+            blocked: Mutex::new(None),
             ops: tauri::async_runtime::Mutex::new(()),
             hub: Mutex::new(hub),
-            views: ContentViews::new(app.clone(), MAIN, LABEL_PREFIX, hooks),
+            views: ContentViews::new(
+                app.clone(),
+                ViewsConfig {
+                    parent: MAIN.into(),
+                    prefix: LABEL_PREFIX.into(),
+                    popup_prefix: "popup-".into(),
+                    max_popups: 3,
+                },
+                hooks,
+            ),
             rect: Mutex::new(None),
             overlay: AtomicBool::new(false),
             wake: Notify::new(),
@@ -181,7 +235,7 @@ impl Services {
     }
 
     pub fn user_agent(&self) -> Option<String> {
-        user_agent(&locked(&self.hub))
+        self.user_agent.clone()
     }
 
     pub fn infos(&self) -> Vec<ServiceInfo> {
@@ -228,13 +282,12 @@ impl Services {
         let player = app.try_state::<Player>();
         let mut hub = locked(&self.hub);
         let policy = hub.registry().defaults.navigation_policy;
-        let user_agent = user_agent(&hub);
         let mut host = Host {
             views: &self.views,
             rect,
             profiles_dir: &self.profiles_dir,
             policy,
-            user_agent,
+            user_agent: self.user_agent.clone(),
             player: player.as_deref(),
         };
         Ok(f(&mut hub, &mut host))
@@ -320,13 +373,12 @@ impl Services {
         let result = {
             let mut hub = locked(&self.hub);
             let policy = hub.registry().defaults.navigation_policy;
-            let user_agent = user_agent(&hub);
             let mut host = Host {
                 views: &self.views,
                 rect,
                 profiles_dir: &self.profiles_dir,
                 policy,
-                user_agent,
+                user_agent: self.user_agent.clone(),
                 player: None,
             };
             hub.grant_native(&mut host, now)
@@ -387,6 +439,14 @@ impl Services {
         };
         open_in_browser(app, &target)?;
         self.close(app, id).await
+    }
+
+    /// Open the page that was refused last in the default browser, when the person asks for it.
+    pub fn open_blocked(&self, app: &AppHandle) -> Result<(), String> {
+        let url = locked(&self.blocked)
+            .take()
+            .ok_or("there is no refused page to open")?;
+        open_in_browser(app, &url)
     }
 
     /// Sign out of one service: its view is released and its profile's data cleared. A service that shares the profile

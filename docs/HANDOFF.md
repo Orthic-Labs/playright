@@ -1,16 +1,18 @@
-# PlayRight handoff (updated 2026-12-04)
+# PlayRight handoff (updated 2026-12-25)
 
 Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONTRACT.md` (its "Build, CI and release" section holds the build rules) and `docs/design/DESIGN.md` (the UI redesign).
 
 ## State
 
-- **Branch:** `claude/pensive-carson-3q76mg`, to be merged into `main` once Class A and the gated CI pass. Tracking issue: #2.
+- **Branch:** work lands on `main` through pull requests. Issues 19 to 27 hold the open work.
 - **Plan:** the Unified Media Hub pack R3 in `plan/` (`plan/docs/`, and the pack zip, which also holds the R2 prototype). The old r0.1 plan is archived in `docs/archive/`.
-- **Phases:** M−1 to M6 are implemented. Only compiled; no feature has been seen working end to end.
-- **Build:** through `rightkit-gate` only (local compile through RustRight; `.rightkit-local-build.json`). CI is the `right-git` `ci` lane (`.github/workflows/ci.yml`).
-- **Signed builds:** none on the current pipeline. The `release-candidate` lane waits for RightKit's Tauri candidate scripts. The `release` environment (Apple and Azure secrets, variables, federated credential) is provisioned.
-- **QA:** headless, on the installed app, through `rightkit-control`'s owner door (ADR-0005). No QA receipt exists yet.
-- **Redesign:** `docs/design/DESIGN.md` and `docs/design/mockups/`; not implemented.
+- **Services:** Prime Video, JioHotstar, Apple TV, YouTube and SoundCloud play on both systems; `docs/compatibility/` records what the owner saw. Every file is still `partial`: quality against a browser, seek, full screen and sign-in after a restart are not recorded. Netflix is untested.
+- **Service pages are held to their allow-lists** (`navigationPolicy: enforce`), may not use the camera, microphone, notifications or location, and a refused page can be opened in the browser from the title bar. `kit/content-views/tests/guard.rs --run` proves it against a hostile page.
+- **Stremio:** browse, stream list, direct and torrent playback on Windows (J-007). Torrentio is set up on PlayRight's own screen (J-009). It is not bundled.
+- **Build:** Go `gate` only (`gate build … --to package`). CI is the `right-git` `ci` lane (`.github/workflows/ci.yml`), run when the owner asks.
+- **Signed builds:** made and installed locally on both computers. Nothing is released; the release lane has not been used for this pipeline.
+- **QA:** headless journeys on the installed app (`journeys.toml`), driven through `rightkit-control`'s owner door and, once a service page is open, the accessibility tree.
+- **Redesign:** `docs/design/DESIGN.md` and `docs/design/mockups/`. The title bar's provider buttons are in; the rest is not.
 
 ## Layout
 
@@ -34,53 +36,38 @@ Everything goes through the gate; direct `cargo` is refused on the Mac and the D
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts    # the one install form the gate's door admits (or --lockfile-only)
-rightkit-gate check --commit HEAD                  # Class A, before any push
-rightkit-gate --to compile                         # compile, lint and test scans
-rightkit-gate --to package --platform win|mac      # the one build (release profile)
+gate preflight . --workspace <id>...               # every check, before any push
+gate build . --workspace <id>...                   # compile, lint and tests
+gate build . --workspace <id>... --to package      # the same, then the app in out/ (name every workspace)
 ```
 
 Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (same script; Apple silicon, macOS 15 or later).
 
-## Behaviour to prove (nothing below is verified)
+## Behaviour still to prove
 
-Each item becomes a QA journey run headless on the installed app; none is checked by hand.
-
-1. **Startup:** the app starts, setup and onboarding pass, and Home shows Cinemeta catalogue rows.
-2. **Detail and streams:** open a title. The episodes show, and streams list once a stream add-on is installed (Add-ons → manifest URL).
-3. **Direct stream:** it plays in mpv. On Windows it should be **embedded** in the video rect; on macOS it plays in a separate mpv window. Pause, seek, tracks and stop all work, and Continue Watching appears afterwards.
-4. **Torrent stream:** the consent modal appears, then playback goes through the stream server. On stop, the lease is revoked and the cache deleted.
-5. **Services:** open a service from the sidebar. Its page should sit exactly over the content area, with Back/Forward/Reload/Home/Open in browser/Close working.
-   - Switch to another service: the first pauses, goes warm, and closes after its timer.
-   - Music services keep playing in the background.
-   - Opening a modal hides the service view.
-   - Resetting a sign-in in Settings clears only that service.
-6. **System integration:** OS media keys and the tray (play/pause, stop) work. The display stays awake while playing and playback pauses on system sleep.
-7. **Search:** debounced results appear. With a TMDB key, provider chips map to services and open the service's own search.
-8. **Account:** Stremio login syncs the library, and the key is stored in the keychain.
-
-Likely trouble spots:
-- Child-webview placement and DPI scaling (`content-views` `Rect` is logical pixels).
-- `--wid` z-order against the webview on Windows (`video_surface.rs`).
-- The macOS 14+ `data_store_identifier` profiles.
-- librqbit IPv6/UDP binding (it falls back to IPv4).
-- First-run behaviour when mpv is missing (expects the `MPV_MISSING` notice).
+1. **Service shell:** the page exactly over the content area at 100% and 150% scaling; the old service closing after its timer; music carrying on at Home; resetting one sign-in leaving the others.
+2. **Player:** seek and track switching on screen, media keys, tray controls, and what sleep does.
+3. **Mac player:** the bundled mpv plays in its own window, not inside PlayRight.
+4. **Search and account:** TMDB provider chips, and Stremio sign-in syncing the library.
 
 ## Signing
+
+On the Mac, `Contents/Helpers/mpv.app` needs the entitlements in `src-tauri/mpv.entitlements.plist`: its built-in scripts compile code as they run, and the hardened runtime ends the player without them.
 
 Signing runs only in the `right-git` `release-candidate` lane, after the gate's package stage and a passing QA receipt. The `release` environment already holds the Apple secrets (`APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_KEYCHAIN_PASSWORD`, `APPLE_API_KEY_BASE64`, `APPLE_API_KEY`, `APPLE_API_ISSUER`), the Apple and Azure variables, and the Entra federated credential `github-playright-release-idbound`. A one-off run on 2026-12-04 (run 47286881169, since removed) proved the secrets: notarized app and DMG, Authenticode on the installer and every bundled exe. Two facts from it for the lane: Tauri notarizes the `.app` but not the DMG, and on Windows the exes to verify are the ones inside the NSIS installer.
 
 ## Known deviations and open items
 
 **Deviations from the plan or repo rules:**
-- **`kit/` crates:** not published to RightKit, so the shell uses path deps instead of the registry-pin rule. Publish them and switch to exact pins later.
+- **`kit/` crates:** path deps, not registry pins. RightKit has taken over `content-views`, `media-library`, `media-services` and `mpv`; switch to exact pins as they are published. `kit/content-views` equals RightKit's plus the permission and Mac frame fixes sent to it on 25 December.
 - **stremio-core:** a git dep at rev `59be1830c26bb8a14ea11177a0a97930a2f44095`, with Stremio/local-search through it; both are allowed by name in `deny.toml`.
 - **ringbuf advisory:** RUSTSEC-2026-0293 (ringbuf 0.4.8 through librqbit-utp) is recorded in `.rightkit/advisory-exceptions.json`, `deny.toml` and `.cargo/audit.toml`: librqbit-utp stores `u8`, which has no `Drop`. It needs the owner's approval.
 - **G3 overlay:** simplified. Modals hide the native view instead of compositing over it.
 - **Repo visibility:** the repo is public; R3 assumed private.
 
 **Features not implemented:**
-- Denying service-webview permission prompts (camera, mic, notifications).
 - The WebView2 audio-state confirmation for background audio.
+- A global shortcut for mini mode, and remembering its size and corner.
 
 **Code and legal items:**
 - **Version pins:** RightKit pins follow the bundled feed (Class A EC-05). Tauri uses the `unstable` feature for `Window::add_child`.
