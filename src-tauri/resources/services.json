@@ -113,6 +113,7 @@
     {
       "id": "soundcloud",
       "name": "SoundCloud",
+      "profile": "youtube",
       "short": "SC",
       "kind": "audio",
       "home": "https://soundcloud.com/discover",
@@ -122,7 +123,7 @@
       ],
       "background": "keep-playing",
       "backend": "embedded",
-      "notes": "Use email sign-in if the Google option is refused."
+      "notes": "Shares YouTube's sign-ins, so a Google account is signed in once for both. Use email sign-in if the Google option is refused."
     }
   ]
 }

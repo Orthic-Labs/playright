@@ -378,10 +378,20 @@ impl Services {
         self.close(app, id).await
     }
 
-    /// Sign out of one service: its view is released and its profile's data cleared.
+    /// Sign out of one service: its view is released and its profile's data cleared. A service that shares the profile
+    /// is signed out with it, so its view is released first too.
     pub async fn reset_profile(&self, app: &AppHandle, id: &str) -> Result<(), String> {
         let svc = self.service(id)?;
-        self.close(app, id).await?;
+        let sharing: Vec<String> = locked(&self.hub)
+            .registry()
+            .services
+            .iter()
+            .filter(|other| other.profile_key() == svc.profile_key())
+            .map(|other| other.id.clone())
+            .collect();
+        for shared in &sharing {
+            self.close(app, shared).await?;
+        }
         let _op = self.ops.lock().await;
         let result = self
             .views
