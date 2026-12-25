@@ -42,7 +42,7 @@ gate build . --workspace <id>...                   # compile, lint and tests
 gate build . --workspace <id>... --to package      # the same, then the app in out/ (name every workspace)
 ```
 
-Windows bundles mpv (`right-release stage-sidecar` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (`scripts/stage-mpv.mjs`; Apple silicon, macOS 15 or later).
+Windows bundles mpv (`right-release stage-sidecar` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (`scripts/stage-mpv.mjs`; Apple silicon, macOS 15 or later). `right-release.config.json` stages no `mpv.app` for the Mac yet (its Mac `prepare` and dev build): that waits for right-release to unpack an app two archives deep, and then the script goes.
 
 ## Behaviour still to prove
 

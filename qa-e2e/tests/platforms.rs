@@ -1,5 +1,6 @@
 //! J-008: a platform turned off in Settings leaves the title bar at once, stays off after a restart, and comes back.
-//! Settings also asks the release server for an update when told to, and says what it found.
+//! Every
+//! section of the shared settings panel can be seen, and Settings says what the release server answers when asked.
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
@@ -33,6 +34,14 @@ fn platforms_scenario(sc: &Scenario) -> Step<()> {
     app.wait_present(CHECKBOX)?;
     app.press(CHECKBOX)?;
     app.wait_present(BUTTON)?;
+    for section in ["legal", "about", "updates"] {
+        let tab = format!(".rk-settings__nav [data-section-id=\"{section}\"]");
+        app.press(&tab)?;
+        must(
+            &format!("the {section} section has a height"),
+            app.wait_height(".rk-settings__body", 80.0),
+        )?;
+    }
     app.press(UPDATE_CHECK)?;
     must(
         "the update check gets an answer",

@@ -38,6 +38,7 @@ const read = {
   "providers.hidden": strings,
   "trailers.off": (v: unknown): boolean => v === true,
   "spoilers.show": (v: unknown): boolean => v === true,
+  "updates.check": (v: unknown): boolean => v !== false,
 };
 type Prefs = { [K in keyof typeof read]: ReturnType<(typeof read)[K]> };
 

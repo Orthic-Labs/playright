@@ -15,6 +15,7 @@ pub mod player;
 pub mod power;
 pub mod services;
 pub mod services_hub;
+pub mod updates;
 #[cfg(windows)]
 pub mod video_surface;
 
@@ -24,10 +25,11 @@ use std::time::Duration;
 
 use playright_protocol::app_data_root;
 use rightkit_child_process::{OwnedCommand, RestartMode, RestartPolicy};
-use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
+use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind, WindowErrorGate};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_job_queue::{EngineSupervisor, SupervisorConfig};
+use rightkit_tauri_shell::crash_commands;
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
 use serde_json::Value;
@@ -208,14 +210,12 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // The release-or-test decision comes first (inside app_data_root), before any store, log or credential opens.
     let data_root = app_data_root()?;
-    install_process_hook(
-        ProcessKind::Window,
-        CrashConfig::new(
-            "Stream",
-            env!("CARGO_PKG_VERSION"),
-            data_root.join("crashes"),
-        ),
+    let crash = CrashConfig::new(
+        "Stream",
+        env!("CARGO_PKG_VERSION"),
+        data_root.join("crashes"),
     );
+    install_process_hook(ProcessKind::Window, crash.clone());
     // The shell plugin goes first so single-instance arbitration runs before any other plugin works.
     // The shell without its page-wide JS hardening and navigation policy, which main_guard applies
     // to the app's own page only (embedded service pages have their own origin policy).
@@ -261,6 +261,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             );
             logs.build = "release".into();
             logs_commands::install(app.handle(), logs)?;
+            // Errors of the app's own page, in the same folder as the native reports. Nothing sends them anywhere.
+            if !crash_commands::install(app.handle(), crash, WindowErrorGate::default()) {
+                return Err("a crash sink is already installed".into());
+            }
             let engine = EngineSupervisor::new(engine_config(engine_path(app.handle())?)?);
             engine.start()?;
             app.manage(Arc::new(engine));
@@ -276,6 +280,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             mini::listen(app.handle());
             app.manage(player::Player::new(app.handle(), &data_root));
             power::install(app.handle());
+            updates::start(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
             let tray_app = app.handle().clone();
             app.listen_any(rightkit_tauri_shell::EVENT_TRAY, move |event| {
@@ -313,6 +318,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::player_set_rect,
             commands::stream_consent,
             commands::stream_consent_status,
+            updates::update_status,
+            updates::set_update_checks,
         ])
         .build(tauri::generate_context!())?
         .run(|app, event| {

@@ -17,7 +17,7 @@
       "publicUrl": "https://github.com/Orthic-Labs/stream/blob/main/legal/PRIVACY_NOTICE.md",
       "treatment": "acknowledge",
       "material": false,
-      "sha256": "f3cb02ef70bd2e1016087ed9212b4f2c1903a1526e55e22f5f3909a2ea6d6b51"
+      "sha256": "8105ebdadc5901491657ccf72a1e12007d2ca58afcee839dc42ec9003587828e"
     },
     {
       "id": "notices",
@@ -28,7 +28,7 @@
       "publicUrl": "https://github.com/Orthic-Labs/stream/blob/main/legal/THIRD_PARTY_NOTICES.md",
       "treatment": "notice",
       "material": false,
-      "sha256": "51bc5f85d25711e6aec1957834b18eab13f80e9ce76fd8cc838b861d4d945317"
+      "sha256": "440f98548ccc2f5d3cedcc2b7d4ff8885f4f8c622771e35f70de7a80dcc1f40c"
     }
   ],
   "appendices": [

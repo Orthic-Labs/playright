@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getPlatform } from "@rightkit/platform-ui";
-import { AppShell } from "@rightkit/react-shell/react";
+import { AppShell, Toggle } from "@rightkit/react-shell/react";
 import type { PersistedOnboardingState } from "@rightkit/onboarding";
-import { SettingsPanel, standardSections } from "@rightkit/settings-ui";
+import { SettingRow, SettingsPanel, standardSections } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { legalDocuments } from "./lib/legal";
 import { license, licensingEnabled, loadPreferences, preferences, setPref, usePref } from "./lib/services";
 import { shell, shellBridge } from "./lib/shell";
-import { restart, updates } from "./lib/updates";
+import { backgroundChecks, restart, updates, useUpdateWaiting } from "./lib/updates";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
@@ -94,6 +94,11 @@ export default function App() {
 
   const order = usePref("providers.order");
   const quality = usePref("playback.quality");
+  const checkUpdates = usePref("updates.check");
+  const updateWaiting = useUpdateWaiting();
+  useEffect(() => {
+    if (phase.kind === "app") void backgroundChecks(checkUpdates).catch(() => {});
+  }, [phase.kind, checkUpdates]);
   const playback = usePlayback();
   const shown = useMemo(() => inPersonOrder(list.filter((s) => !hidden.includes(s.id)), order), [list, hidden, order]);
   const byId = useMemo(() => new Map(shown.map((s) => [s.id, s])), [shown]);
@@ -220,8 +225,8 @@ export default function App() {
       {label}
     </button>
   );
-  const iconButton = (label: string, glyph: ReactNode, run: () => void) => (
-    <button type="button" className="pr-icon" aria-label={label} title={label} onClick={run}>
+  const iconButton = (label: string, glyph: ReactNode, run: () => void, news = false) => (
+    <button type="button" className={news ? "pr-icon pr-icon-news" : "pr-icon"} aria-label={label} title={label} onClick={run}>
       {glyph}
     </button>
   );
@@ -256,7 +261,7 @@ export default function App() {
           <MiniIcon />
         </button>
       )}
-      {!mini && iconButton("Settings", <SettingsIcon />, () => go({ kind: "settings" }))}
+      {!mini && iconButton(updateWaiting ? "Settings, an update is available" : "Settings", <SettingsIcon />, () => go({ kind: "settings" }), updateWaiting)}
     </div>
   );
 
@@ -354,7 +359,7 @@ export default function App() {
             backend={preferences.panelBackend}
             sections={standardSections({
               appearance: false,
-              updates: { client: updates, currentVersion: version, onRestart: restart },
+              updates: { client: updates, currentVersion: version, onRestart: restart, render: ({ card }) => <>{card}<UpdateSwitch /></> },
               about: { appName: "Stream", version, platform, openExternal },
               license: phase.licensing ? { client: license, openExternal } : false,
               legal: { documents: legalDocuments, openExternal },
@@ -363,5 +368,15 @@ export default function App() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+function UpdateSwitch() {
+  const on = usePref("updates.check");
+  const label = "Check for updates automatically";
+  return (
+    <SettingRow id="updates.check" label={label} description="Asks for the newest version after start and every six hours. It never downloads or installs by itself.">
+      <Toggle label={label} checked={on} onChange={(v) => void setPref("updates.check", v).catch(() => {})} />
+    </SettingRow>
   );
 }

@@ -5231,9 +5231,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.8.24"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6ffd36033d30efa7f2a4f24823b5ca23dd0c3f58968dcf06fedf4de37dbeb6b"
+checksum = "c3c17d897724dc503b7ffba605a5ec3d36a7c0e32947c4d5a193c4382108d15d"
 dependencies = [
  "block2",
  "libc",
@@ -5244,6 +5244,7 @@ dependencies = [
  "rightkit-autostart",
  "rightkit-child-process",
  "rightkit-clipboard",
+ "rightkit-crash",
  "rightkit-credentials",
  "rightkit-daemon",
  "rightkit-deep-link",
@@ -5260,6 +5261,8 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tauri",
+ "tauri-plugin-updater",
+ "tokio",
  "webview2-com",
  "windows 0.62.2",
  "windows-sys 0.61.2",
@@ -6765,6 +6768,7 @@ dependencies = [
  "bytes",
  "libc",
  "mio",
+ "parking_lot 0.12.5",
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",

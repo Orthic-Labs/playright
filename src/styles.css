@@ -71,6 +71,8 @@ button:disabled { cursor: default; }
 .pr-bar-end { display: flex; align-items: center; height: 100%; min-width: 0; }
 .pr-bar-sep { width: 1px; height: 20px; background: var(--pr-line-2); margin: 0 6px; }
 .pr-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--pr-ink-2); }
+.pr-icon-news { position: relative; }
+.pr-icon-news::after { content: ""; position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--pr-accent); }
 .pr-icon:hover, .pr-icon[aria-pressed="true"] { background: var(--pr-fill); color: var(--pr-ink); }
 .pr-blocked { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin-right: 6px; font-size: 12.5px; color: var(--pr-ink-2); white-space: nowrap; }
 .pr-blocked > span { overflow: hidden; text-overflow: ellipsis; }
