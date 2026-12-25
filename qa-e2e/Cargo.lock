@@ -802,6 +802,7 @@ name = "playright-qa-e2e"
 version = "0.1.0"
 dependencies = [
  "playright-qa-env",
+ "rightkit-automation",
  "rightkit-qa",
  "serde_json",
 ]

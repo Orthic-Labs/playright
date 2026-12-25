@@ -127,3 +127,29 @@ entry = "qa-e2e/tests/services.rs"
 tier = "fast"
 release_critical = false
 tokens = ["gui-session"]
+
+# -- J-005 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-switching"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "switching", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "switching" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/switching.rs"]
+
+[[bridge]]
+app = "playright-switching"
+binary = "switching"
+sources = ["qa-e2e/tests/switching.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-005"
+title = "With a service open, the source tray opens above its page and switches to the next service repeatedly without freezing"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-switching"
+entry = "qa-e2e/tests/switching.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]
