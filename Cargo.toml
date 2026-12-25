@@ -9,6 +9,10 @@ members = ["src-tauri", "crates/*", "kit/*"]
 [profile.release]
 panic = "unwind"
 strip = "symbols"
+# The release scan refuses the crates.io 2.12.3: it reads TAURI_WEBVIEW_AUTOMATION in a release build.
+[patch.crates-io]
+tauri-runtime-wry = { git = "https://github.com/bogusyogi/rightkit", tag = "trw-2.12.3-rk1" }
+
 [workspace.lints.rust]
 unused_must_use = "deny"
 unsafe_code = "forbid"

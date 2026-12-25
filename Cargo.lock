@@ -6567,8 +6567,7 @@ dependencies = [
 [[package]]
 name = "tauri-runtime-wry"
 version = "2.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1aa9d8b7a120f879f44fdc1053f7b7dbf416bf0bbc6a72b714dec46b782b52f"
+source = "git+https://github.com/bogusyogi/rightkit?tag=trw-2.12.3-rk1#c2c31daf3db2117ad673e2822243a414aaa1858e"
 dependencies = [
  "gtk",
  "http",

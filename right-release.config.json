@@ -17,6 +17,7 @@
     }
   },
   "packageManager": "pnpm",
+  "hostedWorkflows": "right-git-ci-only",
   "deps": {
     "workdirs": [
       "."
