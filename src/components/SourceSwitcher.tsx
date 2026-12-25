@@ -1,6 +1,7 @@
 // The source switcher: a button in the bar and a tray that drops below it. The tray is a row of the layout (the
 // shell's plane bar), so it pushes the content down instead of covering it: HTML cannot draw over a native service
-// view. Stremio is the first source; every non-test service follows in registry order.
+// view. Stremio is the first source; every service follows in registry order,
+// the DRM check included: the playback matrix starts from it, and the registry drops it after that.
 import type { HubState, ServiceInfo, ServiceState } from "../lib/api";
 
 export const STREMIO = "stremio";
@@ -10,7 +11,7 @@ export type Source = { id: string; name: string; short: string; backend: Service
 export function sourcesOf(list: ServiceInfo[]): Source[] {
   return [
     { id: STREMIO, name: "Stremio", short: "S", backend: "embedded" },
-    ...list.filter((s) => s.kind !== "test").map((s) => ({ id: s.id, name: s.name, short: s.short, backend: s.backend })),
+    ...list.map((s) => ({ id: s.id, name: s.name, short: s.short, backend: s.backend })),
   ];
 }
 
