@@ -56,7 +56,7 @@ impl fmt::Display for StreamError {
         match self {
             StreamError::Launch(e) => write!(f, "stream server could not start: {e}"),
             StreamError::Invalid(e) => write!(f, "refused: {e}"),
-            StreamError::Failed { code, message } => write!(f, "{code}: {message}"),
+            StreamError::Failed { message, .. } => f.write_str(message),
             StreamError::Timeout => write!(f, "stream server did not answer in time"),
             StreamError::Exited => write!(f, "stream server exited"),
         }
@@ -123,7 +123,6 @@ struct Inner {
 pub struct StreamServer {
     binary: PathBuf,
     cache_dir: PathBuf,
-    cache_limit_bytes: u64,
     inner: Arc<Mutex<Inner>>,
     next_id: AtomicU64,
     /// Held while the reaper thread runs; dropping it with the supervisor wakes and ends the reaper.
@@ -131,13 +130,12 @@ pub struct StreamServer {
 }
 
 impl StreamServer {
-    /// `binary` is the staged sidecar (absolute path), `cache_dir` an app-private directory it may fill up to
-    /// `cache_limit_bytes`.
-    pub fn new(binary: PathBuf, cache_dir: PathBuf, cache_limit_bytes: u64) -> Self {
+    /// `binary` is the staged sidecar (absolute path), `cache_dir` an app-private directory it may fill, as far as
+    /// the disk has room.
+    pub fn new(binary: PathBuf, cache_dir: PathBuf) -> Self {
         Self {
             binary,
             cache_dir,
-            cache_limit_bytes,
             inner: Arc::new(Mutex::new(Inner {
                 running: None,
                 leases: HashSet::new(),
@@ -300,8 +298,6 @@ impl StreamServer {
             .command_mut()
             .arg("--cache-dir")
             .arg(&self.cache_dir)
-            .arg("--cache-limit-bytes")
-            .arg(self.cache_limit_bytes.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -501,7 +497,7 @@ mod tests {
     #[test]
     fn nothing_starts_until_a_lease_and_bad_hashes_never_start_it() {
         let dir = std::env::temp_dir().join("rk-stream-test-none");
-        let server = StreamServer::new(PathBuf::from("/nonexistent/stream-server"), dir, 1 << 30);
+        let server = StreamServer::new(PathBuf::from("/nonexistent/stream-server"), dir);
         assert!(!server.is_running());
         assert!(matches!(
             server.lease("abc", None, &[]),

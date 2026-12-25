@@ -102,16 +102,16 @@ export const LANGUAGES: Option[] = [
 ];
 
 export const QUALITIES: Option[] = [
+  { value: "4k", label: "4K" },
+  { value: "1080p", label: "1080p" },
+  { value: "720p", label: "720p" },
+  { value: "480p", label: "480p" },
   { value: "brremux", label: "BluRay REMUX" },
   { value: "hdrall", label: "HDR/HDR10+/Dolby Vision" },
   { value: "dolbyvision", label: "Dolby Vision" },
   { value: "dolbyvisionwithhdr", label: "Dolby Vision + HDR" },
   { value: "threed", label: "3D" },
   { value: "nonthreed", label: "Everything that is not 3D" },
-  { value: "4k", label: "4k" },
-  { value: "1080p", label: "1080p" },
-  { value: "720p", label: "720p" },
-  { value: "480p", label: "480p" },
   { value: "other", label: "Other (DVDRip, HDRip, BDRip)" },
   { value: "scr", label: "Screener" },
   { value: "cam", label: "Cam" },
@@ -177,6 +177,7 @@ export function readSettings(address: string): TorrentioSettings {
 
 /** What is wrong with the settings, in words; nothing when they can be saved. */
 export function problemWith(s: TorrentioSettings): string {
+  if (QUALITIES.every((q) => s.excluded.includes(q.value))) return "Choose at least one quality.";
   if (s.providers.length === 0) return "Choose at least one source.";
   if (s.limit && !/^[1-9]\d{0,2}$/.test(s.limit)) return "Results is a number from 1 to 999.";
   if (s.minSeeders && !/^[1-9]\d{0,3}$/.test(s.minSeeders)) return "Minimum seeders is a number from 1 to 9999.";

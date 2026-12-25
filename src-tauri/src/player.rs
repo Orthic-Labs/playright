@@ -141,11 +141,7 @@ impl Player {
         Self {
             app: app.clone(),
             active: Mutex::new(None),
-            streams: Arc::new(StreamServer::new(
-                sidecar("playright-stream-server"),
-                cache,
-                2 * 1024 * 1024 * 1024,
-            )),
+            streams: Arc::new(StreamServer::new(sidecar("playright-stream-server"), cache)),
             video_rect: Mutex::new(None),
             files: Mutex::new(HashMap::new()),
             consent_file,

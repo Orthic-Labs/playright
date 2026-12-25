@@ -6,6 +6,7 @@ const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
 const ADDRESS: &str = "[data-testid=\"addon-url\"]";
 const SCREEN: &str = "[data-testid=\"torrentio\"]";
 const ONE_SOURCE: &str = "[data-testid=\"source-yts\"]";
+const FOUR_K: &str = "[data-testid=\"quality-4k\"]";
 const LIMIT: &str = "[data-testid=\"torrentio-limit\"]";
 const SAVE: &str = "[data-testid=\"torrentio-save\"]";
 const CHOSEN: &str = "[data-testid^=\"source-\"][aria-pressed=\"true\"]";
@@ -22,8 +23,9 @@ fn torrentio_scenario(sc: &Scenario) -> Step<()> {
     )?;
     app.press("[data-testid=\"addon-configure\"]")?;
     app.wait_present(SCREEN)?;
-    app.press("[data-testid=\"torrentio\"] section:first-of-type .pr-actions button:last-child")?;
+    app.press("[data-testid=\"torrentio\"] section:nth-of-type(2) .pr-actions button:last-child")?;
     app.press(ONE_SOURCE)?;
+    app.press(FOUR_K)?;
     app.press(LIMIT)?;
     must("type the limit", app.type_text("5", None))?;
     app.press(SAVE)?;
@@ -44,6 +46,9 @@ fn torrentio_scenario(sc: &Scenario) -> Step<()> {
         return Err(format!(
             "reopened with {chosen} sources chosen, not the one that was saved"
         ));
+    }
+    if app.count("[data-testid=\"quality-4k\"][aria-pressed=\"false\"]")? != 1 {
+        return Err("4K was turned off, and is on after reopening".to_owned());
     }
     must("stop the app", app.stop_checked())?;
     Ok(())

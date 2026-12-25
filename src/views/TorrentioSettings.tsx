@@ -30,6 +30,8 @@ export default function TorrentioSettings(props: { address: string; openExternal
     setSaved(false);
     setS((old) => ({ ...old, ...change }));
   };
+  // Torrentio stores the qualities to leave out; the screen shows the ones to keep.
+  const shown = QUALITIES.map((q) => q.value).filter((q) => !s.excluded.includes(q));
   const problem = problemWith(s);
   const debrid = DEBRIDS.find((d) => d.value === s.debrid);
 
@@ -52,6 +54,12 @@ export default function TorrentioSettings(props: { address: string; openExternal
     <div className="pr-page pr-settings" data-testid="torrentio">
       <h1>Torrentio</h1>
       <p className="pr-muted">Finds torrent streams for the film or episode you open.</p>
+
+      <section>
+        <h2>Qualities</h2>
+        <p className="pr-muted pr-small">Streams in a quality that is off are not shown.</p>
+        <Chips label="Qualities" name="quality" options={QUALITIES} chosen={shown} onChange={(on) => set({ excluded: QUALITIES.map((q) => q.value).filter((q) => !on.includes(q)) })} />
+      </section>
 
       <section>
         <h2>Sources</h2>
@@ -86,11 +94,6 @@ export default function TorrentioSettings(props: { address: string; openExternal
             </label>
           )}
         </div>
-      </section>
-
-      <section>
-        <h2>Leave out</h2>
-        <Chips label="Leave out" name="exclude" options={QUALITIES} chosen={s.excluded} onChange={(excluded) => set({ excluded })} />
       </section>
 
       <section>

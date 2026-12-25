@@ -13,7 +13,8 @@ const ADDON: &str = "https://raw.githubusercontent.com/Orthic-Labs/playright/2c4
 const FILM: &str = "Big Buck Bunny";
 const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
 const STREMIO: &str = "[data-testid=\"provider-stremio\"]";
-const QA_POSTER: &str = "[data-testid=\"home\"] .pr-section:last-of-type [data-testid=\"poster\"]";
+/// The test film and nothing else: other add-ons list films nobody here may play.
+const QA_POSTER: &str = "[data-testid=\"home\"] [data-meta-id=\"prtest-bbb\"]";
 const DETAIL: &str = "[data-testid=\"detail\"]";
 const PLAYER: &str = "[data-testid=\"player\"]";
 const PLAY_PAUSE: &str = "[data-testid=\"play-pause\"]";

@@ -29,7 +29,7 @@ export function Button(props: {
 /** A title's poster: fixed 2:3 art, the name under it (never in a tooltip), and an optional second line. */
 export function Poster({ item, onOpen, sub }: { item: MetaPreview; onOpen: (m: MetaPreview) => void; sub?: ReactNode }) {
   return (
-    <button type="button" className="pr-poster" onClick={() => onOpen(item)} data-testid="poster">
+    <button type="button" className="pr-poster" onClick={() => onOpen(item)} data-testid="poster" data-meta-id={item.id}>
       <span className="pr-art">
         {item.poster ? <img src={item.poster} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="pr-art-fallback">{item.name}</span>}
       </span>
