@@ -61,7 +61,7 @@ rightkit-http = { version = "=0.4.3", default-features = false }
 rightkit-control = "=0.6.13"
 
 # Stream composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
-rightkit-media-services = "=0.2.0"
+rightkit-media-services = "=0.2.1"
 rightkit-content-views = { path = "../kit/content-views" }
 rightkit-mpv = { path = "../kit/mpv" }
 rightkit-stream-server = { path = "../kit/stream-server" }

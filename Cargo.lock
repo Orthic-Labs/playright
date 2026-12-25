@@ -5090,9 +5090,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-media-services"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dcb273fbd4d91eac837eeca680980ac0fe7c906d03fc43248fcc3e2f8a297d0"
+checksum = "c7d38cf89c9b9169d118bcc7b1298acb7ff07369b4eee3dc09498f7eb379f8f1"
 dependencies = [
  "serde",
  "serde_json",

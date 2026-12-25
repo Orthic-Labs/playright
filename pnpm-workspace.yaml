@@ -14,7 +14,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/license@0.3.8'
   - '@rightkit/lint@0.2.4'
   - '@rightkit/logs@0.1.11'
-  - '@rightkit/onboarding@0.6.17'
+  - '@rightkit/onboarding@0.6.18'
   - '@rightkit/platform-ui@0.4.8'
   - '@rightkit/qa@0.7.1'
   - '@rightkit/qa-chrome@0.2.0'
