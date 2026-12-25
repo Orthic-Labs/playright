@@ -71,7 +71,7 @@
       "publicUrl": "https://playright.example/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "5cb154cc41985ba77adda2cf074eecbafed9ff540909f5757b1d25e42df545c2"
+      "sha256": "aa5da09baf668eaeedb0762bb38c176782f9f902960b2f30d4cc73960fbc39c9"
     }
   ],
   "appendices": [
@@ -79,7 +79,7 @@
       "id": "npm",
       "title": "Stream npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "d236727a5308cad97ead3407aa9c2f62a91d6b9c1914baf7403b12a686649922"
+      "sha256": "9836e28bdb5a9923d7d9d7d54ac8161907d6fb1463cd9e701dcf4c3fbb7a1767"
     }
   ]
 }
