@@ -22,10 +22,6 @@
       "with": "the app's public legal host, then `pnpm exec legal-snapshot`"
     },
     {
-      "file": "legal/PRODUCT_SCHEDULE.md",
-      "with": "reviewed product schedule text (refunds, plans), then `pnpm exec legal-snapshot`"
-    },
-    {
       "file": "legal/PRIVACY_NOTICE.md",
       "with": "reviewed privacy notice text for what the app actually receives, then `pnpm exec legal-snapshot`"
     },

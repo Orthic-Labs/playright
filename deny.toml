@@ -39,7 +39,7 @@ allow = [
 ]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
-# The app's own crates are private (`publish = false`) and carry no licence field; audit third-party licences only.
+# The app's own crates are private (`publish = false`); audit third-party licences only.
 private = { ignore = true }
 
 [bans]
