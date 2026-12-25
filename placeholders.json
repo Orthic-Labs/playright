@@ -17,11 +17,6 @@
       "with": "the full icon set, from `pnpm exec tauri icon <approved-master.png>` (adds icon.icns); delete this README"
     },
     {
-      "file": "legal-snapshot.config.json",
-      "marker": ".example/legal/",
-      "with": "the app's public legal host, then `pnpm exec legal-snapshot`"
-    },
-    {
       "file": "legal/PRIVACY_NOTICE.md",
       "with": "reviewed privacy notice text for what the app actually receives, then `pnpm exec legal-snapshot`"
     },
