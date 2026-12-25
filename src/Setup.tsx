@@ -25,6 +25,11 @@ export default function Setup({ licensing, onDone }: { licensing: boolean; onDon
       receiptDocuments={receiptDocuments}
       license={licensing ? licenseBackend : undefined}
       allowSkip={false}
+      // Agreeing again after the text changes does not complete the flow in the package, which then shows an empty
+      // "Step 0 of 0" screen. With no licence step there is nothing left to do, so setup ends here.
+      onLegalAccepted={(_record, again) => {
+        if (again && !licensing) onDone();
+      }}
       onComplete={onDone}
     />
   );

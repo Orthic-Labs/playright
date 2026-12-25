@@ -43,7 +43,6 @@ pub const LEGAL_AGREE: &str = "[data-testid=\"onboarding-legal\"] .rk-legal-gate
 pub const LEGAL_INDIVIDUAL: &str =
     "input[name=\"rk-legal-gate-eligibility\"][value=\"individual\"]";
 pub const LEGAL_CHECKBOX: &str = ".rk-legal-gate__checkbox-row input";
-pub const SETUP_FINISH: &str = "[data-testid=\"onboarding\"] footer button:last-child";
 /// Home, the view the app opens on after setup.
 pub const HOME: &str = "[data-testid=\"home\"]";
 /// A title on one of Home's shelves.
@@ -254,7 +253,7 @@ impl App {
         })
     }
 
-    /// The first-run path: the legal gate (if shown), then setup's finish step, then the main view.
+    /// The first-run path: the legal gate (if shown), then straight to the main view with no other setup screen.
     pub fn enter_main_view(&self) -> Step<()> {
         self.wait_ui(WaitSpec::any_of(
             vec![Locator::css(LEGAL_AGREE), Locator::css(HOME)],
@@ -262,8 +261,6 @@ impl App {
         ))?;
         if self.count(LEGAL_GATE)? > 0 {
             self.accept_legal_gate()?;
-            self.wait_present(SETUP_FINISH)?;
-            self.press(SETUP_FINISH)?;
         }
         self.wait_present(HOME)
     }
