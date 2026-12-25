@@ -57,5 +57,5 @@
     "external"
   ],
   "sanitized_error": "stuck on loading",
-  "notes": "Owner, 25 Dec 2026, on the Mac: 'stuck on loading'. The same user agent override is set; whether it cures this is not yet confirmed."
+  "notes": "Owner, 25 Dec 2026, on the Mac: 'stuck on loading'. Every service on the Mac now gets the same Safari user agent; whether it cures this is not yet confirmed."
 }

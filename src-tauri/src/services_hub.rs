@@ -65,6 +65,7 @@ struct Host<'a> {
     rect: Rect,
     profiles_dir: &'a PathBuf,
     policy: NavigationPolicy,
+    user_agent: Option<String>,
     player: Option<&'a Player>,
 }
 
@@ -80,11 +81,7 @@ impl ServiceHost for Host<'_> {
                 NavigationPolicy::Log => OriginPolicy::Log,
                 NavigationPolicy::Enforce => OriginPolicy::Enforce,
             },
-            user_agent: if cfg!(target_os = "macos") {
-                svc.user_agent_mac.clone()
-            } else {
-                None
-            },
+            user_agent: self.user_agent.clone(),
             popup_title: format!("{} sign-in", svc.name),
         };
         self.views.create(spec, self.rect)
@@ -113,6 +110,12 @@ impl ServiceHost for Host<'_> {
             None => Ok(()),
         }
     }
+}
+
+/// What a service page is told the browser is. Windows' web view already sends Edge's own name and version.
+fn user_agent(hub: &Hub) -> Option<String> {
+    let safari = &hub.registry().defaults.user_agent_mac;
+    safari.clone().filter(|_| cfg!(target_os = "macos"))
 }
 
 fn profile_slot(dir: &Path, svc: &Service) -> ProfileSlot {
@@ -221,11 +224,13 @@ impl Services {
         let player = app.try_state::<Player>();
         let mut hub = locked(&self.hub);
         let policy = hub.registry().defaults.navigation_policy;
+        let user_agent = user_agent(&hub);
         let mut host = Host {
             views: &self.views,
             rect,
             profiles_dir: &self.profiles_dir,
             policy,
+            user_agent,
             player: player.as_deref(),
         };
         Ok(f(&mut hub, &mut host))
@@ -311,11 +316,13 @@ impl Services {
         let result = {
             let mut hub = locked(&self.hub);
             let policy = hub.registry().defaults.navigation_policy;
+            let user_agent = user_agent(&hub);
             let mut host = Host {
                 views: &self.views,
                 rect,
                 profiles_dir: &self.profiles_dir,
                 policy,
+                user_agent,
                 player: None,
             };
             hub.grant_native(&mut host, now)

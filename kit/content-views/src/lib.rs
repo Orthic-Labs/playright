@@ -194,6 +194,7 @@ impl<R: Runtime> ContentViews<R> {
         let popups = self.popups.clone();
         let max_popups = self.max_popups;
         let popup_title = spec.popup_title.clone();
+        let popup_agent = spec.user_agent.clone();
 
         let mut builder = WebviewBuilder::new(label, WebviewUrl::External(spec.url))
             .devtools(false)
@@ -228,13 +229,15 @@ impl<R: Runtime> ContentViews<R> {
                     return NewWindowResponse::Deny;
                 };
                 let label = format!("popup-{}", POPUP_SEQ.fetch_add(1, Ordering::Relaxed));
-                let built =
+                let mut popup =
                     WebviewWindowBuilder::new(&app, label.clone(), WebviewUrl::External(blank))
                         .window_features(features)
                         .title(popup_title.clone())
-                        .devtools(false)
-                        .build();
-                match built {
+                        .devtools(false);
+                if let Some(ua) = popup_agent.as_deref() {
+                    popup = popup.user_agent(ua);
+                }
+                match popup.build() {
                     Ok(window) => {
                         let mut open = open;
                         open.push(label);
