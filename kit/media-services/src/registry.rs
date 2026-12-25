@@ -81,6 +81,10 @@ pub struct Defaults {
     pub navigation_policy: NavigationPolicy,
     #[serde(default)]
     pub exclusive_audio: ExclusiveAudio,
+    /// macOS only: its web views leave out Safari's name and version, and services refuse them for it.
+    /// Must describe the real engine (Safari/WebKit); never another browser.
+    #[serde(default)]
+    pub user_agent_mac: Option<String>,
 }
 
 fn default_warm_seconds() -> u64 {
@@ -124,10 +128,6 @@ pub struct Service {
     /// any credentials in the URL are dropped before it is stored.
     #[serde(default)]
     pub keep_query: Vec<String>,
-    /// macOS only, and only if M0 shows the default agent is rejected.
-    /// Must describe the real engine (Safari/WebKit); never another browser.
-    #[serde(default)]
-    pub user_agent_mac: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
     /// Path fragments (`|`-separated) that mark a page as a title page, for "recently opened".

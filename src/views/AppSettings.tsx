@@ -91,7 +91,7 @@ export default function AppSettings(props: { services: ServiceInfo[] }) {
 
       <section>
         <h2>Service sign-ins</h2>
-        <p className="pr-muted pr-small">Each service keeps its own sign-in. Resetting one signs you out of that service only.</p>
+        <p className="pr-muted pr-small">Each service keeps its own sign-in, except YouTube and SoundCloud: they share one, so you sign in to Google once. Resetting either signs you out of both.</p>
         <ul className="pr-reset-list">
           {props.services
             .filter((s) => s.backend === "embedded")
