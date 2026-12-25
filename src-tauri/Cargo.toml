@@ -64,6 +64,7 @@ rightkit-control = "=0.6.13"
 rightkit-media-services = "=0.2.1"
 rightkit-content-views = { path = "../kit/content-views" }
 rightkit-mpv = { path = "../kit/mpv" }
+win-surface = { path = "../crates/win-surface" }
 rightkit-stream-server = { path = "../kit/stream-server" }
 rightkit-now-playing = "=0.1.0"
 rightkit-power = "=0.2.0"
@@ -73,9 +74,6 @@ url = "2"
 serde = { version = "1", features = ["derive"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 
-[target.'cfg(windows)'.dependencies]
-win-surface = { path = "../crates/win-surface" }
-
 [target.'cfg(target_os = "macos")'.dependencies]
 # Reads the installed Safari's version (already in the tree through Tauri).
 plist = "1"
@@ -84,6 +82,13 @@ plist = "1"
 default = []
 # Tauri's embedded-frontend mode (`tauri build` selects it). A QA UI build names it too: a hidden run has no dev server.
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
+[[test]]
+name = "service_page"
+harness = false
 
 [lints]
 workspace = true

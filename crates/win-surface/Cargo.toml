@@ -5,10 +5,20 @@ edition = "2021"
 rust-version = "1.98.0"
 publish = false
 license = "Apache-2.0"
-description = "The Windows child-window FFI the shell embeds mpv into (`--wid`), behind a small safe API."
+description = "The app's FFI: the Windows child window mpv is embedded into (`--wid`) and the page scripts of a web view, behind a small safe API."
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
+# The versions Tauri's own web view (wry) uses: the types are shared.
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = "0.3"
+objc2-web-kit = "0.3"
 
 # The app's FFI owner (rightkit-lint.json `ffi`): the only crate that holds unsafe code. It keeps the whole workspace
 # table, with the unsafe ban replaced by the two FFI entries (RightKit rust.toml `[ffi]`).
