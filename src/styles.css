@@ -66,6 +66,9 @@ button:disabled { cursor: default; }
 .pr-mark img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 7px; object-fit: contain; }
 .pr-mark[data-icon="wait"] img { opacity: 0; }
 .pr-mark[data-icon="small"] img { inset: 5px; width: 20px; height: 20px; }
+/* Netflix gives only a bare N, cut to its edges: it gets the dark tile its app icon has, as tall as the other marks. */
+.pr-mark[data-source="netflix"][data-icon="full"] { background: linear-gradient(#333, #1a1a1a); }
+.pr-mark[data-source="netflix"][data-icon="full"] img { inset: 6px; width: 18px; height: 18px; border-radius: 0; }
 .pr-provider { position: relative; }
 .pr-provider-on::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: -1px; height: 3px; border-radius: 2px; background: var(--pr-accent); }
 .pr-bar-end { display: flex; align-items: center; height: 100%; min-width: 0; }

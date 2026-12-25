@@ -27,7 +27,7 @@ export function sourcesOf(list: ServiceInfo[]): Source[] {
 function SourceIcon({ source }: { source: Source }) {
   const [state, setState] = useState<"wait" | "small" | "full" | "none">(source.icon ? "wait" : "none");
   return (
-    <span className="pr-mark" data-icon={state} aria-hidden="true">
+    <span className="pr-mark" data-source={source.id} data-icon={state} aria-hidden="true">
       {(state === "wait" || state === "none") && source.short}
       {source.icon && state !== "none" && (
         <img
