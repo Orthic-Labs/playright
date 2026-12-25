@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Media hub domain for RightKit apps: opened-history, watchlist, playback progress and unified search with optional TMDB watch providers"
 edition = "2021"
 rust-version = "1.98.0"
-license = "MIT"
+license = "Apache-2.0"
 publish = false
 
 [dependencies]

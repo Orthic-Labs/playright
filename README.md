@@ -33,4 +33,11 @@ Revision 0.1 of 24 October 2026 is kept in [`docs/archive/`](docs/archive/). Ite
 - A typed local agent interface (R3 has the RightKit M22 headless CLI instead).
 - Its idle targets (under 150 MiB Windows, 80 MiB macOS); R3 uses 180 MiB for the whole tree.
 
+## Licence
+
+Stream's source code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
+The Stream, PlayRight and Orthic Labs names and logos are not covered by that licence (Apache-2.0 section 6).
+
+The app bundles mpv, with FFmpeg, as a separate program under the GPL, not under the Apache licence; see [`legal/NOTICES.template.md`](legal/NOTICES.template.md).
+
 Maintained by Orthic Labs.

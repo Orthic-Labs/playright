@@ -1,6 +1,6 @@
 # Stream Privacy Notice
 
-**Damned Ventures LLC** publishes Stream.
+**Rotten Hand LLC, doing business as Orthic Labs** publishes Stream.
 
 ## What we receive
 
@@ -12,4 +12,4 @@ Stream is not directed to anyone under 18.
 
 ## Contact
 
-Questions or rights requests: hello@orthiclabs.com. Company contact: legal@damnedventures.com.
+Questions or rights requests: hello@orthiclabs.com.

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Stremio add-on engine for RightKit apps: stremio-core behind an Env on rightkit-http, add-on collection, catalogues, meta, typed stream candidates and account sync"
 edition = "2021"
 rust-version = "1.98.0"
-license = "MIT"
+license = "Apache-2.0"
 publish = false
 
 [dependencies]
