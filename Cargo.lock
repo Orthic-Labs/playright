@@ -4146,7 +4146,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "playright"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "playright-protocol",
  "plist",
@@ -4186,7 +4186,7 @@ dependencies = [
 
 [[package]]
 name = "playright-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "playright-protocol",
  "rightkit-agent-tools",
@@ -4202,7 +4202,7 @@ dependencies = [
 
 [[package]]
 name = "playright-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-fs",
  "rightkit-job-queue",
@@ -4211,7 +4211,7 @@ dependencies = [
 
 [[package]]
 name = "playright-stream-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "fs4",
@@ -7523,7 +7523,7 @@ dependencies = [
 
 [[package]]
 name = "win-surface"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "windows-sys 0.61.2",
 ]
