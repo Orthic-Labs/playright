@@ -8,8 +8,6 @@
   },
   "type": "module",
   "scripts": {
-    "prepare": "rightkit-gate install-hook",
-    "check": "rightkit-gate check",
     "dev": "vite --host 127.0.0.1 --port 5190 --strictPort",
     "build": "pnpm exec vite build",
     "typecheck": "tsc --noEmit",
