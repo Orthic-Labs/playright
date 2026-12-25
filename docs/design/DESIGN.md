@@ -1,6 +1,6 @@
 # Stream UI design
 
-Source: Adrian's design canvas of 2026-12-25 (https://claude.ai/artifact/HDe33t9Q1AW4Y3BD7UrzpA), four screens: Home, Discover, title page, player. It replaces the design of 2026-12-08; git history has that one and its mockups.
+Source: Adrian's design canvas of 2026-12-25, four screens: Home, Discover, title page, player. It replaces the design of 2026-12-08; git history has that one and its mockups.
 
 ## Look
 

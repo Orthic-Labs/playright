@@ -1,5 +1,5 @@
 //! J-002: the installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run
-//! agreement when it is shown, and Home shows the Cinemeta catalogue rows its engine fetched.
+//! notices when they are shown, and Home shows the Cinemeta catalogue rows its engine fetched.
 use std::path::Path;
 
 use playright_qa_e2e::*;

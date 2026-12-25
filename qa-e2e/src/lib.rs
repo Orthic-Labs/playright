@@ -38,11 +38,21 @@ const LOCK_FILE: &str = "playright-native-e2e.lock";
 const ROOT: &str = "#root";
 const POLL: u64 = 120;
 
-pub const LEGAL_GATE: &str = "[data-testid=\"onboarding-legal\"]";
-pub const LEGAL_AGREE: &str = "[data-testid=\"onboarding-legal\"] .rk-legal-gate__agree";
-pub const LEGAL_INDIVIDUAL: &str =
-    "input[name=\"rk-legal-gate-eligibility\"][value=\"individual\"]";
-pub const LEGAL_CHECKBOX: &str = ".rk-legal-gate__checkbox-row input";
+/// The first-run setup screen.
+pub const SETUP: &str = "[data-testid=\"onboarding\"]";
+/// Its notice step, which links the licence and the notices.
+pub const NOTICE_STEP: &str = "[data-testid=\"onboarding\"][data-step-id=\"notice\"]";
+const NOTICE_LINKS: &str =
+    "[data-testid=\"onboarding\"][data-step-id=\"notice\"] .rk-onboarding__notices button";
+const NOTICE_TITLES: [&str; 3] = [
+    "Apache License 2.0",
+    "Stream Privacy Notice",
+    "Stream Third-Party Notices",
+];
+/// Any form of accept step: the agreement gate, its parts, or something to tick on the notice step.
+pub const ACCEPT_STEP: &str =
+    "[data-testid=\"onboarding-legal\"], .rk-legal-gate__agree, .rk-legal-gate__checkbox-row, [data-testid=\"onboarding\"][data-step-id=\"notice\"] input";
+pub const SETUP_FINISH: &str = "[data-testid=\"onboarding\"] footer button:last-child";
 /// Home, the view the app opens on after setup.
 pub const HOME: &str = "[data-testid=\"home\"]";
 /// A title on one of Home's shelves.
@@ -147,12 +157,21 @@ impl DerefMut for App {
 impl App {
     /// The installed app, hidden and muted, ready once `#root` has content.
     pub fn launch(sc: &Scenario) -> Step<App> {
+        App::launch_with(sc, false)
+    }
+
+    /// The app as a new install sees it: the owner's data is held aside until the snapshot restores it.
+    pub fn launch_first_run(sc: &Scenario) -> Step<App> {
+        App::launch_with(sc, true)
+    }
+
+    fn launch_with(sc: &Scenario, fresh: bool) -> Step<App> {
         let config = qa_config()?;
         let spec = OwnerLaunch::from_config(&config, sc.scratch("run"))
             .map_err(|error| format!("resolve the installed app: {error}"))?
             .hidden(true)
             .mute(true)
-            .fresh_start(false)
+            .fresh_start(fresh)
             .ready(Locator::css("#root *"));
         let running = RunningApp::launch(spec, sc.tracker())
             .map_err(|error| format!("launch the app: {error}"))?;
@@ -225,44 +244,61 @@ impl App {
         self.wait_ui(WaitSpec::text_non_empty(Locator::css(ROOT)))
     }
 
-    fn is_checked(&self, css: &str) -> Step<bool> {
-        let locator = Locator::css(css);
-        let found = self
-            .running
-            .dom_one(&locator, None)
-            .map_err(|error| format!("read {}: {error}", locator.describe()))?;
-        Ok(found.state.checked == Some(true))
-    }
-
-    /// Choose the individual basis, tick the agreement and agree; returns once the gate has closed.
-    pub fn accept_legal_gate(&self) -> Step<()> {
-        self.wait_present(LEGAL_AGREE)?;
-        for css in [LEGAL_INDIVIDUAL, LEGAL_CHECKBOX] {
-            for _ in 0..5 {
-                if self.is_checked(css)? {
-                    break;
-                }
-                self.press(css)?;
-            }
-            self.wait_state(css, WaitState::Checked)?;
+    /// Fails when the app asks the user to accept anything.
+    pub fn refuse_accept_step(&self) -> Step<()> {
+        let found = self.count(ACCEPT_STEP)?;
+        if found > 0 {
+            return Err(format!(
+                "an accept step is on the screen ({found} matches); page text: {}",
+                rightkit_qa::util::tail(&self.page_text(), 600)
+            ));
         }
-        self.wait_state(LEGAL_AGREE, WaitState::Enabled)?;
-        self.press(LEGAL_AGREE)?;
-        wait_until("the legal gate to close", UI, || {
-            Ok((self.count(LEGAL_GATE)? == 0).then_some(()))
-        })
+        Ok(())
     }
 
-    /// The first-run path: the legal gate (if shown), then straight to the main view with no other setup screen.
-    pub fn enter_main_view(&self) -> Step<()> {
+    /// The first-run screen: a link for the licence and for each notice, and nothing to accept.
+    pub fn check_notice_step(&self) -> Step<()> {
         self.wait_ui(WaitSpec::any_of(
-            vec![Locator::css(LEGAL_AGREE), Locator::css(HOME)],
+            vec![Locator::css(NOTICE_STEP), Locator::css(ACCEPT_STEP)],
             WaitState::Present,
         ))?;
-        if self.count(LEGAL_GATE)? > 0 {
-            self.accept_legal_gate()?;
+        self.refuse_accept_step()?;
+        let locator = Locator::css(NOTICE_LINKS);
+        let links: Vec<String> = self
+            .running
+            .dom(&locator, true, None)
+            .map_err(|error| format!("read {}: {error}", locator.describe()))?
+            .matches
+            .into_iter()
+            .map(|found| found.text)
+            .collect();
+        for title in NOTICE_TITLES {
+            if !links.iter().any(|link| link.trim() == title) {
+                return Err(format!(
+                    "the first run has no `{title}` link; links: {links:?}"
+                ));
+            }
         }
-        self.wait_present(HOME)
+        Ok(())
+    }
+
+    /// The first-run path: the notice step (if setup is shown), then the main view. Nothing is accepted on the way.
+    pub fn enter_main_view(&self) -> Step<()> {
+        self.wait_ui(WaitSpec::any_of(
+            vec![
+                Locator::css(SETUP),
+                Locator::css(ACCEPT_STEP),
+                Locator::css(HOME),
+            ],
+            WaitState::Present,
+        ))?;
+        self.refuse_accept_step()?;
+        if self.count(SETUP)? > 0 {
+            self.check_notice_step()?;
+            self.press(SETUP_FINISH)?;
+        }
+        self.wait_present(HOME)?;
+        self.refuse_accept_step()
     }
 
     pub fn assert_healthy(&self) -> Step<()> {
