@@ -18,6 +18,8 @@ const DETAIL: &str = "[data-testid=\"detail\"]";
 const PLAYER: &str = "[data-testid=\"player\"]";
 const PLAY_PAUSE: &str = "[data-testid=\"play-pause\"]";
 const VOLUME: &str = "[data-testid=\"player\"] input[aria-label=\"Volume\"]";
+/// Where three jumps of 30 seconds end, past the point where a title is worth resuming.
+const SOUGHT: u64 = 90;
 /// A torrent finds its peers first.
 const PEERS: Duration = Duration::from_secs(150);
 
@@ -45,9 +47,15 @@ fn times(text: &str) -> Option<(u64, u64)> {
     Some((seconds(at)?, seconds(of)?))
 }
 
+/// The controls hide after 3 s of playback; any key brings them back, and the player gives this one no other meaning.
+fn show_controls(app: &App) -> Step<()> {
+    must("show the controls", app.key("F9", None))
+}
+
 fn wait_past(app: &App, second: u64, of_at_least: u64, limit: Duration) -> Step<(u64, u64)> {
     let what = format!("the film to pass {second} s");
     wait_until(&what, limit, || {
+        show_controls(app)?;
         let shown = app.text_of(".pr-time").unwrap_or_default();
         let failed = app.text_of(".pr-notice-error").unwrap_or_default();
         if failed.is_empty() {
@@ -118,8 +126,11 @@ fn direct(app: &App) -> Step<()> {
     if app.count(".pr-video-note")? > 0 {
         return Err("the film plays in a separate window, not inside PlayRight".to_owned());
     }
-    app.press("[aria-label=\"Forward 30 seconds\"]")?;
-    let (at, _) = wait_past(app, 32, 60, UI)?;
+    for past in [30, 60, 90] {
+        app.press("[aria-label=\"Forward 30 seconds\"]")?;
+        wait_past(app, past, 60, UI)?;
+    }
+    let (at, _) = wait_past(app, SOUGHT, 60, UI)?;
     app.press(PLAY_PAUSE)?;
     wait_label(app, PLAY_PAUSE, "Play")?;
     app.press(PLAY_PAUSE)?;
@@ -137,7 +148,8 @@ fn torrent(app: &App) -> Step<()> {
     app.press(&stream("Torrent")?)?;
     app.wait_present("[data-testid=\"p2p-allow\"]")?;
     app.press("[data-testid=\"p2p-allow\"]")?;
-    let (at, length) = wait_past(app, 2, 60, PEERS)?;
+    // The same film goes on where the direct stream was paused.
+    let (at, length) = wait_past(app, SOUGHT, 60, PEERS)?;
     if app.count(".pr-badge")? == 0 {
         return Err("the torrent plays without its P2P badge".to_owned());
     }
@@ -146,7 +158,7 @@ fn torrent(app: &App) -> Step<()> {
     wait_until("the torrent's cache to be deleted", UI, || {
         Ok((cache_files()? == 0).then_some(()))
     })?;
-    println!("[stremio] torrent: asked first, played {at} s of {length} s, {cached} cached files deleted on stop");
+    println!("[stremio] torrent: asked first, resumed and played at {at} s of {length} s, {cached} cached files deleted on stop");
     Ok(())
 }
 
@@ -165,7 +177,10 @@ fn over_a_service(app: &App) -> Step<()> {
     })?;
     wait_until("the clip to play after a service", UI, || {
         shell.read(|_, root| {
-            root.find(&|node| named(node, &|name| times(name).is_some_and(|(at, _)| at >= 2)))
+            // The clock is split into its texts, the position first.
+            root.find(&|node| named(node, &|name| name.contains(':') && seconds(name).is_some()))
+                .and_then(|node| seconds(node.name.as_deref()?))
+                .filter(|at| *at >= 2)
                 .map(|_| ())
         })
     })?;
