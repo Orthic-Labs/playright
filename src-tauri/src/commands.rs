@@ -256,6 +256,12 @@ pub fn open_blocked(app: AppHandle, services: State<'_, Services>) -> Result<(),
     services.open_blocked(&app)
 }
 
+/// The title bar's own buttons (see `window.rs`).
+#[tauri::command]
+pub async fn window_button(app: AppHandle, button: crate::window::Button) -> Result<(), String> {
+    crate::window::press(&app, button)
+}
+
 /// Small and above other windows, or back to normal. Off the main thread, which carries out the window changes.
 #[tauri::command]
 pub async fn set_mini(

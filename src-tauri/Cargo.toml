@@ -90,5 +90,9 @@ tauri = { version = "2", features = ["test"] }
 name = "service_page"
 harness = false
 
+[[test]]
+name = "window_buttons"
+harness = false
+
 [lints]
 workspace = true
