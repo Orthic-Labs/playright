@@ -135,13 +135,13 @@ fn direct(app: &App) -> Step<()> {
     wait_label(app, PLAY_PAUSE, "Play")?;
     app.press(PLAY_PAUSE)?;
     wait_label(app, PLAY_PAUSE, "Pause")?;
-    app.press("[aria-label=\"Audio, subtitles and speed\"]")?;
+    app.press("button[aria-label=\"Audio, subtitles and speed\"]")?;
     app.wait_present(".pr-panel")?;
     println!(
         "[stremio] direct: played, sought to {at} s of {length} s, paused and resumed; panel: {}",
         app.text_of(".pr-panel")?
     );
-    app.press("[aria-label=\"Audio, subtitles and speed\"]")
+    app.press("button[aria-label=\"Audio, subtitles and speed\"]")
 }
 
 fn torrent(app: &App) -> Step<()> {
