@@ -1,6 +1,6 @@
 # Stream
 
-Formerly PlayRight; the internal id is still `playright`.
+The internal id is `playright`.
 
 One desktop app instead of a browser full of streaming tabs: Netflix, Prime Video, JioHotstar, Apple TV, YouTube, YouTube Music and SoundCloud as signed-in web views that are released when you are not watching them, plus a Netflix-style home for Stremio add-ons with a native mpv player. The design targets Windows 11 and macOS 15+ and is built on RightKit.
 
@@ -36,7 +36,7 @@ Revision 0.1 of 24 October 2026 is kept in [`docs/archive/`](docs/archive/). Ite
 ## Licence
 
 Stream's source code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
-The Stream, PlayRight and Orthic Labs names and logos are not covered by that licence (Apache-2.0 section 6).
+The Stream and Orthic Labs names and logos are not covered by that licence (Apache-2.0 section 6).
 
 The app bundles mpv, with FFmpeg, as a separate program under the GPL, not under the Apache licence; see [`legal/NOTICES.template.md`](legal/NOTICES.template.md).
 
