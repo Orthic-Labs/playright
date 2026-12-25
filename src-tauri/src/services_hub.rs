@@ -3,7 +3,7 @@
 //! app's configuration (`resources/services.json`), compiled in. Everything here is wiring: the
 //! decisions are the model's.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -36,6 +36,7 @@ pub fn registry() -> Result<Registry, String> {
 pub struct Services {
     /// One lifecycle operation at a time: a click cannot race eviction.
     ops: tauri::async_runtime::Mutex<()>,
+    /// Held across main-thread work (creating a view) by whoever holds `ops`, so the main thread never waits for it.
     hub: Mutex<Hub>,
     views: ContentViews<Wry>,
     /// Where the UI's content area is, in window logical pixels.
@@ -112,7 +113,7 @@ impl ServiceHost for Host<'_> {
     }
 }
 
-fn profile_slot(dir: &PathBuf, svc: &Service) -> ProfileSlot {
+fn profile_slot(dir: &Path, svc: &Service) -> ProfileSlot {
     let key = svc.profile_key();
     ProfileSlot {
         data_dir: dir.join(key),
@@ -139,12 +140,16 @@ impl Services {
         let off_app = app.clone();
         let title_app = app.clone();
         let hooks = ViewHooks {
+            // Both hooks run on the main thread, so the model is only touched from a task (see `hub`).
             on_off_list: Arc::new(move |key, url| {
-                let services = off_app.state::<Services>();
-                let fresh = locked(&services.hub).note_off_list(key, url);
-                if fresh {
-                    services.emit(&off_app);
-                }
+                let (app, key, url) = (off_app.clone(), key.to_owned(), url.clone());
+                tauri::async_runtime::spawn(async move {
+                    let services = app.state::<Services>();
+                    let fresh = locked(&services.hub).note_off_list(&key, &url);
+                    if fresh {
+                        services.emit(&app);
+                    }
+                });
             }),
             on_title: Arc::new(move |key, title| {
                 record_opened(&title_app, key, title);
@@ -295,9 +300,14 @@ impl Services {
         result
     }
 
-    pub fn native_ended(&self, app: &AppHandle) {
-        locked(&self.hub).native_ended();
-        self.emit(app);
+    /// Playback stops from the main thread too (a command, the tray), so the model hears of it in a task.
+    pub fn native_ended(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let services = app.state::<Services>();
+            locked(&services.hub).native_ended();
+            services.emit(&app);
+        });
     }
 
     pub async fn action(&self, id: &str, action: Action) -> Result<(), String> {
@@ -357,38 +367,51 @@ impl Services {
     }
 
     /// The UI reports where its content area is. The visible service follows it.
-    pub fn set_rect(&self, rect: Rect) -> Result<(), String> {
+    pub fn set_rect(&self, app: &AppHandle, rect: Rect) {
         *locked(&self.rect) = Some(rect);
-        let rect = self.rect()?;
-        let active = locked(&self.hub).active().map(str::to_owned);
-        if let Some(id) = active {
-            if !self.overlay.load(Ordering::SeqCst) {
-                self.views.set_rect(&id, rect)?;
-            }
-        }
-        Ok(())
+        Self::place_active(app, false);
+    }
+
+    /// Put the visible service where the content area is now, or hide it under an overlay. The UI reports on the main
+    /// thread, and an operation holds the model while it waits for that thread to create a view, so this waits its turn
+    /// in a task. It reads the latest report when it runs, so reports cannot land out of order.
+    /// `reveal` also shows and focuses it (an overlay closed); a moved content area must not take the focus.
+    fn place_active(app: &AppHandle, reveal: bool) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let services = app.state::<Services>();
+            let _op = services.ops.lock().await;
+            let active = locked(&services.hub).active().map(str::to_owned);
+            let Some(id) = active else { return };
+            let placed = if services.overlay.load(Ordering::SeqCst) {
+                services.views.hide(&id)
+            } else {
+                services.rect().and_then(|rect| {
+                    if reveal {
+                        services.views.show(&id, rect, None)
+                    } else {
+                        services.views.set_rect(&id, rect)
+                    }
+                })
+            };
+            note("place the service view", placed);
+        });
     }
 
     /// An app overlay opened or closed over the content area. HTML cannot draw above a native
     /// child view, so the visible service is hidden while an overlay is open.
-    pub fn set_overlay(&self, open: bool) -> Result<(), String> {
-        let was = self.overlay.swap(open, Ordering::SeqCst);
-        if was == open {
-            return Ok(());
+    pub fn set_overlay(&self, app: &AppHandle, open: bool) {
+        if self.overlay.swap(open, Ordering::SeqCst) != open {
+            Self::place_active(app, true);
         }
-        let active = locked(&self.hub).active().map(str::to_owned);
-        if let Some(id) = active {
-            if open {
-                self.views.hide(&id)?;
-            } else {
-                self.views.show(&id, self.rect()?, None)?;
-            }
-        }
-        Ok(())
     }
 
-    /// Release every view (quit).
+    /// Release every view (quit). Runs on the main thread: with an operation in flight it leaves the views to the process
+    /// exit, because waiting for that operation would never end.
     pub fn close_all_now(&self, app: &AppHandle) {
+        let Ok(_op) = self.ops.try_lock() else {
+            return;
+        };
         let now = Instant::now();
         note(
             "close services",
@@ -429,19 +452,18 @@ impl Services {
 
 /// A title page was shown: record it as "opened" (never "watched"), stripped, in the engine.
 fn record_opened(app: &AppHandle, key: &str, title: String) {
-    let services = app.state::<Services>();
-    let Ok(svc) = services.service(key) else {
-        return;
-    };
-    let Some(url) = services.views.current_url(key) else {
-        return;
-    };
-    let Some(url) = recordable(&svc, &url) else {
+    let Some(url) = app.state::<Services>().views.current_url(key) else {
         return;
     };
     let title: String = title.chars().take(200).collect();
-    let app = app.clone();
+    let (app, key) = (app.clone(), key.to_owned());
     tauri::async_runtime::spawn(async move {
+        let Ok(svc) = app.state::<Services>().service(&key) else {
+            return;
+        };
+        let Some(url) = recordable(&svc, &url) else {
+            return;
+        };
         note(
             "record history",
             crate::engine_request(

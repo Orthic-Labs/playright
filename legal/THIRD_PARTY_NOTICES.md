@@ -1,7 +1,7 @@
 # PlayRight Third-Party Notices
 
 Build provenance: PlayRight 0.1.0, effective 2026-10-24.
-inputs: pnpm-lock.yaml sha256 1bf2714ef901eacee69341f6a494f04f6c1421ca9ecd57dba3ec59fe7b5e99e8; Cargo.lock sha256 a23eff316f18bc97d6001f24b82dad43c2c68d2c152d63646bfa5592cd0f295c; legal/THIRD_PARTY_NPM_LICENSES.html sha256 7aa1c6adad936f0f20a0bdb1c54656f07c2801e10e62cdc8eb11d380f68b92d0.
+inputs: pnpm-lock.yaml sha256 2315158b74e9fbde632974ec5c2c02e69c1f0a078f6ad9917764d0681f577ab8; Cargo.lock sha256 112f896b200eed8ec9a8492829433610c61e580d2402d41c7a5e17c437607921; legal/THIRD_PARTY_NPM_LICENSES.html sha256 7625ad6b98946dbaca3134c49c0c8af9ee45b1dfb8b0892624ad28d29c528ff0.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
 PlayRight includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.

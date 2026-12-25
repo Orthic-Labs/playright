@@ -11,6 +11,7 @@ members = ["crates/env"]
 
 [dependencies]
 rightkit-qa = { version = "=0.10.25", default-features = false }
+rightkit-automation = "=0.7.9"
 playright-qa-env = { path = "crates/env" }
 serde_json = "1"
 

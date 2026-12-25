@@ -472,7 +472,7 @@ impl Player {
         crate::media_session::clear(&self.app);
         crate::power::playing(&self.app, false);
         if notify_hub {
-            self.app.state::<Services>().native_ended(&self.app);
+            Services::native_ended(&self.app);
         }
         self.emit();
     }

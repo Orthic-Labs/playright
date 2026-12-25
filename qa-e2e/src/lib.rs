@@ -42,9 +42,14 @@ pub const LEGAL_INDIVIDUAL: &str =
     "input[name=\"rk-legal-gate-eligibility\"][value=\"individual\"]";
 pub const LEGAL_CHECKBOX: &str = ".rk-legal-gate__checkbox-row input";
 pub const SETUP_FINISH: &str = "[data-testid=\"onboarding\"] footer button:last-child";
-pub const PLATFORM_TEXT: &str = "[data-testid=\"platform\"]";
-pub const RUN_DOCTOR: &str = "[data-testid=\"run-doctor\"]";
-pub const DOCTOR_TEXT: &str = "[data-testid=\"doctor\"]";
+/// Home, the view the app opens on after setup.
+pub const HOME: &str = "[data-testid=\"home\"]";
+/// A title on one of Home's shelves.
+pub const HOME_POSTER: &str = "[data-testid=\"home\"] .pr-section [data-testid=\"poster\"]";
+
+pub const SOURCE_SWITCHER: &str = "[data-testid=\"source-switcher\"]";
+pub const SERVICE_AREA: &str = "[data-testid=\"service-area\"]";
+pub const SERVICE_FAILURE: &str = "[data-testid=\"service-area\"] [role=\"alert\"]";
 
 pub fn repo_root() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -96,12 +101,17 @@ pub fn wait_until<T>(
     }
 }
 
-/// The app's private data root, `<app folder>/data` (`playright_protocol::app_data_root`), under the folder the
-/// `[snapshot]` resolves.
+/// The app's private data root, `<app folder>/data` (`playright_protocol::app_data_root`). On Windows the app keeps it
+/// under `%LOCALAPPDATA%`, while the first folder the `[snapshot]` resolves is the Roaming one; the snapshot covers both.
 pub fn data_root() -> Step<PathBuf> {
     let folder = qa_config()?
         .real_data_dir()
         .map_err(|error| format!("resolve the app's data folder: {error:?}"))?;
+    #[cfg(windows)]
+    let folder = playright_qa_env::var_os("LOCALAPPDATA")
+        .map(|local| PathBuf::from(local).join("Orthic Labs").join(APP))
+        .filter(|local| local.is_dir())
+        .unwrap_or(folder);
     let nested = folder.join("data");
     Ok(if nested.is_dir() { nested } else { folder })
 }
@@ -246,7 +256,7 @@ impl App {
     /// The first-run path: the legal gate (if shown), then setup's finish step, then the main view.
     pub fn enter_main_view(&self) -> Step<()> {
         self.wait_ui(WaitSpec::any_of(
-            vec![Locator::css(LEGAL_AGREE), Locator::css(PLATFORM_TEXT)],
+            vec![Locator::css(LEGAL_AGREE), Locator::css(HOME)],
             WaitState::Present,
         ))?;
         if self.count(LEGAL_GATE)? > 0 {
@@ -254,7 +264,7 @@ impl App {
             self.wait_present(SETUP_FINISH)?;
             self.press(SETUP_FINISH)?;
         }
-        self.wait_present(PLATFORM_TEXT)
+        self.wait_present(HOME)
     }
 
     pub fn assert_healthy(&self) -> Step<()> {

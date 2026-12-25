@@ -49,7 +49,7 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
     )?;
     must(
         "the main view is shown after the restart",
-        app.wait_present(PLATFORM_TEXT),
+        app.wait_present(HOME),
     )?;
     if must(
         "read the legal gate after the restart",

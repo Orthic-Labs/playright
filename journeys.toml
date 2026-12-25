@@ -66,7 +66,7 @@ removal_date = "2027-03-04"
 
 [[journey]]
 id = "J-002"
-title = "The installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, supervises its engine and answers the doctor call from the window"
+title = "The installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, and Home shows the Cinemeta rows its engine fetched"
 platforms = ["macos", "windows"]
 surface = "installed"
 runner = "adapter"
@@ -98,6 +98,58 @@ surface = "installed"
 runner = "adapter"
 adapter = "playright-first-run"
 entry = "qa-e2e/tests/first_run.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]
+
+# -- J-004 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-services"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "services", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "services" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/services.rs"]
+
+[[bridge]]
+app = "playright-services"
+binary = "services"
+sources = ["qa-e2e/tests/services.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-004"
+title = "Every service in the registry, and the DRM check, opens from the source tray, signed out"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-services"
+entry = "qa-e2e/tests/services.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]
+
+# -- J-005 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-switching"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "switching", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "switching" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/switching.rs"]
+
+[[bridge]]
+app = "playright-switching"
+binary = "switching"
+sources = ["qa-e2e/tests/switching.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-005"
+title = "With a service open, the source tray opens above its page and switches to the next service repeatedly without freezing"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-switching"
+entry = "qa-e2e/tests/switching.rs"
 tier = "fast"
 release_critical = false
 tokens = ["gui-session"]

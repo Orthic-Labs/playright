@@ -49,12 +49,14 @@ impl RectIn {
     }
 }
 
-#[tauri::command]
+// Off the main thread, like every command that reads the service model: an operation holds the model while it waits for the
+// main thread.
+#[tauri::command(async)]
 pub fn list_services(services: State<'_, Services>) -> Vec<ServiceInfo> {
     services.infos()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn service_states(services: State<'_, Services>) -> HubState {
     services.snapshot()
 }
@@ -127,14 +129,19 @@ pub async fn reset_service_profile(
 
 /// Where the content area is (window logical pixels). Immersive mode reports the whole window.
 #[tauri::command]
-pub fn set_content_rect(services: State<'_, Services>, rect: RectIn) -> Result<(), String> {
-    services.set_rect(rect.rect()?)
+pub fn set_content_rect(
+    app: AppHandle,
+    services: State<'_, Services>,
+    rect: RectIn,
+) -> Result<(), String> {
+    services.set_rect(&app, rect.rect()?);
+    Ok(())
 }
 
 /// An app overlay (menu, dialog, palette) opened or closed over the content area.
 #[tauri::command]
-pub fn set_overlay(services: State<'_, Services>, open: bool) -> Result<(), String> {
-    services.set_overlay(open)
+pub fn set_overlay(app: AppHandle, services: State<'_, Services>, open: bool) {
+    services.set_overlay(&app, open);
 }
 
 #[derive(Deserialize)]
