@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Meta, type Video } from "../lib/api";
 import { DAY, dateText, dayText, episodeCode, isOut } from "../lib/titles";
 import { followed, mine } from "../lib/shelf";
-import { Notice } from "../components/ui";
+import { Button, Notice } from "../components/ui";
 import type { Open } from "./Home";
 
 interface Entry {
@@ -45,7 +45,7 @@ export default function Calendar(props: { onOpen: (o: Open) => void; onDiscover:
         <div className="pr-dashed pr-empty">
           <b>No episodes coming up</b>
           Add series to your watchlist or start one, and their episodes show up here.
-          <button type="button" className="pr-btn" onClick={props.onDiscover}>Find a series</button>
+          <Button onClick={props.onDiscover}>Find a series</Button>
         </div>
       )}
       {days?.map(([day, entries]) => (

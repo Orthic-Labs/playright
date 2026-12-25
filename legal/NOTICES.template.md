@@ -42,7 +42,7 @@ Stream runs mpv as a separate helper process and does not link it.
   Archive SHA-256 `be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2c10d7be69`.
   mpv source: https://github.com/mpv-player/mpv/tree/b0841e8c4d156b8403dc1876c4cbd9011eb583f3.
 
-These pins are set in `scripts/stage-mpv.mjs`. The corresponding source code is available from the mpv and
+The Windows pins are set in `right-release.config.json`, the macOS pin in `scripts/stage-mpv.mjs`. The corresponding source code is available from the mpv and
 FFmpeg projects, and on request from the publisher for three years from distribution.
 
 Open point: the FFmpeg configure options of both builds, and the FFmpeg revision linked into each `mpv`

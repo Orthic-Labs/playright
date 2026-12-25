@@ -4,6 +4,12 @@
       "binaries/playright-engine",
       "binaries/playright-stream-server",
       "binaries/mpv"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "template": "../node_modules/@rightkit/release/templates/nsis-in-place-upgrade.nsi",
+        "installerHooks": "../node_modules/@rightkit/release/templates/nsis-kill-tree.nsh"
+      }
+    }
   }
 }

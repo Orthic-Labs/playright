@@ -1,6 +1,6 @@
 [package]
 name = "playright-qa-e2e"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
@@ -8,12 +8,11 @@ license = "Apache-2.0"
 description = "Native QA of the Stream desktop app on rightkit-qa: drives the installed app through the owner door (ADR-0005)."
 
 [workspace]
-members = ["crates/env"]
 
 [dependencies]
-rightkit-qa = { version = "=0.10.25", default-features = false }
-rightkit-automation = "=0.7.9"
-playright-qa-env = { path = "crates/env" }
+rightkit-qa = { version = "=0.10.30", default-features = false }
+rightkit-automation = "=0.7.15"
+rightkit-env = "=0.1.0"
 serde_json = "1"
 
 [profile.release]

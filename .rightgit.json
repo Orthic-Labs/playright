@@ -13,7 +13,7 @@
       "24"
     ]
   },
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@12.29.0",
   "templateVersion": "1.8.0",
   "profile": "rust-hybrid",
   "gate": {
@@ -41,7 +41,7 @@
         "windows-2025",
         "macos-15"
       ],
-      "timeoutMinutes": 90,
+      "timeoutMinutes": 58,
       "concurrency": {
         "group": "playright-dev-build",
         "cancelInProgress": true

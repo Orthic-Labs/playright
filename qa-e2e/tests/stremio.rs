@@ -58,7 +58,7 @@ fn wait_past(app: &App, second: u64, of_at_least: u64, limit: Duration) -> Step<
     wait_until(&what, limit, || {
         show_controls(app)?;
         let shown = app.text_of(".pr-time").unwrap_or_default();
-        let failed = app.text_of(".pr-notice-error").unwrap_or_default();
+        let failed = app.text_of(".pr-notice.rk-notice--bad").unwrap_or_default();
         if failed.is_empty() {
             Ok(times(&shown).filter(|(at, of)| *at >= second && *of >= of_at_least))
         } else {

@@ -1,6 +1,6 @@
 //! An add-on's own configuration page, shown inside the window. Its "Install" button is a `stremio://` link to the
-//! configured manifest: the link is caught here and handed to the UI, which installs it. The page is a stranger's: it has
-//! its own profile, reaches no app command, and may only offer an add-on on the host the person opened.
+//! configured manifest: the link is caught here and handed to the UI, which asks the person before it installs anything. The
+//! page is a stranger's: it has its own profile, reaches no app command, and may make one offer, on the host the person opened.
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -50,14 +50,21 @@ fn offered(link: &Url, host: &str) -> Option<String> {
         .then(|| url.to_string())
 }
 
+/// The page's one offer. Taking it forgets the host, so every later link is dropped until a page is opened again.
+fn take_offer(host: &mut Option<String>, link: &Url) -> Option<String> {
+    let manifest = offered(link, host.as_deref()?)?;
+    *host = None;
+    Some(manifest)
+}
+
 impl AddonConfig {
     pub fn new(app: &AppHandle, data_root: &Path, user_agent: Option<String>) -> Self {
         let host = Arc::new(Mutex::new(None::<String>));
         let (seen, target) = (host.clone(), app.clone());
         let hooks = ViewHooks {
             on_off_list: Arc::new(move |_, url| {
-                let opened = locked(&seen).clone();
-                if let Some(manifest) = opened.and_then(|host| offered(url, &host)) {
+                let offer = take_offer(&mut locked(&seen), url);
+                if let Some(manifest) = offer {
                     note(
                         "offer the configured add-on",
                         target.emit_to(MAIN, EVENT, json!({ "transportUrl": manifest })),
@@ -168,6 +175,27 @@ mod tests {
             "http://a.example/manifest.json",
         ] {
             assert_eq!(link(refused), None, "{refused}");
+        }
+    }
+
+    // rk-test: pure
+    #[test]
+    fn a_page_makes_one_offer_and_the_rest_are_dropped() {
+        let link = |s: &str| Url::parse(s).unwrap();
+        let mut host = Some("a.example".to_owned());
+        let other = link("stremio://b.example/manifest.json");
+        assert_eq!(take_offer(&mut host, &other), None);
+        let first = link("stremio://a.example/x/manifest.json");
+        assert_eq!(
+            take_offer(&mut host, &first).as_deref(),
+            Some("https://a.example/x/manifest.json"),
+            "a refused link does not use up the offer",
+        );
+        for again in [
+            "stremio://a.example/x/manifest.json",
+            "stremio://a.example/y/manifest.json",
+        ] {
+            assert_eq!(take_offer(&mut host, &link(again)), None, "{again}");
         }
     }
 }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Addon, type CatalogRow, type HistoryItem, type Meta, type MetaPreview, type ProgressItem, type ServiceInfo, type Video } from "../lib/api";
 import { codeOfId, DAY, dayText, dueEpisode, episodeCode, facts, isOut, kindName, lengthText, mergeById, minutes, minutesLeft, mostWatched, percent, releasedAt, scoreText, score, unreleased } from "../lib/titles";
 import { cardFacts, followed, listFor, mine, type Mine } from "../lib/shelf";
-import { art, Notice, Poster, Shelf, TrailerPoster, type CardFacts } from "../components/ui";
+import { art, Button, type CardFacts, Notice, Poster, Shelf, TrailerPoster } from "../components/ui";
 import { PlayIcon } from "../components/icons";
 
 export interface Open {
@@ -73,12 +73,12 @@ function Hero({ going, onOpen }: { going: Going; onOpen: (o: Open) => void }) {
         )}
         {going.left !== undefined && <span className="pr-track" aria-hidden="true"><span style={{ width: `${going.pct}%` }} /></span>}
         <div className="pr-actions">
-          <button type="button" className="pr-btn pr-btn-primary pr-btn-lg" onClick={go} autoFocus data-testid="resume-primary">
+          <Button className="pr-btn-primary pr-btn-lg" onClick={go} autoFocus data-testid="resume-primary">
             <PlayIcon /> {going.left === undefined ? `Play ${codeOfId(going.videoId)}` : `Resume · ${span(going.left)} left`}
-          </button>
-          <button type="button" className="pr-btn pr-btn-lg" onClick={() => onOpen({ type: going.type, id: going.id })}>
+          </Button>
+          <Button className="pr-btn-lg" onClick={() => onOpen({ type: going.type, id: going.id })}>
             {going.type === "series" ? "Episodes" : "Details"}
-          </button>
+          </Button>
           <span className="pr-hint">Enter {going.left === undefined ? "plays" : "resumes"}</span>
         </div>
       </div>
@@ -98,10 +98,10 @@ function Welcome({ item, onOpen }: { item: MetaPreview; onOpen: (o: Open) => voi
           <span>{[item.releaseInfo, (item.genres ?? []).slice(0, 3).join(", ")].filter(Boolean).join(" · ")}</span>
         </div>
         <div className="pr-actions">
-          <button type="button" className="pr-btn pr-btn-primary pr-btn-lg" onClick={() => onOpen({ type: item.type, id: item.id, play: true })} data-testid="welcome-play">
+          <Button className="pr-btn-primary pr-btn-lg" onClick={() => onOpen({ type: item.type, id: item.id, play: true })} data-testid="welcome-play">
             <PlayIcon /> Play
-          </button>
-          <button type="button" className="pr-btn pr-btn-lg" onClick={() => onOpen({ type: item.type, id: item.id })}>Details</button>
+          </Button>
+          <Button className="pr-btn-lg" onClick={() => onOpen({ type: item.type, id: item.id })}>Details</Button>
         </div>
       </div>
     </section>
@@ -292,7 +292,7 @@ export default function Home(props: {
                     <button type="button" className="pr-pick-art" style={{ backgroundImage: art(p.item.background ?? p.item.poster) }} aria-label={`About ${p.item.name}`} onClick={() => openTitle(p.item)} />
                     <b>{p.item.name}</b>
                     <span className="pr-muted">{p.facts}</span>
-                    <button type="button" className="pr-btn pr-btn-primary" onClick={() => props.onOpen({ type: p.item.type, id: p.item.id, videoId: p.videoId, play: true })}>Play</button>
+                    <Button className="pr-btn-primary" onClick={() => props.onOpen({ type: p.item.type, id: p.item.id, videoId: p.videoId, play: true })}>Play</Button>
                   </article>
                 ))}
               </div>
@@ -337,7 +337,7 @@ export default function Home(props: {
         <div className="pr-dashed pr-empty">
           <b>Nothing here yet</b>
           Add an add-on to fill this page.
-          <button type="button" className="pr-btn pr-btn-primary" onClick={props.onAddons}>Go to Add-ons</button>
+          <Button className="pr-btn-primary" onClick={props.onAddons}>Go to Add-ons</Button>
         </div>
       )}
       {rows?.map((row) => (

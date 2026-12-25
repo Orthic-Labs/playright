@@ -8,13 +8,14 @@ One dark theme. Tokens are the `--pr-*` variables at the top of `src/styles.css`
 
 ## Title bar
 
-- One icon per source: the service's own site icon (`icon` in `services.json`), in its own shape. A short orange line marks the current one. Letters in a tile stand in until an icon loads.
-- No name label and no "playing" dot. The name is the tooltip and the accessible name.
+- One icon per source: the service's own site icon (`icon` in `services.json`), in its own shape. Letters in a tile stand in until an icon loads.
+- The open source is a tab joined to the page below: its icon in colour and its name. The tab takes the page's colour: near-black for Stremio, dark for a service, white for YouTube and Apple TV when the system is in light mode.
+- The others are grey. Under the pointer or the keyboard focus an icon gets its colour, and its name shows under it without moving the row. No "playing" dot.
 - Ctrl/⌘ 1–9 goes to a source. Dragging, or Alt and an arrow key, reorders them (`providers.order`).
 
 ## One thing plays at a time
 
-Leaving a source stops it: service pages are paused, held paused, and closed after two minutes; the player stops and saves its place. Minimising the window stops nothing. The system's media keys act on whatever is showing.
+Leaving a source stops it: service pages are paused, held paused, and kept loaded so that coming back is instant: the last three, for as long as Stream is open; the player stops and saves its place. Minimising the window stops nothing. The system's media keys act on whatever is showing.
 
 ## Screens
 

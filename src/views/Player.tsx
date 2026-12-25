@@ -6,10 +6,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, formatTime, player, type MediaRef, type NextVideo, type PlayerView, type Rect, type Track } from "../lib/api";
 import { changeQuality, screenNow, usePlayback } from "../lib/playback";
-import { setPref } from "../lib/prefs";
+import { setPref } from "../lib/services";
 import { pictureName, TIER_NAME, tiersOf, type Choice } from "../lib/quality";
 import { chapterAt } from "../lib/titles";
-import { art, Notice, useRectReporter } from "../components/ui";
+import { art, Button, Notice, useRectReporter } from "../components/ui";
 import { BackIcon, FullIcon, MiniIcon, PauseIcon, PlayIcon, SoundIcon } from "../components/icons";
 
 const IDLE_MS = 3000;
@@ -195,7 +195,7 @@ export default function Player(props: {
       <div className="pr-page pr-empty">
         {error && <Notice kind="error">{error}</Notice>}
         <p role="status">{switching ? "Trying another source…" : "Nothing is playing."}</p>
-        {!switching && <button type="button" className="pr-btn" onClick={props.onBack}>Back</button>}
+        {!switching && <Button onClick={props.onBack}>Back</Button>}
       </div>
     );
   }
@@ -273,7 +273,7 @@ export default function Player(props: {
           {(skipIntro || offerNext || waiting) && (
             <div className="pr-dock-offers">
               {waiting && <span className="pr-muted" role="status">{switching ? "Trying another source…" : "Loading…"}</span>}
-              {skipIntro && <button type="button" className="pr-btn pr-btn-ring" onClick={skipIntro} data-testid="skip-intro">Skip intro</button>}
+              {skipIntro && <Button className="pr-btn-ring" onClick={skipIntro} data-testid="skip-intro">Skip intro</Button>}
               <span className="pr-grow" />
               {offerNext && next && (
                 <span className="pr-next" data-testid="next-episode">

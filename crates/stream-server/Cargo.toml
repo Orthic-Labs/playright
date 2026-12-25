@@ -1,6 +1,6 @@
 [package]
 name = "playright-stream-server"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.98.0"
 description = "Loopback stream server sidecar: torrent-backed files served by lease over HTTP range requests"
@@ -21,13 +21,13 @@ serde_json = "1"
 getrandom = "0.3"
 anyhow = "1"
 # Cache removal: remove_tree reports the entries it could not remove, and clear_dir turns those into errors.
-rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+rightkit-fs = { version = "=0.5.6", features = ["fs"] }
 # Free disk space, asked before a film is downloaded to the cache.
 fs4 = { version = "=1.1.1", default-features = false, features = ["sync"] }
 
 [dev-dependencies]
 tempfile = "3"
-rightkit-child-process = "=0.5.18"
+rightkit-child-process = "=0.5.20"
 
 [lints]
 workspace = true

@@ -118,7 +118,7 @@ pub fn data_root() -> Step<PathBuf> {
         .real_data_dir()
         .map_err(|error| format!("resolve the app's data folder: {error:?}"))?;
     #[cfg(windows)]
-    let folder = playright_qa_env::var_os("LOCALAPPDATA")
+    let folder = rightkit_env::var_os("LOCALAPPDATA")
         .map(|local| PathBuf::from(local).join("Orthic Labs").join(APP))
         .filter(|local| local.is_dir())
         .unwrap_or(folder);
@@ -221,6 +221,19 @@ impl App {
             WaitTarget::One(Locator::css(css)),
             WaitState::Present,
         ))
+    }
+
+    /// Wait until the element is at least this many pixels high: present is not the same as seen.
+    pub fn wait_height(&self, css: &str, least: f64) -> Step<()> {
+        let locator = Locator::css(css);
+        wait_until(&format!("{css} to be {least} pixels high"), UI, || {
+            let reply = self
+                .running
+                .dom(&locator, false, None)
+                .map_err(|error| format!("read {}: {error}", locator.describe()))?;
+            let height = reply.matches.first().and_then(|found| found.rect());
+            Ok(height.filter(|(_, _, _, h)| *h >= least).map(|_| ()))
+        })
     }
 
     pub fn wait_state(&self, css: &str, state: WaitState) -> Step<()> {

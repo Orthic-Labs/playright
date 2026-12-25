@@ -1,6 +1,6 @@
 [package]
 name = "playright"
-version = "0.1.0"
+version = "0.1.2"
 description = "Stream desktop shell"
 edition = "2021"
 rust-version = "1.98.0"
@@ -20,7 +20,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 playright-protocol = { path = "../crates/protocol" }
-playright-env = { path = "../crates/env" }
+# The one owner of environment reads.
+rightkit-env = "=0.1.0"
 tauri = { version = "2", features = ["protocol-asset", "unstable"] }
 serde_json = "1"
 
@@ -35,32 +36,32 @@ tauri-plugin-updater = "=2.14.1"
 # M1 window host: rightkit-tauri-shell hosts the window (hardened webview, window state, single instance, watchdog). `logs`
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs). Its default `wv2-0_39` matches Tauri 2.12.
-rightkit-tauri-shell = { version = "=0.8.15", features = ["logs", "license"] }
+rightkit-tauri-shell = { version = "=0.9.0", features = ["logs", "license", "crash", "background-update"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
-rightkit-device = { version = "=0.5.3", features = ["credentials"] }
-rightkit-credentials = "=0.5.14"
+rightkit-device = { version = "=0.5.4", features = ["credentials"] }
+rightkit-credentials = "=0.5.18"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
-rightkit-job-queue = { version = "=0.6.4", default-features = false, features = ["supervisor"] }
-rightkit-child-process = "=0.5.18"
+rightkit-job-queue = { version = "=0.6.6", default-features = false, features = ["supervisor"] }
+rightkit-child-process = "=0.5.20"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through playright-protocol; M8 safe file writes likewise.
-rightkit-daemon = "=0.9.6"
-rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+rightkit-daemon = "=0.9.12"
+rightkit-fs = { version = "=0.5.6", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
-rightkit-crash = { version = "=0.4.4", default-features = false }
+rightkit-crash = { version = "=0.4.7", default-features = false, features = ["window-errors"] }
 # M15 logging (the shell's `logs` feature brings it in; declared so the owner is visible here).
-rightkit-logs = { version = "=0.4.5", default-features = false }
+rightkit-logs = { version = "=0.4.8", default-features = false }
 # M10 settings: the settings document and the legal receipt's document (src/services.rs).
-rightkit-app-settings = { version = "=0.4.5", default-features = false }
+rightkit-app-settings = { version = "=0.4.7", default-features = false }
 # M12/M13 licence: the native licence client (`client`), disabled until the app registers its appKey, host and key.
-rightkit-license = { version = "=0.3.6", default-features = false, features = ["client"] }
+rightkit-license = { version = "=0.3.7", default-features = false, features = ["client"] }
 # M17 HTTP: the app's first-party client, pinned to the licence host.
-rightkit-http = { version = "=0.4.2", default-features = false }
+rightkit-http = { version = "=0.4.3", default-features = false }
 # M20 control: one control service in every build (ADR-0005). The public door answers `health`; the QA owner door opens
 # only on a computer holding an owner pass.
-rightkit-control = "=0.6.6"
+rightkit-control = "=0.6.13"
 
 # Stream composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
-rightkit-media-services = { path = "../kit/media-services" }
+rightkit-media-services = "=0.2.1"
 rightkit-content-views = { path = "../kit/content-views" }
 rightkit-mpv = { path = "../kit/mpv" }
 rightkit-stream-server = { path = "../kit/stream-server" }

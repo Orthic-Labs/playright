@@ -3,7 +3,7 @@
 // loads, when it fails, or while a dialog hides it).
 import { useCallback, useRef } from "react";
 import { services, type Rect, type ServiceInfo, type ServiceState } from "../lib/api";
-import { useRectReporter } from "../components/ui";
+import { Button, useRectReporter } from "../components/ui";
 
 export default function ServiceView(props: { info: ServiceInfo; state?: ServiceState; error?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -20,8 +20,8 @@ export default function ServiceView(props: { info: ServiceInfo; state?: ServiceS
             <b>{props.info.name} could not open this page</b>
             <p className="pr-muted" role="alert">{failure}</p>
             <div className="pr-actions">
-              <button type="button" className="pr-btn" onClick={() => void services.action(props.info.id, "reload")}>Reload</button>
-              <button type="button" className="pr-btn" onClick={() => void services.openExternally(props.info.id)}>Open in browser</button>
+              <Button onClick={() => void services.action(props.info.id, "reload")}>Reload</Button>
+              <Button onClick={() => void services.openExternally(props.info.id)}>Open in browser</Button>
             </div>
           </>
         ) : (
