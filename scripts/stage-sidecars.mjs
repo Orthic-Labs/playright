@@ -3,7 +3,7 @@
 // (<name>-<host triple>[.exe]). The gate's b and build steps run it after compiling the two crates, because the app
 // crate's build script refuses a missing externalBin. Compiles nothing.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +15,11 @@ const ext = host.includes("windows") ? ".exe" : "";
 const out = join(root, "src-tauri", "binaries");
 mkdirSync(out, { recursive: true });
 for (const name of ["playright-engine", "playright-stream-server"]) {
-  copyFileSync(join(targetDir, "release", name + ext), join(out, `${name}-${host}${ext}`));
+  // Go gate gives each workspace its own folder beside the app's (out/<workspace>/<host>/release); plain Cargo uses <target>/release.
+  const from = [join(dirname(targetDir), name, host, "release"), join(targetDir, host, "release"), join(targetDir, "release")]
+    .map((dir) => join(dir, name + ext))
+    .find((file) => existsSync(file));
+  if (!from) throw new Error(`stage-sidecars: no ${name}${ext} beside ${targetDir}; build the ${name} workspace first`);
+  copyFileSync(from, join(out, `${name}-${host}${ext}`));
 }
 console.log(`stage-sidecars: ${host}`);
