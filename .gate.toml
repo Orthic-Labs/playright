@@ -5,5 +5,7 @@
 [workspace.playright]
 clear_tauri_bundle = true
 features = "custom-protocol"
+# The pages are built into the app: without these a change to them alone reused the previous app.
+extra_reads = ["index.html", "legal", "package.json", "pnpm-lock.yaml", "src", "tsconfig.json", "vite.config.ts"]
 # The Mac's mpv.app sits two archives deep, which stage-sidecar cannot unpack yet; right-release bundles it from here.
 setup = [{ systems = ["macos"], cmd = "node scripts/stage-mpv.mjs", reads = ["scripts/stage-mpv.mjs"] }]
