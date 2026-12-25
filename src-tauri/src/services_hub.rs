@@ -12,8 +12,8 @@ use rightkit_content_views::{
     store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
-    recordable, Backend, Hub, HubState, NavigationPolicy, Opened, Registry, Service, ServiceHost,
-    ServiceInfo,
+    recordable, Backend, Background, Hub, HubState, NavigationPolicy, Opened, Registry, Service,
+    ServiceHost, ServiceInfo,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -516,6 +516,28 @@ impl Services {
                 })
             };
             note("place the service view", placed);
+        });
+    }
+
+    /// The window went to the tray, or came back. The service in front is hidden and paused meanwhile, one that plays on in
+    /// the background is left alone. An overlay that is open keeps the page hidden.
+    pub fn window_shown(app: &AppHandle, shown: bool) {
+        if shown {
+            Self::place_active(app, true);
+            return;
+        }
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let services = app.state::<Services>();
+            let _op = services.ops.lock().await;
+            let active = locked(&services.hub).active().map(str::to_owned);
+            let Some(svc) = active.and_then(|id| services.service(&id).ok()) else {
+                return;
+            };
+            if svc.background != Background::KeepPlaying {
+                note("pause the service", services.views.request_pause(&svc.id));
+                note("hide the service", services.views.hide(&svc.id));
+            }
         });
     }
 

@@ -18,6 +18,7 @@ pub mod services_hub;
 pub mod updates;
 #[cfg(windows)]
 pub mod video_surface;
+pub mod window;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -187,6 +188,9 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
         return;
     };
     let Some(id) = v.get("id").and_then(Value::as_str) else {
+        if v.get("kind").and_then(Value::as_str) == Some("click") {
+            window::on_tray_click(app);
+        }
         return;
     };
     match id {
@@ -219,7 +223,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // The shell plugin goes first so single-instance arbitration runs before any other plugin works.
     // The shell without its page-wide JS hardening and navigation policy, which main_guard applies
     // to the app's own page only (embedded service pages have their own origin policy).
-    let shell_config = Shell::builder("playright")
+    let shell_config = window::hooks(Shell::builder("playright"))
         .app_name("Stream")
         .frameless(true)
         .close_to_tray(true)
@@ -243,6 +247,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_menu_event(|app, event| window::on_menu(app, event.id().as_ref()))
         .manage(device)
         .manage(media_session::MediaSession::default())
         .setup(move |app| {
@@ -301,6 +306,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::search_service,
             commands::open_externally,
             commands::open_blocked,
+            commands::window_button,
             commands::set_mini,
             commands::mini_has_shortcut,
             commands::reset_service_profile,
@@ -323,6 +329,16 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ])
         .build(tauri::generate_context!())?
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                // The shell answers this one itself when no service is open.
+                window::on_reopen(app);
+                return;
+            }
             if let tauri::RunEvent::Exit = event {
                 if let Some(p) = app.try_state::<player::Player>() {
                     p.shutdown();
