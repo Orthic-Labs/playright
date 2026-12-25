@@ -13,7 +13,7 @@ use rightkit_content_views::{
 };
 use rightkit_media_services::{
     recordable, Backend, Hub, HubState, NavigationPolicy, Opened, Registry, Service, ServiceHost,
-    ServiceInfo, LABEL_PREFIX,
+    ServiceInfo,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -25,6 +25,8 @@ use crate::player::Player;
 use crate::{locked, note};
 
 pub const MAIN: &str = "main";
+/// Labels of the service pages. No capability names it, so a page gets no command.
+const VIEW_PREFIX: &str = "svc-";
 pub const STATE_EVENT: &str = "service-states";
 /// A page outside the service's allow-list was refused.
 const BLOCKED_EVENT: &str = "service-blocked";
@@ -232,7 +234,7 @@ impl Services {
                 app.clone(),
                 ViewsConfig {
                     parent: MAIN.into(),
-                    prefix: LABEL_PREFIX.into(),
+                    prefix: VIEW_PREFIX.into(),
                     popup_prefix: "popup-".into(),
                     max_popups: 3,
                 },

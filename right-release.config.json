@@ -278,10 +278,10 @@
         ]
       },
       "artifacts": [
-        "target/x86_64-pc-windows-msvc/release/bundle/nsis"
+        "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe"
       ],
       "hardening": [
-        "target/x86_64-pc-windows-msvc/release/bundle/nsis"
+        "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe"
       ],
       "publish": {
         "cmd": "right-release",
