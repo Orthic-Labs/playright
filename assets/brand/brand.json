@@ -2,11 +2,11 @@
   "code": "playright",
   "name": "Stream",
   "colors": {
-    "brand": "#4F7CFF",
-    "brand-action": "#3A63D6",
-    "brand-action-hover": "#2F52B8",
-    "brand-soft": "#EAF0FF",
-    "brand-ink": "#25408F",
-    "brand-border": "#B9CCFF"
+    "brand": "#F9450B",
+    "brand-action": "#D4380A",
+    "brand-action-hover": "#A32807",
+    "brand-soft": "#FFEEE8",
+    "brand-ink": "#8A2206",
+    "brand-border": "#FFC4B0"
   }
 }

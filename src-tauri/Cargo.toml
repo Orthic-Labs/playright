@@ -65,6 +65,7 @@ rightkit-mpv = { path = "../kit/mpv" }
 rightkit-stream-server = { path = "../kit/stream-server" }
 rightkit-now-playing = "=0.1.0"
 rightkit-power = "=0.2.0"
+rightkit-hotkeys = "=0.1.9"
 tokio = { version = "1", features = ["sync", "time"] }
 url = "2"
 serde = { version = "1", features = ["derive"] }

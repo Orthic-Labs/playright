@@ -68,7 +68,6 @@ Signing runs only in the `right-git` `release-candidate` lane, after the gate's 
 
 **Features not implemented:**
 - The WebView2 audio-state confirmation for background audio.
-- A global shortcut for mini mode, and remembering its size and corner.
 
 **Code and legal items:**
 - **Version pins:** RightKit pins follow the bundled feed (Class A EC-05). Tauri uses the `unstable` feature for `Window::add_child`.

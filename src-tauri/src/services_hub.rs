@@ -120,22 +120,25 @@ impl ServiceHost for Host<'_> {
 /// What a service page is told the browser is. Windows' web view already sends Edge's own name and version.
 fn user_agent(hub: &Hub) -> Option<String> {
     let template = hub.registry().defaults.user_agent_mac.as_deref()?;
-    Some(template.replace("{safari}", &safari_version()?))
+    with_safari(template, &safari_version()?)
+}
+
+/// The template with Safari's version in it, when that is a version and nothing else.
+fn with_safari(template: &str, version: &str) -> Option<String> {
+    let plain = version.starts_with(|c: char| c.is_ascii_digit())
+        && version.chars().all(|c| c.is_ascii_digit() || c == '.');
+    plain.then(|| template.replace("{safari}", version))
 }
 
 /// The installed Safari's version, which is the web view's own engine.
 #[cfg(target_os = "macos")]
 fn safari_version() -> Option<String> {
     let info = plist::Value::from_file("/Applications/Safari.app/Contents/Info.plist");
-    let version = info
-        .ok()?
+    info.ok()?
         .as_dictionary()?
         .get("CFBundleShortVersionString")?
-        .as_string()?
-        .to_owned();
-    let plain = version.starts_with(|c: char| c.is_ascii_digit())
-        && version.chars().all(|c| c.is_ascii_digit() || c == '.');
-    plain.then_some(version)
+        .as_string()
+        .map(str::to_owned)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -143,8 +146,17 @@ fn safari_version() -> Option<String> {
     None
 }
 
+/// The name a profile is stored under. The shared Google profile began as YouTube's own, and another name would be an
+/// empty profile: everyone would be signed out.
+fn stored_as(profile_key: &str) -> &str {
+    match profile_key {
+        "google" => "youtube",
+        other => other,
+    }
+}
+
 fn profile_slot(dir: &Path, svc: &Service) -> ProfileSlot {
-    let key = svc.profile_key();
+    let key = stored_as(svc.profile_key());
     ProfileSlot {
         data_dir: dir.join(key),
         store_id: store_id(key),
@@ -157,7 +169,12 @@ impl Services {
         rightkit_fs::ensure_private_dir(&profiles_dir).map_err(|e| e.to_string())?;
         let last_urls_file = data_root.join("shell").join("last-places.json");
         let off_list_file = data_root.join("shell").join("off-list-hosts.json");
-        let mut hub = Hub::new(registry()?);
+        let mut registry = registry()?;
+        // For one run, while a new service is being tried: record the hosts off its list instead of refusing them.
+        if playright_env::value("PLAYRIGHT_NAVIGATION").is_some_and(|v| v == "log") {
+            registry.defaults.navigation_policy = NavigationPolicy::Log;
+        }
+        let mut hub = Hub::new(registry);
         if let Ok(text) = std::fs::read_to_string(&off_list_file) {
             if let Ok(seen) = serde_json::from_str(&text) {
                 hub.restore_off_list(seen);
@@ -587,4 +604,36 @@ pub fn open_in_browser(app: &AppHandle, url: &Url) -> Result<(), String> {
         return Err("only https links open in the browser".into());
     }
     crate::open_external(app, url.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // rk-test: pure
+    #[test]
+    fn the_mac_is_told_the_installed_safari() {
+        let registry = registry().unwrap();
+        let template = registry.defaults.user_agent_mac.as_deref().unwrap();
+        assert_eq!(
+            with_safari(template, "27.0.1").unwrap(),
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15"
+        );
+        for odd in ["", "27 beta", "x"] {
+            assert_eq!(with_safari(template, odd), None);
+        }
+    }
+
+    // rk-test: pure
+    #[test]
+    fn google_services_share_the_profile_people_are_signed_in_to() {
+        let registry = registry().unwrap();
+        for id in ["youtube", "youtube-music", "soundcloud"] {
+            let slot = profile_slot(Path::new("p"), registry.get(id).unwrap());
+            assert_eq!(slot.data_dir, Path::new("p").join("youtube"), "{id}");
+            assert_eq!(slot.store_id, store_id("youtube"), "{id}");
+        }
+        let prime = profile_slot(Path::new("p"), registry.get("prime").unwrap());
+        assert_eq!(prime.data_dir, Path::new("p").join("prime"));
+    }
 }

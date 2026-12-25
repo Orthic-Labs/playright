@@ -73,7 +73,8 @@ export default function App() {
     const offHub = on<HubState>("service-states", setHubState);
     const offPlayer = on<PlayerView>("player-state", setPlayerView);
     const offBlocked = on<Blocked>("service-blocked", setBlocked);
-    return () => { offHub(); offPlayer(); offBlocked(); };
+    const offMini = on<boolean>("mini-mode", setMiniOn);
+    return () => { offHub(); offPlayer(); offBlocked(); offMini(); };
   }, [phase.kind]);
 
   const shown = useMemo(() => list.filter((s) => !hidden.includes(s.id)), [list, hidden]);
@@ -183,7 +184,7 @@ export default function App() {
     </button>
   );
 
-  const toggleMini = () => void setMini(!mini).then(() => setMiniOn(!mini)).catch(() => {});
+  const toggleMini = () => void setMini(!mini).catch(() => {});
 
   const titlebarStart = mini ? undefined : <ProviderBar sources={sources} hub={hubState} currentId={currentId} mod={mod} onPick={pick} />;
 
@@ -214,7 +215,7 @@ export default function App() {
         </button>
       )}
       {(mini || svc || route.kind === "player") && (
-        <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : "Small window that stays on top"} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
+        <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : "Small window that stays on top (Ctrl+Alt+M from anywhere)"} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
           {mini ? "◳" : "◱"}
         </button>
       )}

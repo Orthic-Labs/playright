@@ -210,7 +210,6 @@ export default function Detail(props: {
           </header>
           {mpvMissing && (
             <Notice kind="warn">
-              Stream needs mpv to play this.{" "}
               The player inside Stream is missing. Reinstall Stream.{" "}
               <button type="button" className="pr-link" onClick={() => setMpvMissing(false)}>
                 Check again

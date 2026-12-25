@@ -290,7 +290,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 services.user_agent(),
             ));
             app.manage(services);
-            app.manage(mini::Mini::default());
+            app.manage(mini::Mini::new(&data_root));
+            mini::listen(app.handle());
             app.manage(player::Player::new(app.handle(), &data_root));
             power::install(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
