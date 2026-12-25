@@ -269,6 +269,10 @@
           }
         ]
       },
+      "externalBin": {
+        "names": ["playright-engine", "playright-stream-server", "mpv"],
+        "arch": "x86_64"
+      },
       "sign": {
         "stageReceipt": {},
         "prePackageFiles": [
