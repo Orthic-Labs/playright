@@ -46,6 +46,8 @@ pub struct Services {
     wake: Notify,
     profiles_dir: PathBuf,
     last_urls_file: PathBuf,
+    /// Host names only, never a path or a query: sign-in addresses carry secrets.
+    off_list_file: PathBuf,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -126,7 +128,13 @@ impl Services {
         let profiles_dir = data_root.join("profiles");
         rightkit_fs::ensure_private_dir(&profiles_dir).map_err(|e| e.to_string())?;
         let last_urls_file = data_root.join("shell").join("last-places.json");
+        let off_list_file = data_root.join("shell").join("off-list-hosts.json");
         let mut hub = Hub::new(registry()?);
+        if let Ok(text) = std::fs::read_to_string(&off_list_file) {
+            if let Ok(seen) = serde_json::from_str(&text) {
+                hub.restore_off_list(seen);
+            }
+        }
         if let Ok(text) = std::fs::read_to_string(&last_urls_file) {
             if let Ok(map) =
                 serde_json::from_str::<std::collections::BTreeMap<String, String>>(&text)
@@ -147,6 +155,7 @@ impl Services {
                     let services = app.state::<Services>();
                     let fresh = locked(&services.hub).note_off_list(&key, &url);
                     if fresh {
+                        services.persist_off_list();
                         services.emit(&app);
                     }
                 });
@@ -164,6 +173,7 @@ impl Services {
             wake: Notify::new(),
             profiles_dir,
             last_urls_file,
+            off_list_file,
         })
     }
 
@@ -225,6 +235,20 @@ impl Services {
         self.wake.notify_one();
         self.persist_places();
         self.emit(app);
+    }
+
+    /// Written under the lock, so the newest list is the one that stays.
+    fn persist_off_list(&self) {
+        let hub = locked(&self.hub);
+        if let Ok(bytes) = serde_json::to_vec(hub.off_list()) {
+            if let Some(dir) = self.off_list_file.parent() {
+                note("create shell folder", rightkit_fs::ensure_private_dir(dir));
+            }
+            note(
+                "save off-list hosts",
+                rightkit_fs::atomic_write_private(&self.off_list_file, &bytes),
+            );
+        }
     }
 
     fn persist_places(&self) {
