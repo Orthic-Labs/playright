@@ -239,7 +239,8 @@ export interface Rect {
   height: number;
 }
 
-/** An add-on's own configuration page, shown over the content area. Its install link arrives as `addon-configured`. */
+/** An add-on's own configuration page, shown over the content area. Its first install link arrives as
+ * `addon-configured`, once; nothing is installed until the person says so. */
 export const addonConfig = {
   open: (address: string, rect: Rect) => invoke<void>("open_addon_config", { address, rect }),
   place: (rect: Rect) => invoke<void>("place_addon_config", { rect }),

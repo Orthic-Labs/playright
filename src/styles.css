@@ -330,6 +330,9 @@ button:disabled { cursor: default; }
 /* In the plane's flow: a native page covers whatever its rectangle covers, so it must never be pinned over a row. */
 .pr-service-area { position: relative; flex: 1; min-height: 0; }
 .pr-service-behind { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; box-sizing: border-box; padding: 24px; text-align: center; }
+.pr-offer { display: grid; justify-items: center; gap: 14px; }
+.pr-offer h2, .pr-offer p { margin: 0; }
+.pr-offer h2 { font-size: 20px; }
 .pr-mono { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 6px; background: #2e2925; font-size: 10.5px; font-weight: 700; }
 .pr-mono-lg { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
 .pr-progress-line { position: absolute; top: 0; left: 0; width: 30%; height: 2px; background: var(--pr-accent); animation: pr-progress 1.4s ease-in-out infinite; }
