@@ -20,13 +20,13 @@ impl Surface {
         let parent = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
         let (tx, rx) = std::sync::mpsc::channel();
         app.run_on_main_thread(move || {
-            let made = win_surface::create_child(parent).map_err(|e| e.to_string());
+            let made = rightkit_mpv::surface::create_child(parent).map_err(|e| e.to_string());
             if let Err(unsent) = tx.send(made) {
                 // The caller stopped waiting, so nobody owns this window: destroy it here instead of leaking it.
                 if let Ok(handle) = unsent.0 {
                     crate::note(
                         "destroy orphaned video surface",
-                        win_surface::destroy(handle),
+                        rightkit_mpv::surface::destroy(handle),
                     );
                 }
             }
@@ -59,7 +59,7 @@ impl Surface {
                 }
                 crate::note(
                     "place video surface",
-                    win_surface::place(
+                    rightkit_mpv::surface::place(
                         h,
                         (rect.x * scale).round() as i32,
                         (rect.y * scale).round() as i32,
@@ -78,7 +78,7 @@ impl Surface {
             app.run_on_main_thread(move || {
                 let h = hwnd.swap(0, Ordering::SeqCst);
                 if h != 0 {
-                    crate::note("destroy video surface", win_surface::destroy(h));
+                    crate::note("destroy video surface", rightkit_mpv::surface::destroy(h));
                 }
             }),
         );

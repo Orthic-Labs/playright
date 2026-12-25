@@ -10,6 +10,7 @@
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use playright_protocol::{
     app_data_root, methods as m, JobError, JobResult, CREDENTIAL_NAMESPACE, ENGINE_NAME,
@@ -20,7 +21,7 @@ use rightkit_job_queue::{
     run_cli, serve, CommandSet, Dispatcher, Job, JobCommands, JobControl, JobHandler, JobLocks,
     JobStore, Runner, Sink, CONTRACT_VERSION,
 };
-use rightkit_media_library::{Library, LibraryError};
+use rightkit_media_library::{Config as LibraryConfig, Library, LibraryError, Limits};
 use rightkit_stremio::{Stremio, StremioConfig, StremioError};
 use serde_json::{json, Value};
 
@@ -450,6 +451,35 @@ fn user_agent() -> String {
     format!("{ENGINE_NAME}/{}", env!("CARGO_PKG_VERSION"))
 }
 
+/// The hub library's bounds. The account names the TMDB key people have already saved: it never changes.
+fn library_config() -> LibraryConfig {
+    LibraryConfig {
+        tmdb_account: "tmdb-api-key".to_owned(),
+        user_agent: user_agent(),
+        limits: Limits {
+            history_cap: 500,
+            history_page: 30,
+            progress_scan: 200,
+            watched_page: 5000,
+            // Every episode of a long-running series in one go.
+            marked_videos: 5000,
+            min_resume_sec: 30.0,
+            finished: 0.95,
+            provider_lookups: 8,
+            tmdb_timeout: Duration::from_secs(15),
+            tmdb_response_bytes: 2 * 1024 * 1024,
+            tmdb_key_bytes: 1024,
+            service_id_chars: 64,
+            url_chars: 2048,
+            title_chars: 300,
+            watchlist_id_chars: 200,
+            media_id_chars: 300,
+            type_chars: 32,
+            name_chars: 300,
+        },
+    }
+}
+
 /// The Stremio engine and the hub library, under the app data root. Opening touches no network.
 fn domain(data: &Path) -> Result<DomainCommands, String> {
     let stremio = Stremio::open(StremioConfig {
@@ -462,7 +492,7 @@ fn domain(data: &Path) -> Result<DomainCommands, String> {
     let credentials = rightkit_credentials::Namespace::new(CREDENTIAL_NAMESPACE)
         .ok()
         .map(|ns| rightkit_credentials::Store::open(rightkit_credentials::Config::new(ns)));
-    let library = Library::open(&data.join("library.db"), credentials, &user_agent())
+    let library = Library::open(&data.join("library.db"), credentials, library_config())
         .map_err(|e| e.to_string())?;
     Ok(DomainCommands { stremio, library })
 }

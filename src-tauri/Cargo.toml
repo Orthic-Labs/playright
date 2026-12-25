@@ -1,6 +1,6 @@
 [package]
 name = "playright"
-version = "0.1.2"
+version = "0.1.3"
 description = "Stream desktop shell"
 edition = "2021"
 rust-version = "1.98.0"
@@ -63,7 +63,7 @@ rightkit-control = "=0.6.13"
 # Stream composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
 rightkit-media-services = "=0.2.1"
 rightkit-content-views = { path = "../kit/content-views" }
-rightkit-mpv = { path = "../kit/mpv" }
+rightkit-mpv = "=0.1.0"
 win-surface = { path = "../crates/win-surface" }
 rightkit-stream-server = { path = "../kit/stream-server" }
 rightkit-now-playing = "=0.1.0"

@@ -10,11 +10,11 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 |---|---|---|---|
 | crates.io | `rightkit-media-services` | G2: registry, lifecycle model, caps, eviction, who-may-play | shell |
 | `kit/content-views` | `rightkit-content-views` | G1 (+G3 overlay hooks): child web views on Tauri's unstable multi-webview API | shell |
-| `kit/mpv` | `rightkit-mpv` | G4: mpv helper process over JSON IPC | shell |
+| crates.io | `rightkit-mpv` | G4: mpv helper process over JSON IPC | shell |
 | `kit/stream-server` | `rightkit-stream-server` | G6: supervisor + lease client for the stream-server sidecar | shell |
 | `crates/stream-server` | `playright-stream-server` | G6: the sidecar binary (librqbit behind our own loopback listener) | own process |
 | `kit/stremio` | `rightkit-stremio` | G5: stremio-core adapter (Env on rightkit-http), add-ons, catalogues, meta, streams, account | engine |
-| `kit/media-library` | `rightkit-media-library` | G8: history, watchlist, progress, unified search on rightkit-db | engine |
+| crates.io | `rightkit-media-library` | G8: history, watchlist, progress, unified search on rightkit-db | engine |
 | `crates/engine` | `playright-engine` | engine command table (rightkit-job-queue) | engine |
 | `src-tauri`, `src/` | `playright` | composition: shell host, commands, React UI | shell |
 

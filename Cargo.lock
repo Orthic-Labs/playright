@@ -4169,7 +4169,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "playright"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "playright-protocol",
  "plist",
@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "playright-engine"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "playright-protocol",
  "rightkit-agent-tools",
@@ -4225,7 +4225,7 @@ dependencies = [
 
 [[package]]
 name = "playright-protocol"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "rightkit-fs",
  "rightkit-job-queue",
@@ -4234,7 +4234,7 @@ dependencies = [
 
 [[package]]
 name = "playright-stream-server"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "anyhow",
  "fs4",
@@ -5102,12 +5102,13 @@ dependencies = [
 [[package]]
 name = "rightkit-media-library"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae44ff86cc48b4015e5cf4baa57687f302da7cf0a37b57b7f48a7bf6374b363a"
 dependencies = [
  "rightkit-credentials",
  "rightkit-db",
  "rightkit-http",
  "serde_json",
- "tempfile",
  "url",
 ]
 
@@ -5125,14 +5126,17 @@ dependencies = [
 [[package]]
 name = "rightkit-mpv"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "76f812c37ce5ebe3754fd8ebe2b467f440f9da176e2f78687e72e5aced99f7e9"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "rightkit-child-process",
  "rightkit-fs",
+ "rightkit-sidecar",
  "serde",
  "serde_json",
- "tempfile",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5210,6 +5214,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "tokio",
  "windows-sys 0.61.2",
 ]
 
@@ -7546,14 +7551,13 @@ dependencies = [
 
 [[package]]
 name = "win-surface"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "objc2-foundation",
  "objc2-web-kit",
  "tauri",
  "webview2-com",
  "windows-core 0.62.2",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
