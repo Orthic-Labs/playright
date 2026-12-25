@@ -1,14 +1,15 @@
 # PlayRight (.gate.toml): minimal non-inferable exceptions for Go `gate` native discovery.
-# @rightkit/release is below 0.6.120, so the gate derives no build-app step; the app keeps its own package step.
+# @rightkit/release is below 0.6.120, so the gate derives no build-app step; the app keeps its own package step: the
+# gate-built app (frontend embedded) with its sidecars and mpv beside it, in out/<workspace>/app.
 
 # The app crate compiles without its sidecars; the package step stages them from the engine and stream-server builds.
 [workspace.playright]
 clear_tauri_bundle = true
+features = "custom-protocol"
 package = [
   "node scripts/stage-sidecars.mjs",
   { systems = ["windows"], cmd = "node scripts/stage-mpv.mjs" },
-  { systems = ["windows"], cmd = "pnpm exec right-release package --config right-release.config.json --platform win" },
-  { systems = ["macos"], cmd = "pnpm exec right-release package --config right-release.config.json --platform mac" },
+  { cmd = "node scripts/stage-app.mjs", outputs = ["app"] },
 ]
 
 # journeys-build is newer than @rightkit/release 0.6.100; until the pin moves, the QA crate builds alone.
