@@ -508,6 +508,37 @@ impl Player {
 
     fn stop_inner(&self, notify_hub: bool) {
         let taken = locked(&self.active).take();
+        self.finish(taken, notify_hub);
+    }
+
+    /// End the player that failed or went away, once: several of its last states ask for it, and by the time a late one
+    /// is heard another player may be running.
+    fn stop_failed(&self) {
+        let taken = {
+            let mut guard = locked(&self.active);
+            let failed = guard.as_ref().is_some_and(|a| {
+                !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error)
+            });
+            if failed {
+                guard.take()
+            } else {
+                None
+            }
+        };
+        if taken.is_some() {
+            self.finish(taken, true);
+        }
+    }
+
+    /// What a player shared goes first and the wait for its process last, so nothing here can touch the next player.
+    fn finish(&self, taken: Option<Active>, notify_hub: bool) {
+        #[cfg(windows)]
+        let surface = locked(&self.surface).take();
+        crate::media_session::clear(&self.app);
+        crate::power::playing(&self.app, false);
+        if notify_hub {
+            Services::native_ended(&self.app);
+        }
         if let Some(a) = taken {
             let state = a.mpv.state();
             *locked(&self.volume) = Some(state.volume);
@@ -518,13 +549,8 @@ impl Player {
             drop(a);
         }
         #[cfg(windows)]
-        if let Some(s) = locked(&self.surface).take() {
+        if let Some(s) = surface {
             s.destroy(&self.app);
-        }
-        crate::media_session::clear(&self.app);
-        crate::power::playing(&self.app, false);
-        if notify_hub {
-            Services::native_ended(&self.app);
         }
         self.emit();
     }
@@ -564,13 +590,7 @@ fn on_state(app: &AppHandle, state: PlayerState) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Some(p) = app.try_state::<Player>() {
-                let still_ended = locked(&p.active)
-                    .as_ref()
-                    .map(|a| !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error))
-                    .unwrap_or(false);
-                if still_ended {
-                    p.stop();
-                }
+                p.stop_failed();
             }
         });
     }

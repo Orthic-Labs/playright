@@ -7,7 +7,7 @@ use rightkit_qa::harness::Scenario;
 const ADDON: &str =
     "https://raw.githubusercontent.com/Orthic-Labs/stream/c2cc48655796a3a8df4bcbbc5c9c719be8ba072a/qa-e2e/addon/manifest.json";
 const DISCOVER: &str = "[data-testid=\"discover\"]";
-const CARD: &str = "[data-testid=\"discover\"] [data-testid=\"poster\"]";
+const CARD: &str = "[data-testid=\"discover\"] .pr-grid > .pr-poster[data-meta-id]:first-child";
 const GENRE: &str = "[aria-label=\"Genre\"] button:nth-child(3)";
 const DETAIL: &str = "[data-testid=\"detail\"]";
 const PLAYER: &str = "[data-testid=\"player\"]";
@@ -78,6 +78,7 @@ fn source(app: &App, name: &str) -> Step<()> {
     app.wait_present(film)?;
     app.press(film)?;
     app.wait_present(DETAIL)?;
+    app.wait_present("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"all-sources\"]")?;
     let at = if name == "Dead" { 4 } else { 1 };

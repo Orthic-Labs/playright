@@ -72,6 +72,7 @@ fn open_film(app: &App) -> Step<()> {
     app.wait_present(QA_POSTER)?;
     app.press(QA_POSTER)?;
     app.wait_present(DETAIL)?;
+    app.wait_present("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"all-sources\"]")?;
     app.wait_present(&stream("Torrent")?)
