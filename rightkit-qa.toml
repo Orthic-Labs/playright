@@ -12,9 +12,11 @@ default_tier = "fast"
 binary = { darwin = "/Applications/PlayRight.app/Contents/MacOS/playright-engine" }
 
 [ui]
-# The installed app. Windows names the installed exe through env RIGHTKIT_QA_UI_BINARY (%LOCALAPPDATA%\PlayRight\playright.exe).
+# The installed app.
 # The whole bundle, not the executable inside it: the runner copies it with its signature intact.
-binaries = { darwin = "/Applications/PlayRight.app" }
+binaries = { darwin = "/Applications/PlayRight.app", windows = "playright.exe" }
+# The %LOCALAPPDATA% folder of the installed copy.
+installed_dirs = ["PlayRight"]
 window_label = "main"
 mode = "hidden"
 package = "playright"
