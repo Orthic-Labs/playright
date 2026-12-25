@@ -1,12 +1,18 @@
-//! The Windows child-window FFI the shell embeds mpv into (`--wid`). This is the app's only unsafe code
+//! The Windows child-window FFI the shell embeds mpv into (`--wid`), and [`remove_page_scripts`] for
+//! the web views of other people's sites on both systems. This is the app's only unsafe code
 //! (rightkit-lint.json `ffi`); the shell sees a small safe API over plain `isize` window handles.
 //!
 //! Thread rule: a window belongs to the thread that created it. [`create_child`], [`place`] and
 //! [`destroy`] must run on the thread that owns the parent window (the UI thread). The functions check this and
 //! return an error instead of acting from the wrong thread, and they refuse a handle that is no longer a window.
 
+#[cfg(any(windows, target_os = "macos"))]
+mod page_scripts;
+
 #[cfg(windows)]
 pub use imp::{create_child, destroy, place};
+#[cfg(any(windows, target_os = "macos"))]
+pub use page_scripts::remove_page_scripts;
 
 #[cfg(windows)]
 mod imp {

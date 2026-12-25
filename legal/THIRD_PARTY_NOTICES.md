@@ -1,7 +1,7 @@
 # Stream Third-Party Notices
 
 Build provenance: Stream 0.1.2, effective 2026-10-24.
-inputs: pnpm-lock.yaml sha256 52f643f945b082d67b1abe5c7f7c911e2efcfda8ddf2345c7ac057e9b53e06d0; Cargo.lock sha256 5dc307db39a67335436998867f8305000e67ed58449ee14d67f6f955d62631f6; legal/THIRD_PARTY_NPM_LICENSES.html sha256 bb7d5a08e81ee78d0707a1ccaf9d852716dc477be769a1658f61df36e70d73f0.
+inputs: pnpm-lock.yaml sha256 52f643f945b082d67b1abe5c7f7c911e2efcfda8ddf2345c7ac057e9b53e06d0; Cargo.lock sha256 b4d56d1585791a7a27f71b520372d383b7000b6484885773970d3cae095327a5; legal/THIRD_PARTY_NPM_LICENSES.html sha256 bb7d5a08e81ee78d0707a1ccaf9d852716dc477be769a1658f61df36e70d73f0.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
 Stream's own source code is licensed under the Apache License 2.0. Stream includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.

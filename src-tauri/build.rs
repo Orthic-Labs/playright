@@ -8,5 +8,13 @@ fn main() {
     }
     // tauri-build puts the icon in the Windows executable but does not watch it.
     println!("cargo:rerun-if-changed=icons");
+    // The app gets its manifest from tauri-build; a test program has to name the common controls itself, or it does not
+    // start (0xC0000139).
+    if cfg!(target_env = "msvc") {
+        println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
+        println!(
+            "cargo:rustc-link-arg-tests=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+        );
+    }
     tauri_build::build()
 }

@@ -91,6 +91,7 @@ impl ServiceHost for Host<'_> {
             user_agent: self.user_agent.clone(),
             popup_title: format!("{} sign-in", svc.name),
         };
+        crate::main_guard::hold_first_page(self.views.label(&svc.id));
         self.views.create(spec, self.rect)
     }
     fn exists(&self, svc: &Service) -> bool {
