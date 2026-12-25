@@ -39,6 +39,9 @@ pub struct MediaRef {
     #[serde(default)]
     pub video_id: Option<String>,
     pub name: String,
+    /// The episode, in words, under the title.
+    #[serde(default)]
+    pub episode: Option<String>,
     #[serde(default)]
     pub poster: Option<String>,
 }
@@ -104,6 +107,8 @@ pub struct Player {
     consent_file: PathBuf,
     consent: AtomicBool,
     file_seq: AtomicU64,
+    /// The volume the last player was left at; the next one starts there.
+    volume: Mutex<Option<f64>>,
     #[cfg(windows)]
     surface: Mutex<Option<crate::video_surface::Surface>>,
 }
@@ -147,6 +152,7 @@ impl Player {
             consent_file,
             consent: AtomicBool::new(consent),
             file_seq: AtomicU64::new(1),
+            volume: Mutex::new(None),
             #[cfg(windows)]
             surface: Mutex::new(None),
         }
@@ -332,6 +338,7 @@ impl Player {
             kind: Some("local".into()),
             video_id: None,
             name,
+            episode: None,
             poster: None,
         };
         self.start(Source::File(path), None, media, resume).await?;
@@ -392,6 +399,9 @@ impl Player {
                     .map_err(|e| e.to_string())
                 });
             let mpv = started_or_revoked(&self.streams, lease.as_ref(), started)?;
+            if let Some(volume) = *locked(&self.volume) {
+                note("keep the volume", mpv.control(Control::Volume(volume)));
+            }
             *locked(&self.active) = Some(Active {
                 mpv: Arc::new(mpv),
                 lease,
@@ -468,6 +478,24 @@ impl Player {
         }
     }
 
+    /// Full screen follows the picture: the window it is embedded in, or the player's own window (macOS).
+    pub fn full_screen(&self, on: bool) -> Result<(), String> {
+        if cfg!(windows) {
+            let window = self
+                .app
+                .get_window(MAIN)
+                .ok_or("the main window is missing")?;
+            return window.set_fullscreen(on).map_err(|e| e.to_string());
+        }
+        match locked(&self.active).as_ref() {
+            Some(a) => a
+                .mpv
+                .control(Control::FullScreen(on))
+                .map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
     pub fn stop(&self) {
         self.stop_inner(true);
     }
@@ -481,7 +509,9 @@ impl Player {
     fn stop_inner(&self, notify_hub: bool) {
         let taken = locked(&self.active).take();
         if let Some(a) = taken {
-            checkpoint(&self.app, &a.media, &a.mpv.state());
+            let state = a.mpv.state();
+            *locked(&self.volume) = Some(state.volume);
+            checkpoint(&self.app, &a.media, &state);
             if let Some(l) = &a.lease {
                 self.streams.revoke(l);
             }

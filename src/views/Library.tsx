@@ -1,6 +1,7 @@
 // The Stremio library (synced when signed in to a Stremio account) and local files.
 import { useEffect, useState } from "react";
 import { api, errorText, MPV_MISSING, player, type LibraryItem, type MetaPreview } from "../lib/api";
+import { kindName } from "../lib/titles";
 import { Button, Notice, Poster } from "../components/ui";
 
 export default function Library(props: { onOpenMeta: (m: MetaPreview) => void; onPlaying: () => void }) {
@@ -47,7 +48,7 @@ export default function Library(props: { onOpenMeta: (m: MetaPreview) => void; o
             key={i.id}
             item={{ id: i.id, type: i.type, name: i.name, poster: i.poster }}
             onOpen={props.onOpenMeta}
-            sub={i.durationSec ? <progress max={i.durationSec} value={i.timeOffsetSec ?? 0} /> : undefined}
+            facts={{ badge: kindName(i.type), lead: i.durationSec && i.timeOffsetSec ? `${Math.round((i.timeOffsetSec / i.durationSec) * 100)}% watched` : undefined }}
           />
         ))}
       </div>

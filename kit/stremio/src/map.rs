@@ -39,6 +39,21 @@ fn links_named(raw: &Value, category: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// The YouTube id of the first trailer, when it is one.
+fn trailer(raw: &Value) -> Option<String> {
+    raw.get("trailerStreams")?
+        .as_array()?
+        .iter()
+        .filter_map(|t| t.get("ytId").and_then(Value::as_str))
+        .find(|id| {
+            !id.is_empty()
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        })
+        .map(str::to_owned)
+}
+
 fn preview_value(raw: &Value) -> Value {
     let mut out = pick(
         raw,
@@ -51,8 +66,17 @@ fn preview_value(raw: &Value) -> Value {
             "logo",
             "description",
             "releaseInfo",
+            "released",
+            "runtime",
         ],
     );
+    let genres = links_named(raw, "Genres");
+    if !genres.is_empty() {
+        out.insert("genres".into(), Value::Array(genres));
+    }
+    if let Some(trailer) = trailer(raw) {
+        out.insert("trailer".into(), Value::String(trailer));
+    }
     if let Some(rating) = links_named(raw, "imdb").into_iter().next() {
         out.insert("imdbRating".into(), rating);
     }
@@ -69,13 +93,14 @@ pub fn meta(item: &MetaItem) -> Value {
         Value::Object(map) => map,
         _ => Map::new(),
     };
-    if let Some(runtime) = raw.get("runtime").filter(|v| !v.is_null()) {
-        out.insert("runtime".into(), runtime.clone());
-    }
     out.insert("genres".into(), Value::Array(links_named(&raw, "Genres")));
     out.insert("cast".into(), Value::Array(links_named(&raw, "Cast")));
-    let videos: Vec<Value> = raw
-        .get("videos")
+    out.insert("videos".into(), Value::Array(videos(&raw)));
+    Value::Object(out)
+}
+
+fn videos(raw: &Value) -> Vec<Value> {
+    raw.get("videos")
         .and_then(Value::as_array)
         .map(|videos| {
             videos
@@ -83,7 +108,15 @@ pub fn meta(item: &MetaItem) -> Value {
                 .map(|v| {
                     let mut o = pick(
                         v,
-                        &["id", "title", "season", "episode", "released", "thumbnail"],
+                        &[
+                            "id",
+                            "title",
+                            "season",
+                            "episode",
+                            "released",
+                            "thumbnail",
+                            "overview",
+                        ],
                     );
                     if !o.contains_key("title") {
                         if let Some(name) = v.get("name") {
@@ -94,9 +127,7 @@ pub fn meta(item: &MetaItem) -> Value {
                 })
                 .collect()
         })
-        .unwrap_or_default();
-    out.insert("videos".into(), Value::Array(videos));
-    Value::Object(out)
+        .unwrap_or_default()
 }
 
 pub fn addon(d: &Descriptor) -> Value {
@@ -105,11 +136,34 @@ pub fn addon(d: &Descriptor) -> Value {
         .catalogs
         .iter()
         .map(|c| {
-            let required: Vec<String> = c.extra.iter().filter(|p| p.is_required).map(|p| p.name.clone()).collect();
-            json!({ "type": c.r#type, "id": c.id, "name": c.name.clone().unwrap_or_else(|| c.id.clone()), "extraRequired": required })
+            let required: Vec<String> = c
+                .extra
+                .iter()
+                .filter(|p| p.is_required)
+                .map(|p| p.name.clone())
+                .collect();
+            let genres = c
+                .extra
+                .iter()
+                .find(|p| p.name == "genre")
+                .map(|p| p.options.clone());
+            json!({
+                "type": c.r#type,
+                "id": c.id,
+                "name": c.name.clone().unwrap_or_else(|| c.id.clone()),
+                "extraRequired": required,
+                "genres": genres.unwrap_or_default(),
+                "pages": c.extra.iter().any(|p| p.name == "skip"),
+            })
         })
         .collect();
+    let resources = serde_json::to_value(&d.manifest.resources).unwrap_or(Value::Null);
+    let streams = resources.as_array().is_some_and(|all| {
+        all.iter()
+            .any(|r| r.as_str().or_else(|| r["name"].as_str()) == Some("stream"))
+    });
     json!({
+        "streams": streams,
         "transportUrl": d.transport_url.as_str(),
         "id": d.manifest.id,
         "name": d.manifest.name,
@@ -153,6 +207,27 @@ pub fn merge_by_id(batches: Vec<Vec<Value>>) -> Vec<Value> {
             );
             if seen.insert(key) {
                 out.push(item);
+            }
+        }
+    }
+    out
+}
+
+/// One entry per title, holding every episode its duplicates carry.
+pub fn merge_episodes(metas: Vec<Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for meta in metas {
+        let Some(known) = out.iter_mut().find(|m| m["id"] == meta["id"]) else {
+            out.push(meta);
+            continue;
+        };
+        let (Some(have), Some(more)) = (known["videos"].as_array_mut(), meta["videos"].as_array())
+        else {
+            continue;
+        };
+        for video in more {
+            if !have.iter().any(|v| v["id"] == video["id"]) {
+                have.push(video.clone());
             }
         }
     }
@@ -360,6 +435,43 @@ mod tests {
         let view = candidate_view("abc", "Add-on", &raw, &classify_stream(&raw));
         assert!(!view.to_string().contains("secret-token"));
         assert_eq!(view["kind"], "direct");
+    }
+
+    // rk-test: pure
+    #[test]
+    fn a_title_keeps_what_the_screens_show() {
+        let raw = json!({
+            "id": "tt1", "type": "series", "name": "A", "runtime": "49 min",
+            "released": "2022-02-18T00:00:00Z",
+            "links": [
+                {"name": "8.6", "category": "imdb", "url": "https://imdb.com/title/tt1"},
+                {"name": "Drama", "category": "Genres", "url": "stremio:///discover"},
+            ],
+            "trailerStreams": [{"ytId": "bad id"}, {"ytId": "xEQP4VVuyrY"}],
+            "videos": [{"id": "tt1:1:1", "title": "One", "season": 1, "episode": 1, "overview": "It begins."}],
+        });
+        let view = preview_value(&raw);
+        assert_eq!(view["imdbRating"], "8.6");
+        assert_eq!(view["genres"], json!(["Drama"]));
+        assert_eq!(view["runtime"], "49 min");
+        assert_eq!(view["released"], "2022-02-18T00:00:00Z");
+        assert_eq!(view["trailer"], "xEQP4VVuyrY");
+        assert_eq!(videos(&raw)[0]["overview"], "It begins.");
+    }
+
+    // rk-test: pure
+    #[test]
+    fn episodes_of_one_title_are_merged() {
+        let merged = merge_episodes(vec![
+            json!({"id": "tt1", "videos": [{"id": "tt1:1:1"}]}),
+            json!({"id": "tt2", "videos": []}),
+            json!({"id": "tt1", "videos": [{"id": "tt1:1:1"}, {"id": "tt1:1:2"}]}),
+        ]);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(
+            merged[0]["videos"],
+            json!([{"id": "tt1:1:1"}, {"id": "tt1:1:2"}])
+        );
     }
 
     // rk-test: pure

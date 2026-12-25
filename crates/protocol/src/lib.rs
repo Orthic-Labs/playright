@@ -22,6 +22,7 @@ pub mod methods {
     pub const ADDONS_REMOVE: &str = "addons.remove";
     pub const CATALOGS_HOME: &str = "catalogs.home";
     pub const CATALOGS_PAGE: &str = "catalogs.page";
+    pub const CATALOGS_EPISODES: &str = "catalogs.episodes";
     pub const META_GET: &str = "meta.get";
     pub const META_NEXT: &str = "meta.next";
     pub const STREAMS_LIST: &str = "streams.list";
@@ -34,6 +35,8 @@ pub mod methods {
     pub const PROGRESS_SAVE: &str = "progress.save";
     pub const PROGRESS_LIST: &str = "progress.list";
     pub const PROGRESS_RESUME: &str = "progress.resume";
+    pub const WATCHED_SET: &str = "watched.set";
+    pub const WATCHED_LIST: &str = "watched.list";
     pub const HISTORY_RECORD: &str = "history.record";
     pub const HISTORY_LIST: &str = "history.list";
     pub const WATCHLIST_ADD: &str = "watchlist.add";

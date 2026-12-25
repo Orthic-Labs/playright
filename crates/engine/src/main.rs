@@ -71,6 +71,12 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
         "none",
     ),
     (
+        "catalogs episodes",
+        "Recent and scheduled episodes of the given series, from the add-ons that keep a release calendar.",
+        "read",
+        "none",
+    ),
+    (
         "meta get",
         "Details and episodes for one title.",
         "read",
@@ -139,6 +145,18 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
     (
         "progress resume",
         "Where to resume one title or episode.",
+        "read",
+        "none",
+    ),
+    (
+        "watched set",
+        "Mark films or episodes as watched or not watched.",
+        "write",
+        "none",
+    ),
+    (
+        "watched list",
+        "What was watched, newest first; for one title when its id is given.",
         "read",
         "none",
     ),
@@ -232,6 +250,7 @@ const WRITE_METHODS: &[&str] = &[
     m::ACCOUNT_LOGOUT,
     m::STREAMS_PLAYED,
     m::PROGRESS_SAVE,
+    m::WATCHED_SET,
     m::HISTORY_RECORD,
     m::WATCHLIST_ADD,
     m::WATCHLIST_REMOVE,
@@ -270,6 +289,7 @@ impl CommandSet for DomainCommands {
             m::ADDONS_REMOVE,
             m::CATALOGS_HOME,
             m::CATALOGS_PAGE,
+            m::CATALOGS_EPISODES,
             m::META_GET,
             m::META_NEXT,
             m::STREAMS_LIST,
@@ -282,6 +302,8 @@ impl CommandSet for DomainCommands {
             m::PROGRESS_SAVE,
             m::PROGRESS_LIST,
             m::PROGRESS_RESUME,
+            m::WATCHED_SET,
+            m::WATCHED_LIST,
             m::HISTORY_RECORD,
             m::HISTORY_LIST,
             m::WATCHLIST_ADD,
@@ -322,6 +344,19 @@ impl CommandSet for DomainCommands {
                     opt_text(params, "genre"),
                 )
                 .map_err(from_stremio),
+            m::CATALOGS_EPISODES => {
+                let ids: Vec<String> = params
+                    .get("ids")
+                    .and_then(Value::as_array)
+                    .map(|ids| {
+                        ids.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                s.episodes(&ids).map_err(from_stremio)
+            }
             m::META_GET => s
                 .meta(text(params, "type")?, text(params, "id")?)
                 .map_err(from_stremio),
@@ -364,6 +399,13 @@ impl CommandSet for DomainCommands {
                 .map(|_| json!({}))
                 .map_err(from_library),
             m::PROGRESS_LIST => lib.progress().map_err(from_library),
+            m::WATCHED_SET => lib
+                .set_watched(params)
+                .map(|()| json!({}))
+                .map_err(from_library),
+            m::WATCHED_LIST => lib
+                .watched(opt_text(params, "mediaId"))
+                .map_err(from_library),
             m::PROGRESS_RESUME => lib
                 .resume_position(text(params, "mediaId")?, opt_text(params, "videoId"))
                 .map(|pos| json!({ "positionSec": pos }))
