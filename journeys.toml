@@ -153,3 +153,55 @@ entry = "qa-e2e/tests/switching.rs"
 tier = "fast"
 release_critical = false
 tokens = ["gui-session"]
+
+# -- J-006 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-drm"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "drm", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "drm" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/drm.rs"]
+
+[[bridge]]
+app = "playright-drm"
+binary = "drm"
+sources = ["qa-e2e/tests/drm.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-006"
+title = "The DRM check opens and its page reports the key systems the web view has"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-drm"
+entry = "qa-e2e/tests/drm.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]
+
+# -- J-007 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-stremio"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "stremio", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "stremio" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/stremio.rs"]
+
+[[bridge]]
+app = "playright-stremio"
+binary = "stremio"
+sources = ["qa-e2e/tests/stremio.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-007"
+title = "A stream add-on installs and its film plays inside the app: direct, as a torrent after consent, and with a service page open"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-stremio"
+entry = "qa-e2e/tests/stremio.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]

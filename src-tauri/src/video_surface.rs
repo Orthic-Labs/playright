@@ -15,7 +15,7 @@ pub struct Surface {
 impl Surface {
     pub fn create(app: &AppHandle) -> Result<Self, String> {
         let window = app
-            .get_webview_window(crate::services_hub::MAIN)
+            .get_window(crate::services_hub::MAIN)
             .ok_or("main window is missing")?;
         let parent = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
         let (tx, rx) = std::sync::mpsc::channel();
@@ -45,7 +45,7 @@ impl Surface {
     }
 
     pub fn set_rect(&self, app: &AppHandle, rect: Rect) {
-        let Some(window) = app.get_webview_window(crate::services_hub::MAIN) else {
+        let Some(window) = app.get_window(crate::services_hub::MAIN) else {
             return;
         };
         let scale = window.scale_factor().unwrap_or(1.0);

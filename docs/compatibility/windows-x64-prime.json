@@ -57,5 +57,5 @@
     "external"
   ],
   "sanitized_error": null,
-  "notes": "Owner, 25 Dec 2026: signed in and played a video, 'it worked perfectly'. Seek, pause, full screen, two-minute play and sign-in after a restart are not reported yet. The source menu then opened under the page and, with that fixed, switching could freeze; both fixed by 7ceb3ed and proven by J-005."
+  "notes": "Owner, 25 Dec 2026: signed in and played a video, 'it worked perfectly'. Seek, pause, full screen, two-minute play and sign-in after a restart are not reported yet. The source menu then opened under the page and, with that fixed, switching could freeze; both fixed by 7ceb3ed and proven by J-005. Owner, later the same day, on Prime, JioHotstar and Apple TV: 'all good'. He did not report seek, pause, full screen or sign-in after a restart one by one."
 }
