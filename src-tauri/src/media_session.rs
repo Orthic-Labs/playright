@@ -17,7 +17,7 @@ use crate::{locked, note};
 pub struct MediaSession(Mutex<Option<NowPlaying>>);
 
 fn register(app: &AppHandle) -> Option<NowPlaying> {
-    let config = Config::native("playright", "PlayRight");
+    let config = Config::native("playright", "Stream");
     #[cfg(windows)]
     let config = {
         let window = app.get_window(crate::services_hub::MAIN)?;

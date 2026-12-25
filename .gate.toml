@@ -1,4 +1,4 @@
-# PlayRight (.gate.toml): minimal non-inferable exceptions for Go `gate` native discovery.
+# Stream (.gate.toml): minimal non-inferable exceptions for Go `gate` native discovery.
 # @rightkit/release is below 0.6.120, so the gate derives no build-app step; the app keeps its own package step: the
 # gate-built app (frontend embedded) with its sidecars and mpv beside it, in out/<workspace>/app.
 

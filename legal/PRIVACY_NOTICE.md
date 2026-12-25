@@ -1,6 +1,6 @@
-# PlayRight Privacy Notice
+# Stream Privacy Notice
 
-**Damned Ventures LLC** publishes PlayRight.
+**Damned Ventures LLC** publishes Stream.
 
 ## What we receive
 
@@ -8,7 +8,7 @@ data we receive: update checks only
 
 ## Children
 
-PlayRight is not directed to anyone under 18.
+Stream is not directed to anyone under 18.
 
 ## Contact
 

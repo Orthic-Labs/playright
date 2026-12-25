@@ -165,7 +165,7 @@ pub struct AppHttp(pub rightkit_http::Client);
 pub fn app_http(registration: Option<&LicenseRegistration>) -> Option<AppHttp> {
     let reg = registration?;
     let mut config = rightkit_http::ClientConfig::first_party(vec![reg.host.to_owned()]);
-    config.user_agent = format!("PlayRight/{}", env!("CARGO_PKG_VERSION"));
+    config.user_agent = format!("Stream/{}", env!("CARGO_PKG_VERSION"));
     Some(AppHttp(rightkit_http::Client::new(config)))
 }
 

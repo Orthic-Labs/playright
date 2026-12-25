@@ -218,6 +218,8 @@ export interface Blocked {
 
 /** Small and above other windows, or back to normal. */
 export const setMini = (on: boolean) => invoke<void>("set_mini", { on });
+/** False when another program owns the shortcut. */
+export const miniHasShortcut = () => invoke<boolean>("mini_has_shortcut");
 
 export const services = {
   list: () => invoke<ServiceInfo[]>("list_services"),

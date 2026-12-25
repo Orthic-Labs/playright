@@ -1,5 +1,5 @@
 // Torrentio keeps its settings in its own address: https://host/<key=value|key=value>/manifest.json. This reads and writes
-// that address, so PlayRight can show the settings on its own screen. The values are Torrentio's (v0.0.15).
+// that address, so Stream can show the settings on its own screen. The values are Torrentio's (v0.0.15).
 export const TORRENTIO_ID = "com.stremio.torrentio.addon";
 export const TORRENTIO_HOST = "torrentio.strem.fun";
 

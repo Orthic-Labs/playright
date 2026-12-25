@@ -8,15 +8,15 @@ default_tier = "fast"
 
 [engine]
 # The engine under test is the one inside the installed bundle (Tauri `externalBin`). Windows names it through env
-# RIGHTKIT_QA_ENGINE (%LOCALAPPDATA%\PlayRight\playright-engine.exe).
-binary = { darwin = "/Applications/PlayRight.app/Contents/MacOS/playright-engine" }
+# RIGHTKIT_QA_ENGINE (%LOCALAPPDATA%\Stream\playright-engine.exe).
+binary = { darwin = "/Applications/Stream.app/Contents/MacOS/playright-engine" }
 
 [ui]
 # The installed app.
 # The whole bundle, not the executable inside it: the runner copies it with its signature intact.
-binaries = { darwin = "/Applications/PlayRight.app", windows = "playright.exe" }
+binaries = { darwin = "/Applications/Stream.app", windows = "playright.exe" }
 # The %LOCALAPPDATA% folder of the installed copy.
-installed_dirs = ["PlayRight"]
+installed_dirs = ["Stream"]
 window_label = "main"
 mode = "hidden"
 package = "playright"
@@ -33,4 +33,4 @@ system_mute = true
 # Real data, snapshot and restore (rightkit#1437): required. The run refuses to start while the app runs.
 [snapshot]
 app_name = "playright"
-process_names = ["PlayRight", "playright-engine"]
+process_names = ["Stream", "playright-engine"]

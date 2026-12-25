@@ -27,7 +27,7 @@ export default function Library(props: { onOpenMeta: (m: MetaPreview) => void; o
       if (!r.cancelled) props.onPlaying();
     } catch (e) {
       const t = errorText(e);
-      setError(t.includes(MPV_MISSING) ? "The player inside PlayRight is missing. Reinstall PlayRight." : t);
+      setError(t.includes(MPV_MISSING) ? "The player inside Stream is missing. Reinstall Stream." : t);
     }
   };
 

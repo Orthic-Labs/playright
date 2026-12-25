@@ -5,7 +5,7 @@
   color-scheme: light dark;
   --rk-titlebar-height: 40px;
   --pr-radius: 10px;
-  --pr-accent: var(--rk-accent, #4f7cff);
+  --pr-accent: var(--color-brand-action);
   --pr-ink-2: var(--rk-text-muted, #a3a09c);
   --pr-fill: color-mix(in srgb, currentColor 6%, transparent);
   --pr-fill-2: color-mix(in srgb, currentColor 10%, transparent);
@@ -14,6 +14,8 @@
   --pr-warn: #ffb340;
   --pr-bad: #ff6961;
 }
+/* The shell's own controls take the brand colour too; its theme rules are more specific than one :root. */
+:root:root:root { --rk-accent: var(--color-brand-action); --rk-accent-ink: #fff; }
 body { margin: 0; font-family: system-ui, sans-serif; }
 button { font: inherit; color: inherit; }
 :where(button, input, select, a):focus-visible { outline: 2px solid var(--pr-accent); outline-offset: 2px; }

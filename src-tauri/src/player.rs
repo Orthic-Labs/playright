@@ -375,20 +375,23 @@ impl Player {
         if !running {
             let path = playright_env::value("PATH");
             let program_files = playright_env::value("ProgramFiles");
-            let binary = find_mpv(&[bundled_mpv()], path.as_deref(), program_files.as_deref())
-                .ok_or(MPV_MISSING)?;
-            let wid = self.surface_handle();
-            let app = self.app.clone();
-            let mpv = Mpv::start(
-                MpvConfig {
-                    binary,
-                    wid,
-                    title: media.name.clone(),
-                    extra_safe_flags: Vec::new(),
-                },
-                move |state| on_state(&app, state),
-            )
-            .map_err(|e| e.to_string())?;
+            let started = find_mpv(&[bundled_mpv()], path.as_deref(), program_files.as_deref())
+                .ok_or_else(|| MPV_MISSING.to_string())
+                .and_then(|binary| {
+                    let wid = self.surface_handle();
+                    let app = self.app.clone();
+                    Mpv::start(
+                        MpvConfig {
+                            binary,
+                            wid,
+                            title: media.name.clone(),
+                            extra_safe_flags: Vec::new(),
+                        },
+                        move |state| on_state(&app, state),
+                    )
+                    .map_err(|e| e.to_string())
+                });
+            let mpv = started_or_revoked(&self.streams, lease.as_ref(), started)?;
             *locked(&self.active) = Some(Active {
                 mpv: Arc::new(mpv),
                 lease,
@@ -543,6 +546,19 @@ fn on_state(app: &AppHandle, state: PlayerState) {
     }
 }
 
+/// The started player. When it did not start, nothing will ever read the stream opened for it, so
+/// the stream server must not keep it.
+fn started_or_revoked<T>(
+    streams: &StreamServer,
+    lease: Option<&Lease>,
+    started: Result<T, String>,
+) -> Result<T, String> {
+    if let (Err(_), Some(l)) = (&started, lease) {
+        streams.revoke(l);
+    }
+    started
+}
+
 /// Save progress for continue-watching (and the Stremio library through the engine).
 fn checkpoint(app: &AppHandle, media: &MediaRef, state: &PlayerState) {
     let Some(media_id) = media.media_id.clone() else {
@@ -567,4 +583,62 @@ fn checkpoint(app: &AppHandle, media: &MediaRef, state: &PlayerState) {
             crate::engine_request(&app, "progress.save", body).await,
         );
     });
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// The real stream server over a stand-in sidecar that opens one stream and records a revoke.
+    #[test]
+    fn a_player_that_does_not_start_gives_its_stream_back() {
+        let dir = std::env::temp_dir().join(format!("playright-lease-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sidecar = dir.join("sidecar");
+        let id = "a".repeat(64);
+        std::fs::write(
+            &sidecar,
+            format!(
+                r#"#!/bin/sh
+echo '{{"ready":true,"port":4123}}'
+while read -r line; do
+  n=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+  case "$line" in
+    *'"cmd":"revoke"'*) printf '%s\n' "$line" >> '{revoked}'; echo "{{\"id\":$n,\"ok\":{{}}}}" ;;
+    *'"cmd":"open"'*) echo "{{\"id\":$n,\"ok\":{{\"lease\":\"{id}\",\"fileName\":\"a.mkv\",\"length\":1}}}}" ;;
+    *'"cmd":"shutdown"'*) exit 0 ;;
+  esac
+done
+"#,
+                revoked = dir.join("revoked").display(),
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&sidecar, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+        let streams = StreamServer::new(sidecar, dir.join("cache"));
+        let lease = streams.lease(&"b".repeat(40), None, &[]).unwrap();
+
+        assert_eq!(started_or_revoked(&streams, Some(&lease), Ok(7)), Ok(7));
+        assert!(
+            !dir.join("revoked").exists(),
+            "a running player keeps its stream"
+        );
+
+        let failed: Result<(), String> = Err(MPV_MISSING.into());
+        assert_eq!(
+            started_or_revoked(&streams, Some(&lease), failed),
+            Err(MPV_MISSING.to_string())
+        );
+        let sent = std::fs::read_to_string(dir.join("revoked")).unwrap_or_default();
+        assert!(
+            sent.contains(&id),
+            "the sidecar was told to drop the stream"
+        );
+
+        drop(streams);
+        let left = rightkit_fs::remove_tree(&dir, &rightkit_fs::RemoveOptions::new()).unwrap();
+        assert_eq!(left.retained, 0);
+    }
 }

@@ -1,4 +1,4 @@
-//! PlayRight's native QA helpers. Every journey drives the installed app through the owner door of its
+//! Stream's native QA helpers. Every journey drives the installed app through the owner door of its
 //! rightkit-control service (ADR-0005): eyes (DOM, accessibility, screenshot) and hands (pointer, keys) only, no
 //! script and no private command. State the window cannot show is read from the app's data folder, which
 //! rightkit-qa's snapshot covers and restores.

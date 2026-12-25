@@ -1,4 +1,4 @@
-//! J-007: a stream add-on installs, and its free film plays in PlayRight's own player: direct, then as a torrent after the
+//! J-007: a stream add-on installs, and its free film plays in Stream's own player: direct, then as a torrent after the
 //! consent prompt, then with a service page open behind it.
 //! Nothing is heard. mpv is outside the web view's mute, so a clip with no audio track plays first, the volume goes to 0
 //! in it, and the film loads into that same player.
@@ -125,7 +125,7 @@ fn direct(app: &App) -> Step<()> {
     app.wait_present(PLAYER)?;
     let (_, length) = wait_past(app, 3, 60, UI)?;
     if app.count(".pr-video-note")? > 0 {
-        return Err("the film plays in a separate window, not inside PlayRight".to_owned());
+        return Err("the film plays in a separate window, not inside Stream".to_owned());
     }
     for past in [30, 60, 90] {
         app.press("[aria-label=\"Forward 30 seconds\"]")?;
@@ -192,7 +192,7 @@ fn over_a_service(app: &App) -> Step<()> {
     {
         return Err("after a service the film plays in a separate window".to_owned());
     }
-    println!("[stremio] after a service page: plays inside PlayRight");
+    println!("[stremio] after a service page: plays inside Stream");
     Ok(())
 }
 

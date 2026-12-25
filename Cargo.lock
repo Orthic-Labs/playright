@@ -1280,7 +1280,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4161,6 +4161,7 @@ dependencies = [
  "rightkit-daemon",
  "rightkit-device",
  "rightkit-fs",
+ "rightkit-hotkeys",
  "rightkit-http",
  "rightkit-job-queue",
  "rightkit-license",
@@ -4956,6 +4957,16 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "zeroize",
+]
+
+[[package]]
+name = "rightkit-hotkeys"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc2e3ac297b0c4c300b25cde90d5cebfe68194037f39cebb2143b6a133119a"
+dependencies = [
+ "rightkit-automation",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

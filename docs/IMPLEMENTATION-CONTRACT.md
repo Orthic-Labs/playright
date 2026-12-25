@@ -95,7 +95,7 @@ pub struct Lease { pub url: String /* http://127.0.0.1:<port>/s/<secret>/ */, pu
 ## Rules for every crate
 
 - Rust tests are tagged `// rk-test: pure` (no process) or `// rk-test: contract` (real child process).
-- No product name ("PlayRight", "playright") inside `kit/`. Text that reaches the UI is passed in as labels or is an error code.
+- No product name ("Stream", "playright") inside `kit/`. Text that reaches the UI is passed in as labels or is an error code.
 - No command takes a URL to fetch from the UI, a script, a file path from the UI, or an mpv command string.
 
 ## Build, CI and release

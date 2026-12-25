@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dev build of the desktop app for the dev-build workflow (CI runners only): unsigned, no updater artifacts (a dev
-# build never holds the suite updater key). Windows: the NSIS installer. macOS: PlayRight.app zipped. Staged in dist-dev/.
+# build never holds the suite updater key). Windows: the NSIS installer. macOS: Stream.app zipped. Staged in dist-dev/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,7 +23,7 @@ rm -rf dist-dev && mkdir -p dist-dev
 case "$host" in
   *apple-darwin)
     pnpm exec tauri build --ci --bundles app --config "$overrides"
-    ditto -c -k --keepParent "$TARGET_DIR/release/bundle/macos/PlayRight.app" dist-dev/PlayRight-macos.zip
+    ditto -c -k --keepParent "$TARGET_DIR/release/bundle/macos/Stream.app" dist-dev/Stream-macos.zip
     ;;
   *windows*)
     pnpm exec tauri build --ci --bundles nsis --config "$overrides"
