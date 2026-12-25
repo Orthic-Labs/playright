@@ -13,7 +13,7 @@ use crate::{locked, note};
 const SIZE: LogicalSize<f64> = LogicalSize::new(480.0, 310.0);
 const SMALLEST: LogicalSize<f64> = LogicalSize::new(320.0, 220.0);
 /// Equal to `minWidth` and `minHeight` in tauri.conf.json.
-const NORMAL_SMALLEST: LogicalSize<f64> = LogicalSize::new(900.0, 560.0);
+const NORMAL_SMALLEST: LogicalSize<f64> = LogicalSize::new(960.0, 560.0);
 const MARGIN: f64 = 16.0;
 
 struct Before {
