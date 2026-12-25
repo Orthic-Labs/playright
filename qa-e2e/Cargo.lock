@@ -873,9 +873,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rightkit-automation"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61d8570e6940a879cd48747c8184b402e1cb63c02692270731acd5d6c27b89e6"
+checksum = "24e81900c9f3e7e5bc5fa0aafb5b10c691b87d7ca07044b14ba53f71e419dead"
 dependencies = [
  "windows 0.62.2",
 ]
