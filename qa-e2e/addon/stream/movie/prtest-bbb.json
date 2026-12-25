@@ -1,6 +1,11 @@
 {
   "streams": [
     {
+      "name": "Silent",
+      "title": "10 seconds, no audio track",
+      "url": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
+    },
+    {
       "name": "Direct",
       "title": "720p from the Internet Archive",
       "url": "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
