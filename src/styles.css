@@ -30,9 +30,8 @@ button { font: inherit; color: inherit; }
 .pr-provider { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--pr-ink-2); white-space: nowrap; }
 .pr-provider:hover { background: var(--pr-fill); color: inherit; }
 .pr-provider-on { background: var(--pr-fill-2); color: inherit; font-weight: 600; }
-.pr-provider-short { display: none; font-weight: 700; font-size: 12px; min-width: 18px; text-align: center; }
 .pr-provider .pr-dot { margin: 0; }
-@media (max-width: 1100px) { .pr-provider-name { display: none; } .pr-provider-short { display: inline; } }
+@media (max-width: 1100px) { .pr-provider { padding: 0 7px; } .pr-pill-name { display: none; } }
 .pr-stremio-row { flex: 1; display: flex; align-items: center; gap: 16px; height: 44px; box-sizing: border-box; padding: 0 28px 0 18px; border-bottom: 1px solid var(--pr-line); }
 .pr-stremio-row .pr-field { margin: 0 0 0 auto; max-width: 320px; }
 .pr-bar-nav { display: flex; gap: 2px; }

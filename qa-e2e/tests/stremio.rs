@@ -154,9 +154,7 @@ fn over_a_service(app: &App) -> Step<()> {
     app.press("[data-testid=\"provider-youtube\"]")?;
     let shell = Shell::of(app)?;
     wait_until("YouTube to open", UI, || {
-        shell.read(|_, root| {
-            root.find(&|node| shows(node, "YouTube")).map(|_| ())
-        })
+        shell.read(|_, root| root.find(&|node| shows(node, "YouTube")).map(|_| ()))
     })?;
     shell.press("the Stremio button", &|node| is_provider(node, "Stremio"))?;
     shell.press("the film", &|node| {

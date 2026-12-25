@@ -99,7 +99,7 @@ Left to right on Windows; on macOS the traffic lights come first and there are n
 - The empty parts of the bar drag the window.
 - Clicking a provider goes to it. Clicking the one that is showing goes to its home page. `Ctrl/⌘ 1` to `7` do the same.
 - A provider that plays in the background has a green dot, and its name says "playing" to a screen reader.
-- Under 1100 px the names shorten to the letters in `services.json`; the full name is the tooltip.
+- The names are always written out. Under 1100 px the buttons sit closer together and the now-playing pill drops to its icon.
 - The now-playing pill appears when the player is playing and you are looking at something else. Click returns to it.
 - Sign out is in Settings, under Reset sign-in.
 

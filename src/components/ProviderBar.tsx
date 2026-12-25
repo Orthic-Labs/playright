@@ -1,13 +1,13 @@
 // The providers, one button each, in the title bar: Stremio first, then the services in registry order. One click goes to
-// that provider; clicking the one that is showing goes to its home page. Below 1100 px the names shorten to their marks.
+// that provider; clicking the one that is showing goes to its home page.
 import type { HubState, ServiceInfo, ServiceState } from "../lib/api";
 
 export const STREMIO = "stremio";
 
-export type Source = { id: string; name: string; short: string };
+export type Source = { id: string; name: string };
 
 export function sourcesOf(list: ServiceInfo[]): Source[] {
-  return [{ id: STREMIO, name: "Stremio", short: "St" }, ...list.map((s) => ({ id: s.id, name: s.name, short: s.short }))];
+  return [{ id: STREMIO, name: "Stremio" }, ...list.map((s) => ({ id: s.id, name: s.name }))];
 }
 
 /** What a provider that is not showing is doing, in words; nothing when it is closed. */
@@ -32,8 +32,7 @@ export function ProviderBar(props: { sources: Source[]; hub: HubState | null; cu
             onClick={() => props.onPick(s.id)}
             data-testid={`provider-${s.id}`}
           >
-            <span className="pr-provider-name">{s.name}</span>
-            <span className="pr-provider-short" aria-hidden="true">{s.short}</span>
+            {s.name}
             {note && <span className="pr-dot pr-dot-ok" aria-hidden="true" />}
           </button>
         );

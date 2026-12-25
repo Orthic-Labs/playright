@@ -168,8 +168,8 @@ export default function App() {
         </>
       )}
       {playing && route.kind !== "player" && (
-        <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing">
-          <span aria-hidden="true">▶</span> {playerView?.media?.name ?? "Now playing"}
+        <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing" title={playerView?.media?.name} aria-label={`Now playing: ${playerView?.media?.name ?? "open the player"}`}>
+          <span aria-hidden="true">▶</span> <span className="pr-pill-name">{playerView?.media?.name ?? "Now playing"}</span>
         </button>
       )}
       {iconButton("Settings", "⚙", () => go({ kind: "settings" }))}

@@ -23,9 +23,7 @@ fn switch_to(shell: &Shell, service: &str) -> Step<()> {
         is_provider(node, service)
     })?;
     wait_until("the shell to show the service", UI, || {
-        shell.read(|_, root| {
-            root.find(&|node| shows(node, service)).map(|_| ())
-        })
+        shell.read(|_, root| root.find(&|node| shows(node, service)).map(|_| ()))
     })
 }
 
