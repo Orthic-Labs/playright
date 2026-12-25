@@ -137,7 +137,8 @@ pub struct Mpv {
 }
 
 impl Mpv {
-    /// Launches the helper and connects to it. `on_state` is called from the IO thread on every visible change.
+    /// Launches the helper and connects to it. `on_state` is called on every visible change, from the IO thread
+    /// and, for `load`, from its caller: hold no lock it takes while calling `load` or ending the helper.
     pub fn start(
         cfg: MpvConfig,
         on_state: impl Fn(PlayerState) + Send + Sync + 'static,

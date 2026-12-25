@@ -121,19 +121,6 @@
       "background": "keep-playing",
       "backend": "embedded",
       "notes": "Use email sign-in if the Google option is refused."
-    },
-    {
-      "id": "drm-check",
-      "name": "DRM check",
-      "short": "DRM",
-      "kind": "test",
-      "home": "https://bitmovin.com/demos/drm",
-      "allow": [
-        "bitmovin.com"
-      ],
-      "background": "close",
-      "backend": "embedded",
-      "notes": "M0 only. Shows which key systems the web view reports. A reported key system is not proof that a given service will play; delete this entry after M0."
     }
   ]
 }

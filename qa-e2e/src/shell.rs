@@ -23,14 +23,12 @@ pub fn named(node: &Node, says: &dyn Fn(&str) -> bool) -> bool {
     node.name.as_deref().is_some_and(says)
 }
 
-pub fn is_switcher(node: &Node) -> bool {
-    named(node, &|name| name.starts_with("Source: "))
-}
-
-pub fn is_tile(node: &Node, service: &str) -> bool {
-    node.role == "row"
+/// A provider's button in the title bar. Its name gains what the provider is doing: "SoundCloud, playing".
+pub fn is_provider(node: &Node, provider: &str) -> bool {
+    node.role == "button"
         && named(node, &|name| {
-            name.contains("Ctrl+") && name.contains(service)
+            name.strip_prefix(provider)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(", "))
         })
 }
 

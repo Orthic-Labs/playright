@@ -49,7 +49,6 @@ pub const HOME: &str = "[data-testid=\"home\"]";
 /// A title on one of Home's shelves.
 pub const HOME_POSTER: &str = "[data-testid=\"home\"] .pr-section [data-testid=\"poster\"]";
 
-pub const SOURCE_SWITCHER: &str = "[data-testid=\"source-switcher\"]";
 pub const SERVICE_AREA: &str = "[data-testid=\"service-area\"]";
 pub const SERVICE_FAILURE: &str = "[data-testid=\"service-area\"] [role=\"alert\"]";
 

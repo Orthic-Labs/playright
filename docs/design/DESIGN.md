@@ -1,6 +1,12 @@
 # PlayRight UI design
 
-Design for the redesign Adrian asked for on 2026-12-04. Nothing here is built yet. Mode: deliverable (a finished design and static mockups, no app code).
+Design for the redesign Adrian asked for on 2026-12-04.
+
+**Changed on 2026-12-25, at Adrian's word, and built:** the switcher tray and the title bar's search field are gone.
+
+> "i want you to remove seacrch from title bar, we're not gonna search thrugh things from the shell when the programmes already offer it internally. and the drop down isn't great either, lets do buttons on the titlebar, clicking takes to taht provider, much simpler"
+
+The sections below describe the bar as it is now. The mockups and the scoring of the three shells are from 2026-12-04 and still show the tray and the search field.
 
 Read against commit `dde63ca`; Blueprint generation `xxh128:3b19fc911ff33aee1e2ec459cea39432` (fresh, worktree dirty only with these design files and another chat's `package.json` edits).
 
@@ -12,8 +18,8 @@ Read against commit `dde63ca`; Blueprint generation `xxh128:3b19fc911ff33aee1e2e
 
 ## The design in short
 
-- **No sidebar.** The whole shell is one 40 px bar: source switcher, navigation, search, caption buttons.
-- **The switcher is a tray.** Clicking the source name drops a 136 px tray of seven tiles (Stremio and the six services). The tray is a row of the layout, so a service page is resized under it and stays visible.
+- **No sidebar.** The whole shell is one 40 px bar: provider buttons, controls for the open page, caption buttons.
+- **One button per provider.** Stremio and the six services each have a button; one click goes there.
 - **A service fills the body.** Its web view covers everything under the bar, edge to edge, with no margin and no rounded corner.
 - **Stremio opens on what you were watching.** Home starts with a resume deck; Enter resumes the first item. Detail puts the streams in their own column. The player keeps its controls outside the picture.
 
@@ -36,7 +42,7 @@ The mockups use invented titles and coloured placeholders for artwork. A service
 1. **HTML cannot be drawn over a service page.** Each service is a native child web view placed over the content rectangle (`kit/content-views`). Any menu, tooltip, dialog or palette that the main web view opens over that rectangle is hidden behind it. Today the app hides the service while a modal is open (`set_overlay`).
 2. **HTML cannot be drawn over the video on Windows.** mpv renders into a child window (`video_surface.rs`, `--wid`), which sits above the web view. On macOS mpv plays in its own window.
 
-So the design never floats anything over those two rectangles. Controls live in the bar, in rows that push the rectangle, or in panels beside it. This is also why the switcher is a tray and not a floating menu.
+So the design never floats anything over those two rectangles. Controls live in the bar, in rows that push the rectangle, or in panels beside it.
 
 ## How the direction was chosen
 
@@ -47,7 +53,7 @@ Parameter vector (the chosen design):
 | Axis | Value |
 |---|---|
 | Layout | One top bar, no sidebar, full-bleed plane |
-| Chrome complexity | 0.15 (one bar, one tray) |
+| Chrome complexity | 0.1 (one bar) |
 | Density | Medium; 13 px text, 28 px controls, 148 px posters |
 | Typography | The system UI face everywhere (Segoe UI Variable, SF); artwork and title logos carry the character |
 | Base environment | Dark by default: evening viewing, low room light, artwork supplies the colour. Light is fully supported |
@@ -55,7 +61,7 @@ Parameter vector (the chosen design):
 | Motion | Subtle: 120 ms fades; native rectangles change in one step, never animated |
 | Accessibility | Visible focus ring, 4.5:1 text, state never shown by colour alone, reduced motion respected |
 
-Three shells were drawn and scored (`00-shell-candidates.html`):
+Three shells were drawn and scored on 2026-12-04 (`00-shell-candidates.html`):
 
 | Test from the brief | A · Bar and tray | B · Icon rail | C · Palette only |
 |---|---|---|---|
@@ -84,39 +90,26 @@ Left to right on Windows; on macOS the traffic lights come first and there are n
 
 | Part | In Stremio | In a service |
 |---|---|---|
-| Source switcher | `S Stremio ⌄` | `N Netflix ⌄` |
-| Navigation | Home · Library · Add-ons | Back · Forward · Reload |
-| Search field | "Search films and series" | "Search Netflix" |
+| Provider buttons (`ProviderBar.tsx`) | Stremio marked as the current one | The service marked as the current one |
+| Page controls | None | Back · Forward · Reload · Open in browser |
 | Now-playing pill | Shown while something plays elsewhere | Same |
 | Settings | Gear | Gear |
 | Caption buttons | Windows only | Windows only |
 
 - The empty parts of the bar drag the window.
-- The now-playing pill appears when the player or a background service is playing and you are looking at something else. Click returns to it.
-- Service home page, open in browser, sign out and close are in the tray, because a menu cannot open over the page.
-- In a service, Enter in the search field runs that service's own search (`search_service`). Shift+Enter searches everywhere and lands on the Stremio Search page.
+- Clicking a provider goes to it. Clicking the one that is showing goes to its home page. `Ctrl/⌘ 1` to `7` do the same.
+- A provider that plays in the background has a green dot, and its name says "playing" to a screen reader.
+- Under 1100 px the names shorten to the letters in `services.json`; the full name is the tooltip.
+- The now-playing pill appears when the player is playing and you are looking at something else. Click returns to it.
+- Sign out is in Settings, under Reset sign-in.
 
-### The tray (the switcher)
+### Stremio's own row
 
-- Opens from the source name or `Ctrl/⌘ J`. Closes on Escape, on a second click, or when a tile is chosen.
-- Seven equal tiles in registry order: Stremio, then each service with `kind` other than `test`. Each tile shows the name and one line of state in words, with a dot as a second cue:
-
-| Hub state | Tile text | Dot |
-|---|---|---|
-| active | Showing now | Green, plus the accent outline |
-| warm | Kept ready for 1:42 (counts down) | Amber |
-| background | Playing | Green |
-| absent | Closed | None |
-| external backend | Opens in your browser | None, with the ↗ icon |
-
-- The right side lists actions for the current source: home page, open in browser, sign out (`reset_service_profile`, with a confirmation), close.
-- `Ctrl/⌘ 1` to `7` switch directly without opening the tray.
-- When the tray opens over a service, the content rectangle becomes 136 px shorter in one step. The page reflows the way it does on a window resize.
-- At window widths under 1040 px the tiles drop their key hints and truncate the state line.
+Stremio is PlayRight's own page, so its sections (Home, Library, Add-ons) and its search field sit in a row at the top of that page. The row is not shown with a service, the player or Settings: a service has its own navigation and search.
 
 ### The command palette
 
-`Ctrl/⌘ K` opens RightKit's palette for commands: go to a page, switch source, change theme, open settings, player controls. It is a modal, so a visible service is hidden while it is open; the placeholder behind it says "Netflix is still open behind this." That hide is the one place the service leaves the screen, which is why the tray, not the palette, is the main switcher.
+`Ctrl/⌘ K` opens RightKit's palette for commands: go to a page, switch source, change theme, open settings, player controls. It is a modal, so a visible service is hidden while it is open; the placeholder behind it says "Netflix is still open behind this." That hide is the one place the service leaves the screen, which is why the bar, not the palette, is the main way to switch.
 
 ## A service view
 
@@ -157,7 +150,7 @@ At widths under 1000 px the streams column drops below the episodes.
 
 The picture is a native surface. The controls sit in a black dock under it, and panels open beside it, so nothing has to be drawn over the video.
 
-- **Bar:** turns black. It holds the switcher and a back link to the title.
+- **Bar:** turns black. It holds the provider buttons and a back link to the title.
 - **Dock (68 px):** the seek line on top (played, buffered, a knob, hover time), then play or pause, back 10 s, forward 30 s, time, title and episode, the P2P badge, volume, audio and subtitles, episodes, full screen, stop.
 - **Side panel (300 px):** audio tracks, subtitle tracks and speed as one list of radio items; or the episode list for a series. Opening it narrows the picture; it never covers it.
 - **Idle:** after 3 seconds of playback without pointer or key input, the bar, dock and panel hide and the picture takes the whole window. Any input brings them back. Paused playback never hides them.
@@ -168,7 +161,7 @@ The dock is black so it reads as part of the picture's letterbox. A true overlay
 
 ### Search
 
-- The bar's field is the search input. `/` focuses it. Typing two characters opens the Search page; results update 300 ms after the last key.
+- The field in Stremio's row is the search input. `/` focuses it. Typing two characters opens the Search page; results update 300 ms after the last key.
 - Top row: the result count, a type control (All, Films, Series), and "Search 'tide' in" with a chip per service that has a search URL.
 - **Best match:** the first result as a wide card with its description, Play or Resume, Details, and "Also on Netflix" chips from TMDB providers.
 - **Grid:** equal 2:3 posters with title, type and year. Provider chips under a poster open that service's own search for the title. A provider with no matching service shows as a muted "Other service" chip.
@@ -204,8 +197,7 @@ Three states have their own design:
 | Keys | Action |
 |---|---|
 | `Ctrl/⌘ K` | Command palette |
-| `Ctrl/⌘ J` | Open or close the tray |
-| `Ctrl/⌘ 1`–`7` | Switch to Stremio or a service |
+| `Ctrl/⌘ 1`–`7` | Go to Stremio or a service |
 | `Ctrl/⌘ W` | Close the current service |
 | `/` | Focus search |
 | `Alt ←` / `Alt →` (`⌘ [` / `⌘ ]`) | Back and forward: service history in a service, page history in Stremio |
@@ -213,7 +205,7 @@ Three states have their own design:
 | `Ctrl/⌘ ,` | Settings |
 | Arrow keys | Move between posters, rows, episodes and streams |
 | `Enter` | Open the focused poster; play the focused stream; resume from the deck |
-| `Escape` | Close the tray, palette, panel or dialog; leave full screen; else go back |
+| `Escape` | Close the palette, panel or dialog; leave full screen; else go back |
 | `?` | Shortcut list (RightKit) |
 
 Player, when the player page has focus:
@@ -240,7 +232,7 @@ The theme follows the OS by default and can be set in Settings or the palette (R
 
 | Role | Dark | Light |
 |---|---|---|
-| Bar and tray (`--rk-chrome`) | `#0f0f10` | `#eee9df` |
+| Bar (`--rk-chrome`) | `#0f0f10` | `#eee9df` |
 | Plane (`--rk-plane`) | `#17171a` | `#fffcf5` |
 | Raised panel (`--rk-elevated`) | `#1f1f23` | `#ffffff` |
 | Text (`--rk-ink`) | `#f2f0ec` | `#231f1a` |
@@ -255,8 +247,8 @@ Colour rules: the accent marks the one primary action, the current selection and
 
 | Part | RightKit piece |
 |---|---|
-| Frame, bar, plane | `AppShell` from `@rightkit/react-shell/react` with `sidebar={false}`, `sidebarToggle={false}`, `titlebarStart` (switcher and navigation), `title` with `titleFill` (search field), `titlebarEnd` (pill and settings); `--rk-titlebar-height: 40px` |
-| Tray | `AppShell` `planeBar` (a row at the top of the plane that already exists as a slot) |
+| Frame, bar, plane | `AppShell` from `@rightkit/react-shell/react` with `sidebar={false}`, `sidebarToggle={false}`, `titlebarStart` (provider buttons), `titlebarEnd` (page controls, pill and settings); `--rk-titlebar-height: 40px` |
+| Stremio's row | `AppShell` `planeBar` (a row at the top of the plane that already exists as a slot) |
 | Caption buttons, drag regions | `Titlebar` via `AppShell`, `bridge` from `@rightkit/tauri-shell` |
 | Palette and shortcut list | `ShellProvider`'s `CommandPalette` and `ShortcutHelp`; app commands through `AppShell` `commands`; chords through `useShortcuts` |
 | Buttons, inputs, controls | `Button`, `IconButton`, `Input`, `SegmentedControl`, `Slider`, `Badge`, `Pill` |
@@ -292,17 +284,17 @@ No app code was written. In the order to do them:
 
 | File | Change |
 |---|---|
-| `src/App.tsx` | Drop `groups`-driven sidebar: pass `sidebar={false}` and `sidebarToggle={false}`. Build the bar from `titlebarStart`, `title` + `titleFill`, `titlebarEnd`. Hold `trayOpen` and render the tray through `planeBar`. Register palette commands and the shortcuts in the table above. Call `services.setOverlay` when the palette or a dialog opens. Add a route history for Stremio back and forward. Lift the search query into the bar field. |
-| `src/components/SourceSwitcher.tsx` (new) | The switcher button and the tray: tiles from `list_services` and `service-states`, the warm countdown, the action list. |
-| `src/components/SearchField.tsx` (new) | The bar's field: scope label, `/` focus, Enter and Shift+Enter behaviour. |
+| `src/App.tsx` | Drop `groups`-driven sidebar: pass `sidebar={false}` and `sidebarToggle={false}`. Build the bar from `titlebarStart` and `titlebarEnd`, and Stremio's row through `planeBar`. Register palette commands and the shortcuts in the table above. Call `services.setOverlay` when the palette or a dialog opens. Add a route history for Stremio back and forward. Lift the search query into the field in Stremio's row. |
+| `src/components/ProviderBar.tsx` (new) | One button per provider, from `list_services` and `service-states`. |
+| `src/components/SearchField.tsx` (new) | Stremio's search field: `/` focus, Enter. |
 | `src/components/ui.tsx` | Replace `Button`, `Notice`, `Modal` with the RightKit ones. `Poster` becomes `MediaTile` at a fixed ratio with no `title` attribute. `Row` becomes the shelf with arrow-key focus and "See all". Keep `useRectReporter`. |
 | `src/views/Home.tsx` | Resume deck, "Opened in your services" line, shelves, per-row skeleton and error. |
 | `src/views/Detail.tsx` | Two-column layout, primary play button with the best-stream rule, streams grouped by add-on with the filter, `MPV_MISSING` notice, consent as `ActionDialog`. |
 | `src/views/Player.tsx` | Dock and side panel, idle hide, the player shortcuts, the macOS remote state. Report the picture rectangle as it changes. |
-| `src/views/Search.tsx` | Take the query from the bar; best-match card; grid; type control; states. |
+| `src/views/Search.tsx` | Take the query from Stremio's row; best-match card; grid; type control; states. |
 | `src/views/Library.tsx`, `src/views/Addons.tsx` | Tabs and grids; add-on list with confirm and prompt dialogs. |
 | `src/views/ServiceView.tsx` | Full-bleed plane, the state lines, the progress line. |
-| `src/styles.css` | Remove the `pr-btn`, `pr-notice`, `pr-modal` rules; add layout for the bar, tray, deck, shelf, detail, dock. Set `--rk-titlebar-height: 40px` and map `--rk-brand` and `--rk-brand-dark` to the brand colours (the shell currently shows RightKit's default purple). |
+| `src/styles.css` | Remove the `pr-btn`, `pr-notice`, `pr-modal` rules; add layout for the bar, deck, shelf, detail, dock. Set `--rk-titlebar-height: 40px` and map `--rk-brand` and `--rk-brand-dark` to the brand colours (the shell currently shows RightKit's default purple). |
 | `src/lib/api.ts` | Add what the new screens read: last-used stream per title, next episode, `set_immersive`. |
 | `src-tauri/src/player.rs`, `kit/mpv` | Start embedded mpv without its own on-screen controls (`--osc=no`), since the dock replaces them. Report pointer activity over the video (mpv's `mouse-pos` property) as an event so the dock can reappear. Handle Next and Previous. |
 | `src-tauri/src/media_session.rs` | Map the Next and Previous media keys. |
@@ -313,5 +305,4 @@ No app code was written. In the order to do them:
 
 - The mockups were rendered headless in Chrome at 1280 × 800 (dark and light) and 900 × 560, and checked by eye. They were not run inside the app, and no app build was made.
 - Whether mpv reports `mouse-pos` when embedded with `--wid`, and whether clicks on the video reach the app, has not been tested. If not, the dock stays visible while the pointer is inside the window.
-- Resizing a service web view when the tray opens should be as cheap as a window resize; it has not been measured on WebView2 or WKWebView.
 - The handoff notes that no service page, mpv window or Windows embedding has yet been seen working. This design assumes they do.

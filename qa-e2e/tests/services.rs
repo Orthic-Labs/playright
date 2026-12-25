@@ -1,4 +1,4 @@
-//! J-004: every service in the registry, and the DRM check, opens from the source tray, signed out.
+//! J-004: every service in the registry opens from its title bar button, signed out.
 //! A page that cannot open leaves its error in the shell. A page that opens becomes a second view in the main window, and
 //! from then on the owner door has no `main` webview window to answer for (Tauri's `get_webview_window` returns none for
 //! a window with two views), so each service gets its own launch. The door never reaches a service page: what the page
@@ -6,8 +6,7 @@
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
-const SERVICES: [&str; 7] = [
-    "drm-check",
+const SERVICES: [&str; 6] = [
     "youtube",
     "soundcloud",
     "netflix",
@@ -20,10 +19,9 @@ const SECOND_VIEW: &str = "window_not_found";
 fn open(sc: &Scenario, id: &str) -> Step<()> {
     let mut app = must("launch the app", App::launch(sc))?;
     must("reach the main view", app.enter_main_view())?;
-    let tile = format!("[data-testid=\"tile-{id}\"]");
-    app.press(SOURCE_SWITCHER)?;
-    app.wait_present(&tile)?;
-    app.press(&tile)?;
+    let provider = format!("[data-testid=\"provider-{id}\"]");
+    app.wait_present(&provider)?;
+    app.press(&provider)?;
     let opened = wait_until("the page to open or fail", UI, || {
         match app.count(SERVICE_FAILURE) {
             Ok(0) => Ok(None),
@@ -49,7 +47,7 @@ fn services_scenario(sc: &Scenario) -> Step<()> {
 }
 
 #[test]
-fn every_service_opens_from_the_tray_signed_out() {
+fn every_service_opens_from_the_title_bar_signed_out() {
     harness()
         .expect("the QA harness")
         .scenario("journey J-004", "fast", &[PLATFORM], |sc: &Scenario| {

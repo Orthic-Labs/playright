@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use playright_qa_e2e::shell::{is_switcher, is_tile, named, Shell};
+use playright_qa_e2e::shell::{is_provider, named, Shell};
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
@@ -151,18 +151,15 @@ fn torrent(app: &App) -> Step<()> {
 }
 
 fn over_a_service(app: &App) -> Step<()> {
-    app.press(SOURCE_SWITCHER)?;
-    app.wait_present("[data-testid=\"tile-youtube\"]")?;
-    app.press("[data-testid=\"tile-youtube\"]")?;
+    app.press("[data-testid=\"provider-youtube\"]")?;
     let shell = Shell::of(app)?;
     wait_until("YouTube to open", UI, || {
         shell.read(|_, root| {
-            root.find(&|node| is_switcher(node) && named(node, &|name| name.contains("YouTube")))
+            root.find(&|node| named(node, &|name| name.starts_with("Opening YouTube")))
                 .map(|_| ())
         })
     })?;
-    shell.press("the source switcher", &is_switcher)?;
-    shell.press("the Stremio tile", &|node| is_tile(node, "Stremio"))?;
+    shell.press("the Stremio button", &|node| is_provider(node, "Stremio"))?;
     shell.press("the film", &|node| {
         node.role == "button" && named(node, &|name| name.starts_with(FILM))
     })?;
