@@ -14,7 +14,7 @@ One dark theme. Tokens are the `--pr-*` variables at the top of `src/styles.css`
 
 ## One thing plays at a time
 
-Leaving a source stops it: service pages are paused, held paused, and kept loaded so that coming back is instant: the last three, for half an hour, then closed; the player stops and saves its place. Minimising the window stops nothing. The system's media keys act on whatever is showing.
+Leaving a source stops it: service pages are paused, held paused, and kept loaded so that coming back is instant: the last three, for as long as Stream is open; the player stops and saves its place. Minimising the window stops nothing. The system's media keys act on whatever is showing.
 
 ## Screens
 
