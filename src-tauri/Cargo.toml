@@ -73,6 +73,10 @@ rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "t
 [target.'cfg(windows)'.dependencies]
 win-surface = { path = "../crates/win-surface" }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Reads the installed Safari's version (already in the tree through Tauri).
+plist = "1"
+
 [features]
 default = []
 # Tauri's embedded-frontend mode (`tauri build` selects it). A QA UI build names it too: a hidden run has no dev server.

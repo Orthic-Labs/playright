@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-// Stages the Windows mpv helper for bundling: downloads one pinned build, verifies the archive and the executable
+// Stages the mpv helper for bundling.
+// macOS (Apple silicon): the mpv project's own release, verified against a pinned SHA-256 digest and unpacked as
+// src-tauri/binaries/mpv.app, which Tauri puts in the app's Contents/Helpers (tauri.macos.conf.json).
+// Windows: downloads one pinned build, verifies the archive and the executable
 // against pinned SHA-256 digests, and writes src-tauri/binaries/mpv-<target>.exe, which Tauri bundles as the
 // externalBin `binaries/mpv` (installed next to the app as mpv.exe).
 //
@@ -13,7 +16,7 @@
 // Needs Node 22 and `7z` on PATH (GitHub's Windows runners) or Windows' own tar.exe (bsdtar). No npm dependencies.
 
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -29,6 +32,9 @@ const MIRRORS = [
   `https://master.dl.sourceforge.net/project/mpv-player-windows/64bit/${ASSET}?viasf=1`,
   `https://sourceforge.net/projects/mpv-player-windows/files/64bit/${ASSET}/download`,
 ];
+const MAC_ASSET = "mpv-v0.42.0-macos-15-arm.zip";
+const MAC_SHA256 = "be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2c10d7be69";
+const MAC_URL = `https://github.com/mpv-player/mpv/releases/download/v0.42.0/${MAC_ASSET}`;
 const SUPPORTED_TARGETS = new Set(["x86_64-pc-windows-msvc", "x86_64-pc-windows-gnu"]);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -46,15 +52,15 @@ async function sha256(path) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function download(dest) {
+async function download(dest, asset, urls, pin) {
   let lastError;
   for (let attempt = 0; attempt < 4; attempt++) {
-    for (const url of MIRRORS) {
+    for (const url of urls) {
       try {
         // curl, not fetch: Node's fetch has crashed mid-download on the Windows runners (undici assert).
         execFileSync("curl", ["--fail", "--location", "--silent", "--show-error", "--retry", "3", "--connect-timeout", "30", "--user-agent", "stage-mpv/1", "--output", dest, url], { stdio: "inherit" });
         const digest = await sha256(dest);
-        if (digest === ARCHIVE_SHA256) return;
+        if (digest === pin) return;
         throw new Error(`archive digest ${digest} does not match the pin`);
       } catch (e) {
         lastError = e;
@@ -63,13 +69,39 @@ async function download(dest) {
     }
     await sleep(2000 * 2 ** attempt);
   }
-  throw new Error(`could not download ${ASSET}: ${lastError?.message}`);
+  throw new Error(`could not download ${asset}: ${lastError?.message}`);
+}
+
+async function stageMac() {
+  const bins = join(root, "src-tauri", "binaries");
+  const app = join(bins, "mpv.app");
+  const mark = join(bins, "mpv.app.pin");
+  if (existsSync(app) && existsSync(mark) && readFileSync(mark, "utf8") === MAC_SHA256) {
+    console.log(`stage-mpv: ${app} is already the pinned build`);
+    return;
+  }
+  const work = mkdtempSync(join(tmpdir(), "stage-mpv-"));
+  try {
+    const archive = join(work, MAC_ASSET);
+    await download(archive, MAC_ASSET, [MAC_URL], MAC_SHA256);
+    execFileSync("ditto", ["-xk", archive, work], { stdio: "inherit" });
+    execFileSync("tar", ["-xzf", join(work, "mpv.tar.gz"), "-C", work], { stdio: "inherit" });
+    mkdirSync(bins, { recursive: true });
+    rmSync(mark, { force: true });
+    rmSync(app, { recursive: true, force: true });
+    execFileSync("ditto", [join(work, "mpv.app"), app], { stdio: "inherit" });
+    writeFileSync(mark, MAC_SHA256);
+    console.log(`stage-mpv: staged ${MAC_ASSET} as ${app}`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 async function main() {
-  const target = arg("--target", "x86_64-pc-windows-msvc");
+  const target = arg("--target", process.platform === "darwin" ? "aarch64-apple-darwin" : "x86_64-pc-windows-msvc");
+  if (target === "aarch64-apple-darwin") return stageMac();
   if (!SUPPORTED_TARGETS.has(target)) {
-    throw new Error(`no pinned mpv build for ${target}; mpv is staged for Windows x64 only`);
+    throw new Error(`no pinned mpv build for ${target}; mpv is staged for Windows x64 and Apple silicon`);
   }
   const out = join(root, "src-tauri", "binaries", `mpv-${target}.exe`);
   if (existsSync(out) && (await sha256(out)) === EXE_SHA256) {
@@ -79,7 +111,7 @@ async function main() {
   const work = mkdtempSync(join(tmpdir(), "stage-mpv-"));
   try {
     const archive = join(work, ASSET);
-    await download(archive);
+    await download(archive, ASSET, MIRRORS, ARCHIVE_SHA256);
     const extracted = join(work, "x");
     // Only mpv.exe: the build is one static executable. d3dcompiler_43.dll is for Windows releases older than the
     // Windows 11 minimum, and the updater and installer scripts are not shipped.

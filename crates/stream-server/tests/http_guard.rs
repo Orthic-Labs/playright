@@ -25,8 +25,6 @@ fn loopback_listener_refuses_web_origins_foreign_hosts_and_unknown_leases() {
         rightkit_child_process::command_std(env!("CARGO_BIN_EXE_playright-stream-server"))
             .arg("--cache-dir")
             .arg(dir.path())
-            .arg("--cache-limit-bytes")
-            .arg("1000000")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

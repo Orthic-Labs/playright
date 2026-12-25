@@ -143,7 +143,6 @@ export default function Detail(props: {
   const groups = [...new Set(shown.map((s) => s.addonName))].map((name) => ({ name, items: shown.filter((s) => s.addonName === name) }));
   const video = meta.videos.find((v) => v.id === videoId);
   const playLabel = isSeries ? (video ? `Play S${video.season} E${video.episode}` : "Choose an episode") : "Play";
-  const onMac = navigator.userAgent.includes("Mac");
 
   return (
     <div className="pr-detail" data-testid="detail">
@@ -212,7 +211,7 @@ export default function Detail(props: {
           {mpvMissing && (
             <Notice kind="warn">
               PlayRight needs mpv to play this.{" "}
-              {onMac ? "Install it with brew install mpv, or put mpv.app in Applications." : "The bundled player is missing; reinstall PlayRight."}{" "}
+              The player inside PlayRight is missing. Reinstall PlayRight.{" "}
               <button type="button" className="pr-link" onClick={() => setMpvMissing(false)}>
                 Check again
               </button>

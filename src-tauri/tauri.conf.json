@@ -16,7 +16,7 @@
         "title": "PlayRight",
         "width": 1180,
         "height": 760,
-        "minWidth": 900,
+        "minWidth": 960,
         "minHeight": 560,
         "resizable": true,
         "center": true,

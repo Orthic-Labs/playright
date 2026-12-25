@@ -10,7 +10,7 @@ import { shell, shellBridge } from "./lib/shell";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
-import { errorText, on, player, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
+import { errorText, on, player, setMini, type Blocked, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
 import { ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
 import SearchField from "./components/SearchField";
 import Home from "./views/Home";
@@ -18,6 +18,8 @@ import Search from "./views/Search";
 import Library from "./views/Library";
 import Addons from "./views/Addons";
 import AddonConfig from "./views/AddonConfig";
+import TorrentioSettings from "./views/TorrentioSettings";
+import { isTorrentio } from "./lib/torrentio";
 import Detail from "./views/Detail";
 import ServiceView from "./views/ServiceView";
 import Player from "./views/Player";
@@ -41,6 +43,8 @@ export default function App() {
   const [playerView, setPlayerView] = useState<PlayerView | null>(null);
   const [serviceError, setServiceError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const [mini, setMiniOn] = useState(false);
   const platform = detectPlatform();
   const mod = platform === "macos" ? "⌘" : "Ctrl";
 
@@ -68,7 +72,8 @@ export default function App() {
     player.state().then(setPlayerView).catch(() => {});
     const offHub = on<HubState>("service-states", setHubState);
     const offPlayer = on<PlayerView>("player-state", setPlayerView);
-    return () => { offHub(); offPlayer(); };
+    const offBlocked = on<Blocked>("service-blocked", setBlocked);
+    return () => { offHub(); offPlayer(); offBlocked(); };
   }, [phase.kind]);
 
   const shown = useMemo(() => list.filter((s) => !hidden.includes(s.id)), [list, hidden]);
@@ -109,6 +114,13 @@ export default function App() {
     },
     [go, openService, route, serviceError],
   );
+
+  // The notice about a refused page goes away by itself.
+  useEffect(() => {
+    if (!blocked) return;
+    const t = window.setTimeout(() => setBlocked(null), 12_000);
+    return () => window.clearTimeout(t);
+  }, [blocked]);
 
   const toAddons = useCallback(() => go({ kind: "addons" }), [go]);
 
@@ -171,11 +183,23 @@ export default function App() {
     </button>
   );
 
-  const titlebarStart = <ProviderBar sources={sources} hub={hubState} currentId={currentId} mod={mod} onPick={pick} />;
+  const toggleMini = () => void setMini(!mini).then(() => setMiniOn(!mini)).catch(() => {});
+
+  const titlebarStart = mini ? undefined : <ProviderBar sources={sources} hub={hubState} currentId={currentId} mod={mod} onPick={pick} />;
 
   const titlebarEnd = (
     <div className="pr-bar-end">
-      {svc && (
+      {svc && blocked?.id === svc.id && (
+        <span className="pr-blocked" role="status" data-testid="blocked">
+          <span>{blocked.host} is outside {svc.name}</span>
+          {blocked.canOpen && (
+            <button type="button" className="pr-pill" onClick={() => { setBlocked(null); void hub.openBlocked().catch(() => {}); }}>
+              Open in browser
+            </button>
+          )}
+        </span>
+      )}
+      {svc && !mini && (
         <>
           {iconButton("Back", "‹", () => void hub.action(svc.id, "back"))}
           {iconButton("Forward", "›", () => void hub.action(svc.id, "forward"))}
@@ -184,18 +208,23 @@ export default function App() {
           <span className="pr-bar-sep" aria-hidden="true" />
         </>
       )}
-      {playing && route.kind !== "player" && (
+      {playing && route.kind !== "player" && !mini && (
         <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing" title={playerView?.media?.name} aria-label={`Now playing: ${playerView?.media?.name ?? "open the player"}`}>
           <span aria-hidden="true">▶</span> <span className="pr-pill-name">{playerView?.media?.name ?? "Now playing"}</span>
         </button>
       )}
-      {iconButton("Settings", "⚙", () => go({ kind: "settings" }))}
+      {(mini || svc || route.kind === "player") && (
+        <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : "Small window that stays on top"} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
+          {mini ? "◳" : "◱"}
+        </button>
+      )}
+      {!mini && iconButton("Settings", "⚙", () => go({ kind: "settings" }))}
     </div>
   );
 
   // Stremio is PlayRight's own page, so its sections and its search sit in a row of that page. A service brings its own.
   const stremioRow =
-    svc || route.kind === "service" || route.kind === "player" || route.kind === "settings" ? undefined : (
+    mini || svc || route.kind === "service" || route.kind === "player" || route.kind === "settings" ? undefined : (
       <div className="pr-stremio-row">
         <nav className="pr-bar-nav" aria-label="Stremio">
           {navItem("home", "Home")}
@@ -249,7 +278,8 @@ export default function App() {
       )}
       {route.kind === "library" && <Library onOpenMeta={openMeta} onPlaying={toPlayer} />}
       {route.kind === "addons" && <Addons onConfigure={(address, installed) => go({ kind: "addon-config", address, installed })} />}
-      {route.kind === "addon-config" && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
+      {route.kind === "addon-config" && isTorrentio(route.address) && <TorrentioSettings key={route.address} address={route.address} openExternal={openExternal} onDone={toAddons} />}
+      {route.kind === "addon-config" && !isTorrentio(route.address) && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
       {route.kind === "detail" && <Detail key={`${route.type}:${route.id}:${route.videoId ?? ""}`} type={route.type} id={route.id} videoId={route.videoId} autoplay={route.autoplay} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
       {route.kind === "service" && svc && <ServiceView key={svc.id} info={svc} state={stateOf(svc.id)} error={serviceError} />}
       {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} onNext={playNext} />}

@@ -1,7 +1,7 @@
 # PlayRight Third-Party Notices
 
 Build provenance: PlayRight 0.1.0, effective 2026-10-24.
-inputs: pnpm-lock.yaml sha256 2315158b74e9fbde632974ec5c2c02e69c1f0a078f6ad9917764d0681f577ab8; Cargo.lock sha256 dd2202bc943265ad79eaf914a82741d46d084f0f23cb04f7c9b84e1f654ff98b; legal/THIRD_PARTY_NPM_LICENSES.html sha256 7625ad6b98946dbaca3134c49c0c8af9ee45b1dfb8b0892624ad28d29c528ff0.
+inputs: pnpm-lock.yaml sha256 2315158b74e9fbde632974ec5c2c02e69c1f0a078f6ad9917764d0681f577ab8; Cargo.lock sha256 b5c29c98e93291c582136312e82472c83f82cf065fa7449aa1c2aa6d359f53aa; legal/THIRD_PARTY_NPM_LICENSES.html sha256 7625ad6b98946dbaca3134c49c0c8af9ee45b1dfb8b0892624ad28d29c528ff0.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
 PlayRight includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.
@@ -14,14 +14,14 @@ The production npm packages bundled into the PlayRight interface, with their lic
 
 The Rust crates linked into the PlayRight program are exactly those locked by Cargo.lock (sha256 above); each crate's licence is declared in its manifest on crates.io.
 
-## mpv and FFmpeg (Windows builds only)
+## mpv and FFmpeg
 
-The Windows installer bundles `mpv.exe`, a build of mpv (https://mpv.io) that statically links FFmpeg
-(https://ffmpeg.org) and other libraries. That build is distributed under the GNU General Public License,
+PlayRight bundles a build of mpv (https://mpv.io) with FFmpeg (https://ffmpeg.org) and other libraries:
+`mpv.exe` on Windows, `mpv.app` on macOS. Those builds are distributed under the GNU General Public License,
 version 3 or later (parts of it under GPLv2+/LGPLv2.1+). PlayRight runs it as a separate helper process.
-The exact source of the bundled build is identified in `scripts/stage-mpv.mjs` (archive name and SHA-256);
+The exact source of each bundled build is identified in `scripts/stage-mpv.mjs` (archive name and SHA-256);
 the corresponding source code is available from the mpv and FFmpeg projects, and on request from the publisher
-for three years from distribution. macOS builds do not bundle mpv; they use an mpv the user has installed.
+for three years from distribution.
 
 ## librqbit (stream server sidecar)
 

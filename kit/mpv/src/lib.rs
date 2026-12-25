@@ -78,6 +78,8 @@ pub enum Control {
     AudioTrack(i64),
     /// `None` turns subtitles off.
     SubtitleTrack(Option<i64>),
+    /// Keep mpv's own window above other windows.
+    KeepAbove(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +236,7 @@ impl Mpv {
             Control::AudioTrack(id) => ipc::set_property("aid", json!(id)),
             Control::SubtitleTrack(Some(id)) => ipc::set_property("sid", json!(id)),
             Control::SubtitleTrack(None) => ipc::set_property("sid", json!("no")),
+            Control::KeepAbove(on) => ipc::set_property("ontop", json!(on)),
         };
         self.send(command)
     }

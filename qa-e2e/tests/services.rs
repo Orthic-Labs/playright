@@ -6,8 +6,9 @@
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
-const SERVICES: [&str; 6] = [
+const SERVICES: [&str; 7] = [
     "youtube",
+    "youtube-music",
     "soundcloud",
     "netflix",
     "prime",

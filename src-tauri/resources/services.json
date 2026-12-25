@@ -1,12 +1,16 @@
 {
-  "_note": "Service registry (app configuration, compiled into the shell). Home URLs are the services' public sites. Search templates, allow-lists, watch-page patterns and TMDB provider ids are unverified starting values from the plan: confirm each during M0. {q} is the URL-encoded query. navigationPolicy is 'log' until M0 has recorded the sign-in hosts.",
+  "_note": "Service registry (app configuration, compiled into the shell). Home URLs are the services' public sites. A page outside a service's allow-list is refused; '@name' in a list stands for that group. The google group is Google's own published list (google.com/supported_domains): signing in passes through the country host. Embedded frames are not limited. Search templates, watch-page patterns and TMDB provider ids are unverified starting values from the plan. {q} is the URL-encoded query, {safari} the installed Safari's version.",
   "schema": 1,
   "defaults": {
     "warmSeconds": 120,
     "maxWarm": 1,
-    "navigationPolicy": "log",
+    "navigationPolicy": "enforce",
     "exclusiveAudio": "pause",
-    "userAgentMac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15"
+    "userAgentMac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{safari} Safari/605.1.15"
+  },
+  "groups": {
+    "google": ["google.com", "google.ad", "google.ae", "google.com.af", "google.com.ag", "google.al", "google.am", "google.co.ao", "google.com.ar", "google.as", "google.at", "google.com.au", "google.az", "google.ba", "google.com.bd", "google.be", "google.bf", "google.bg", "google.com.bh", "google.bi", "google.bj", "google.com.bn", "google.com.bo", "google.com.br", "google.bs", "google.bt", "google.co.bw", "google.by", "google.com.bz", "google.ca", "google.cd", "google.cf", "google.cg", "google.ch", "google.ci", "google.co.ck", "google.cl", "google.cm", "google.cn", "google.com.co", "google.co.cr", "google.com.cu", "google.cv", "google.com.cy", "google.cz", "google.de", "google.dj", "google.dk", "google.dm", "google.com.do", "google.dz", "google.com.ec", "google.ee", "google.com.eg", "google.es", "google.com.et", "google.fi", "google.com.fj", "google.fm", "google.fr", "google.ga", "google.ge", "google.gg", "google.com.gh", "google.com.gi", "google.gl", "google.gm", "google.gr", "google.com.gt", "google.gy", "google.com.hk", "google.hn", "google.hr", "google.ht", "google.hu", "google.co.id", "google.ie", "google.co.il", "google.im", "google.co.in", "google.iq", "google.is", "google.it", "google.je", "google.com.jm", "google.jo", "google.co.jp", "google.co.ke", "google.com.kh", "google.ki", "google.kg", "google.co.kr", "google.com.kw", "google.kz", "google.la", "google.com.lb", "google.li", "google.lk", "google.co.ls", "google.lt", "google.lu", "google.lv", "google.com.ly", "google.co.ma", "google.md", "google.me", "google.mg", "google.mk", "google.ml", "google.com.mm", "google.mn", "google.com.mt", "google.mu", "google.mv", "google.mw", "google.com.mx", "google.com.my", "google.co.mz", "google.com.na", "google.com.ng", "google.com.ni", "google.ne", "google.nl", "google.no", "google.com.np", "google.nr", "google.nu", "google.co.nz", "google.com.om", "google.com.pa", "google.com.pe", "google.com.pg", "google.com.ph", "google.com.pk", "google.pl", "google.pn", "google.com.pr", "google.ps", "google.pt", "google.com.py", "google.com.qa", "google.ro", "google.ru", "google.rw", "google.com.sa", "google.com.sb", "google.sc", "google.se", "google.com.sg", "google.sh", "google.si", "google.sk", "google.com.sl", "google.sn", "google.so", "google.sm", "google.sr", "google.st", "google.com.sv", "google.td", "google.tg", "google.co.th", "google.com.tj", "google.tl", "google.tm", "google.tn", "google.to", "google.com.tr", "google.tt", "google.com.tw", "google.co.tz", "google.com.ua", "google.co.ug", "google.co.uk", "google.com.uy", "google.co.uz", "google.com.vc", "google.co.ve", "google.co.vi", "google.com.vn", "google.vu", "google.ws", "google.rs", "google.co.za", "google.co.zm", "google.co.zw", "google.cat"],
+    "amazon": ["amazon.com", "amazon.ae", "amazon.ca", "amazon.cn", "amazon.co.jp", "amazon.co.uk", "amazon.co.za", "amazon.com.au", "amazon.com.be", "amazon.com.br", "amazon.com.mx", "amazon.com.tr", "amazon.de", "amazon.eg", "amazon.es", "amazon.fr", "amazon.ie", "amazon.in", "amazon.it", "amazon.nl", "amazon.pl", "amazon.sa", "amazon.se", "amazon.sg"]
   },
   "services": [
     {
@@ -35,8 +39,7 @@
       "search": "https://www.primevideo.com/search?phrase={q}",
       "allow": [
         "primevideo.com",
-        "amazon.com",
-        "amazon.in"
+        "@amazon"
       ],
       "background": "pause-then-close",
       "backend": "embedded",
@@ -95,7 +98,7 @@
       "allow": [
         "youtube.com",
         "youtu.be",
-        "google.com",
+        "@google",
         "googlevideo.com",
         "ytimg.com",
         "gstatic.com"
@@ -110,6 +113,30 @@
       "notes": "Google may refuse account sign-in inside an embedded web view. Test signed-out and signed-in separately. Set background to keep-playing if you want it as a music source."
     },
     {
+      "id": "youtube-music",
+      "name": "YouTube Music",
+      "profile": "youtube",
+      "short": "YM",
+      "kind": "audio",
+      "home": "https://music.youtube.com/",
+      "search": "https://music.youtube.com/search?q={q}",
+      "allow": [
+        "youtube.com",
+        "youtu.be",
+        "@google",
+        "googlevideo.com",
+        "ytimg.com",
+        "gstatic.com"
+      ],
+      "keepQuery": [
+        "v",
+        "list"
+      ],
+      "background": "keep-playing",
+      "backend": "embedded",
+      "notes": "Shares YouTube's sign-ins."
+    },
+    {
       "id": "soundcloud",
       "name": "SoundCloud",
       "profile": "youtube",
@@ -118,11 +145,14 @@
       "home": "https://soundcloud.com/discover",
       "search": "https://soundcloud.com/search?q={q}",
       "allow": [
-        "soundcloud.com"
+        "soundcloud.com",
+        "@google",
+        "facebook.com",
+        "appleid.apple.com"
       ],
       "background": "keep-playing",
       "backend": "embedded",
-      "notes": "Shares YouTube's sign-ins, so a Google account is signed in once for both. Use email sign-in if the Google option is refused."
+      "notes": "Shares YouTube's sign-ins, so a Google account is signed in once for both. The profile key stays 'youtube': another key is an empty profile, and would sign everyone out."
     }
   ]
 }

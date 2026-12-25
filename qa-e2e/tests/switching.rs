@@ -1,9 +1,9 @@
 //! J-005: with a service open, the title bar buttons switch to the next service, again and again,
-//! and the window keeps answering.
+//! and the window keeps answering. Mini mode then opens and closes over the page.
 //! The owner door has no main webview window once a service page shares it (see J-004), so the shell is read and pressed
 //! through its accessibility tree: semantic presses only, which reach a hidden window and never move the pointer, the
 //! keyboard or the focus.
-use playright_qa_e2e::shell::{is_provider, shows, Shell};
+use playright_qa_e2e::shell::{is_provider, named, shows, Shell};
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
@@ -43,6 +43,21 @@ fn switching_scenario(sc: &Scenario) -> Step<()> {
             break;
         }
     }
+    let outcome = outcome.and_then(|()| {
+        for (press, then) in [
+            ("Mini mode", "Leave mini mode"),
+            ("Leave mini mode", "Mini mode"),
+        ] {
+            shell.press(press, &|node| named(node, &|name| name == press))?;
+            wait_until(then, UI, || {
+                shell.read(|_, root| {
+                    root.find(&|node| named(node, &|name| name == then))
+                        .map(|_| ())
+                })
+            })?;
+        }
+        Ok(())
+    });
     must("stop the app", app.stop_checked())?;
     outcome
 }

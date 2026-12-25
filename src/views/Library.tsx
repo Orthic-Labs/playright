@@ -27,7 +27,7 @@ export default function Library(props: { onOpenMeta: (m: MetaPreview) => void; o
       if (!r.cancelled) props.onPlaying();
     } catch (e) {
       const t = errorText(e);
-      setError(t.includes(MPV_MISSING) ? "The native player (mpv) was not found. On macOS install it with Homebrew (brew install mpv)." : t);
+      setError(t.includes(MPV_MISSING) ? "The player inside PlayRight is missing. Reinstall PlayRight." : t);
     }
   };
 

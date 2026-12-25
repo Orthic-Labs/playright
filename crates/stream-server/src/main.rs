@@ -1,6 +1,6 @@
 //! Loopback stream server: plays one file of a torrent to the local player over HTTP range requests.
 //!
-//!   playright-stream-server --cache-dir <dir> --cache-limit-bytes <n>
+//!   playright-stream-server --cache-dir <dir>
 //!
 //! Control is JSON lines on stdin (one request per line, each with a numeric `id`), answers are JSON lines on stdout.
 //! The first stdout line is `{"ready":true,"port":N}`. Requests:
@@ -15,8 +15,8 @@
 //! The HTTP side listens on 127.0.0.1 with a random port and serves only `GET`/`HEAD /s/<lease>`. A lease is 256 random
 //! bits and is the only way to reach a file. A request carrying an `Origin` header (any web page, including one inside
 //! a local web view) is refused, as is any `Host` other than `127.0.0.1:<port>`. No CORS, no listing, no other path.
-//! Files are written under the cache directory and deleted when their last lease is revoked; a file larger than the
-//! cache limit is refused.
+//! Files are written under the cache directory and deleted when their last lease is revoked; a file the disk
+//! has no room for is refused.
 
 use std::collections::{HashMap, HashSet};
 use std::io::SeekFrom;
@@ -55,7 +55,6 @@ struct State {
     session: tokio::sync::OnceCell<Arc<Session>>,
     cache_dir: PathBuf,
     port: u16,
-    cache_limit: u64,
     leases: Mutex<HashMap<String, Arc<LeaseEntry>>>,
 }
 
@@ -69,23 +68,14 @@ async fn main() {
 
 struct Args {
     cache_dir: PathBuf,
-    cache_limit: u64,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
     let mut cache_dir = None;
-    let mut cache_limit = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--cache-dir" => cache_dir = args.next().map(PathBuf::from),
-            "--cache-limit-bytes" => {
-                cache_limit = Some(
-                    args.next()
-                        .context("--cache-limit-bytes needs a value")?
-                        .parse()?,
-                )
-            }
             "--version" => {
                 println!("{}", json!({ "version": env!("CARGO_PKG_VERSION") }));
                 std::process::exit(0);
@@ -97,10 +87,7 @@ fn parse_args() -> anyhow::Result<Args> {
     if !cache_dir.is_absolute() {
         bail!("--cache-dir must be absolute");
     }
-    Ok(Args {
-        cache_dir,
-        cache_limit: cache_limit.unwrap_or(10 * 1024 * 1024 * 1024),
-    })
+    Ok(Args { cache_dir })
 }
 
 async fn run() -> anyhow::Result<()> {
@@ -115,7 +102,6 @@ async fn run() -> anyhow::Result<()> {
         session: tokio::sync::OnceCell::new(),
         cache_dir: args.cache_dir.clone(),
         port,
-        cache_limit: args.cache_limit,
         leases: Mutex::new(HashMap::new()),
     });
 
@@ -320,6 +306,23 @@ fn percent_encode(s: &str) -> String {
     out
 }
 
+/// Left free on the disk, whatever plays.
+const KEEP_FREE: u64 = 2 * GB;
+const GB: u64 = 1_000_000_000;
+
+/// The whole file is on the disk while it plays, and is deleted when playback stops.
+fn room_for(length: u64, free: u64) -> anyhow::Result<()> {
+    let needed = length.saturating_add(KEEP_FREE);
+    if needed > free {
+        bail!(
+            "Not enough disk space. This stream needs {} GB free while it plays, and there is {} GB.",
+            needed.div_ceil(GB),
+            free / GB
+        );
+    }
+    Ok(())
+}
+
 async fn open(state: &Arc<State>, req: &Value) -> anyhow::Result<Value> {
     let info_hash = req
         .get("infoHash")
@@ -388,9 +391,12 @@ async fn open(state: &Arc<State>, req: &Value) -> anyhow::Result<Value> {
             .ok_or_else(|| anyhow!("torrent has no files"))?,
     };
     let (file_name, length) = files[file_id].clone();
-    if length > state.cache_limit {
+    if let Err(refusal) = fs4::available_space(&state.cache_dir)
+        .map_err(anyhow::Error::from)
+        .and_then(|free| room_for(length, free))
+    {
         delete_torrent_handle(state, &handle).await;
-        bail!("the file is larger than the cache limit");
+        return Err(refusal);
     }
     if file_idx.is_none() {
         let only: HashSet<usize> = [file_id].into_iter().collect();
@@ -818,5 +824,13 @@ mod tests {
         assert_eq!(content_type("Film.MKV"), "video/x-matroska");
         assert_eq!(content_type("a.mp4"), "video/mp4");
         assert_eq!(content_type("noext"), "application/octet-stream");
+    }
+
+    // rk-test: pure
+    #[test]
+    fn a_film_plays_when_the_disk_has_room_and_says_how_much_it_needs_when_not() {
+        assert!(room_for(30 * GB, 32 * GB).is_ok());
+        let refusal = room_for(18_520_000_000, 9 * GB).unwrap_err().to_string();
+        assert!(refusal.contains("needs 21 GB free") && refusal.contains("there is 9 GB"));
     }
 }

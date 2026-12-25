@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec,
+    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
 };
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Wry};
@@ -67,7 +67,16 @@ impl AddonConfig {
             ..ViewHooks::default()
         };
         Self {
-            views: ContentViews::new(app.clone(), MAIN, "addon-", hooks),
+            views: ContentViews::new(
+                app.clone(),
+                ViewsConfig {
+                    parent: MAIN.into(),
+                    prefix: "addon-".into(),
+                    popup_prefix: "addon-popup-".into(),
+                    max_popups: 3,
+                },
+                hooks,
+            ),
             profile_dir: data_root.join("profiles").join("addon-config"),
             host,
             user_agent,

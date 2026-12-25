@@ -209,6 +209,16 @@ export const addonConfig = {
   close: () => invoke<void>("close_addon_config"),
 };
 
+/** A page outside a service's allow-list that was refused. */
+export interface Blocked {
+  id: string;
+  host: string;
+  canOpen: boolean;
+}
+
+/** Small and above other windows, or back to normal. */
+export const setMini = (on: boolean) => invoke<void>("set_mini", { on });
+
 export const services = {
   list: () => invoke<ServiceInfo[]>("list_services"),
   states: () => invoke<HubState>("service_states"),
@@ -218,6 +228,7 @@ export const services = {
   action: (id: string, action: "back" | "forward" | "reload" | "home") => invoke<void>("service_action", { id, action }),
   search: (id: string, query: string) => invoke<void>("search_service", { id, query }),
   openExternally: (id: string) => invoke<void>("open_externally", { id }),
+  openBlocked: () => invoke<void>("open_blocked"),
   resetProfile: (id: string) => invoke<void>("reset_service_profile", { id }),
   setRect: (rect: Rect) => invoke<void>("set_content_rect", { rect }),
   setOverlay: (open: boolean) => invoke<void>("set_overlay", { open }),
