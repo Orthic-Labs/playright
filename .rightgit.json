@@ -41,7 +41,7 @@
         "windows-2025",
         "macos-15"
       ],
-      "timeoutMinutes": 90,
+      "timeoutMinutes": 58,
       "concurrency": {
         "group": "playright-dev-build",
         "cancelInProgress": true
