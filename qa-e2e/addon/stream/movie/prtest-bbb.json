@@ -1,0 +1,20 @@
+{
+  "streams": [
+    {
+      "name": "Direct",
+      "title": "720p from the Internet Archive",
+      "url": "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+    },
+    {
+      "name": "Torrent",
+      "title": "WebTorrent's seed",
+      "infoHash": "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c",
+      "fileIdx": 1,
+      "sources": [
+        "tracker:udp://tracker.opentrackr.org:1337/announce",
+        "tracker:udp://explodie.org:6969/announce",
+        "dht:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c"
+      ]
+    }
+  ]
+}
