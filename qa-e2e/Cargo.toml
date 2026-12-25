@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
-description = "Native QA of the PlayRight desktop app on rightkit-qa: drives the installed app through the owner door (ADR-0005)."
+description = "Native QA of the Stream desktop app on rightkit-qa: drives the installed app through the owner door (ADR-0005)."
 
 [workspace]
 members = ["crates/env"]

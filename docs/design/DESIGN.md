@@ -1,4 +1,4 @@
-# PlayRight UI design
+# Stream UI design
 
 Design for the redesign Adrian asked for on 2026-12-04.
 
@@ -46,7 +46,7 @@ So the design never floats anything over those two rectangles. Controls live in 
 
 ## How the direction was chosen
 
-Task truth: PlayRight helps one person get back to what they were watching, or open a streaming service, in one step; the interface must make it obvious which source is on screen and what Enter will play.
+Task truth: Stream helps one person get back to what they were watching, or open a streaming service, in one step; the interface must make it obvious which source is on screen and what Enter will play.
 
 Parameter vector (the chosen design):
 
@@ -106,7 +106,7 @@ Left to right on Windows; on macOS the traffic lights come first and there are n
 
 ### Stremio's own row
 
-Stremio is PlayRight's own page, so its sections (Home, Library, Add-ons) and its search field sit in a row at the top of that page. The row is not shown with a service, the player or Settings: a service has its own navigation and search.
+Stremio is Stream's own page, so its sections (Home, Library, Add-ons) and its search field sit in a row at the top of that page. The row is not shown with a service, the player or Settings: a service has its own navigation and search.
 
 ### The command palette
 
@@ -121,7 +121,7 @@ Stremio is PlayRight's own page, so its sections (Home, Library, Add-ons) and it
 |---|---|
 | Opening | "Opening Netflix…" and a slim progress line under the bar |
 | Navigation blocked or load failed | The error in plain words, with Reload and Open in browser |
-| Region or entitlement refusal | The service's own page shows it; PlayRight adds nothing |
+| Region or entitlement refusal | The service's own page shows it; Stream adds nothing |
 | Hidden behind the palette or a dialog | "Netflix is still open behind this." |
 
 - Full screen inside a service (the page's own player) uses `set_immersive`: the bar hides and the rectangle is the whole window. Escape or moving the pointer to the top edge brings the bar back.
@@ -178,7 +178,7 @@ The dock is black so it reads as part of the picture's letterbox. A true overlay
 
 | Where | Loading | Empty | Error |
 |---|---|---|---|
-| Startup | Splash, then the bar with skeleton rows | n/a | "PlayRight could not start", the message, and Quit |
+| Startup | Splash, then the bar with skeleton rows | n/a | "Stream could not start", the message, and Quit |
 | Home rows | Skeleton posters per row, after 150 ms | No add-on has catalogues: "Add an add-on to fill this page", with a button to Add-ons | The row keeps its title and shows the add-on's error with Retry; other rows are unaffected |
 | Resume deck | Skeleton | Replaced by the first catalogue row | Omitted |
 | Detail | Skeleton title and facts | n/a | The message, with Retry and Back |
@@ -189,7 +189,7 @@ The dock is black so it reads as part of the picture's letterbox. A true overlay
 
 Three states have their own design:
 
-- **mpv not found (`MPV_MISSING`).** A notice in the streams column, not a page error: "PlayRight needs mpv to play this." On macOS it gives `brew install mpv` with a Copy button and the alternative of putting mpv.app in Applications. On Windows it says the bundled player is missing and offers Open in browser for direct streams. Both have "Check again".
+- **mpv not found (`MPV_MISSING`).** A notice in the streams column, not a page error: "Stream needs mpv to play this." On macOS it gives `brew install mpv` with a Copy button and the alternative of putting mpv.app in Applications. On Windows it says the bundled player is missing and offers Open in browser for direct streams. Both have "Check again".
 - **Peer-to-peer consent.** A dialog, shown the first time a torrent stream is played: "This stream comes from a torrent. Playing it downloads from other people and uploads to them at the same time, and they can see your IP address. What you stream is your responsibility under the law where you live." Buttons: "Allow and play", "Not now". Peer-to-peer rows carry the P2P label before and after consent, and the player shows the P2P badge.
 - **Unsupported stream.** The row is disabled, labelled "No", and its second line gives the reason from the add-on.
 

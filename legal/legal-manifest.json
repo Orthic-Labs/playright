@@ -2,7 +2,7 @@
   "schema": 2,
   "suite": "right-suite-desktop",
   "appKey": "playright",
-  "productName": "PlayRight",
+  "productName": "Stream",
   "licensor": "Damned Ventures LLC",
   "effectiveDate": "2026-10-24",
   "acceptanceVersion": "playright-2026-10-24-v1",
@@ -43,43 +43,43 @@
     {
       "id": "product-schedule",
       "role": "product_schedule",
-      "title": "PlayRight Product Schedule",
+      "title": "Stream Product Schedule",
       "version": "1",
       "path": "PRODUCT_SCHEDULE.md",
       "publicUrl": "https://playright.example/legal/product-schedule/",
       "treatment": "agree",
       "material": true,
-      "sha256": "426992be419741bdc58f1cd7fc588e71956fded642cb19ec6e1d2ae885218155"
+      "sha256": "bd555278bd55a8e4666f3bc1de742bdecc9b63a23312e0ea0e4884636736ed4c"
     },
     {
       "id": "privacy",
       "role": "privacy_notice",
-      "title": "PlayRight Privacy Notice",
+      "title": "Stream Privacy Notice",
       "version": "1",
       "path": "PRIVACY_NOTICE.md",
       "publicUrl": "https://playright.example/legal/privacy/",
       "treatment": "acknowledge",
       "material": false,
-      "sha256": "bc3dd27b121250e8899e935e7f419198f5cb8282106921c3649d4c369efcdde2"
+      "sha256": "972b58219b735c956c9844eec7e860ae675a2e7441c37991ad68f96dd33ed4e0"
     },
     {
       "id": "notices",
       "role": "third_party_notices",
-      "title": "PlayRight Third-Party Notices",
+      "title": "Stream Third-Party Notices",
       "version": "1",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://playright.example/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "73e78f1110702c818610c358920963c14da19488f509c773bc6482147d5ed7de"
+      "sha256": "a73989518be099ea9ce68bc8dbcde3715e7e99caecccf0bd9298b1151235c0f4"
     }
   ],
   "appendices": [
     {
       "id": "npm",
-      "title": "PlayRight npm third-party licenses",
+      "title": "Stream npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "7625ad6b98946dbaca3134c49c0c8af9ee45b1dfb8b0892624ad28d29c528ff0"
+      "sha256": "d236727a5308cad97ead3407aa9c2f62a91d6b9c1914baf7403b12a686649922"
     }
   ]
 }

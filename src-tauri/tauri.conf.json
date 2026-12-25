@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "PlayRight",
+  "productName": "Stream",
   "mainBinaryName": "playright",
   "version": "0.1.0",
   "identifier": "com.orthiclabs.playright",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PlayRight",
+        "title": "Stream",
         "width": 1180,
         "height": 760,
         "minWidth": 960,

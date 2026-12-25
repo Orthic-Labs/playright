@@ -1,4 +1,4 @@
-//! PlayRight desktop shell. `rightkit-tauri-shell` hosts the window (hardened webview, window state, single
+//! Stream desktop shell. `rightkit-tauri-shell` hosts the window (hardened webview, window state, single
 //! instance, tray and menu hooks, the renderer log commands). `rightkit-job-queue` supervises the
 //! `playright-engine` sidecar: restart budget, per-call deadline, no replay of a timed-out call. The product's
 //! work lives in `crates/engine` behind the rightkit-job-queue contract. The data root comes from
@@ -166,14 +166,14 @@ fn tray_spec() -> rightkit_tauri_shell::tray::TraySpec {
         enabled: true,
     };
     rightkit_tauri_shell::tray::TraySpec {
-        tooltip: "PlayRight".into(),
+        tooltip: "Stream".into(),
         items: vec![
             item(TRAY_PLAY_PAUSE, "Play / Pause"),
             item(TRAY_STOP, "Stop playback"),
             item(TRAY_STOP_MUSIC, "Stop background music"),
         ],
-        show_label: "Show PlayRight".into(),
-        quit_label: "Quit PlayRight".into(),
+        show_label: "Show Stream".into(),
+        quit_label: "Quit Stream".into(),
         ..Default::default()
     }
 }
@@ -229,7 +229,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     install_process_hook(
         ProcessKind::Window,
         CrashConfig::new(
-            "PlayRight",
+            "Stream",
             env!("CARGO_PKG_VERSION"),
             data_root.join("crashes"),
         ),
@@ -238,7 +238,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // The shell without its page-wide JS hardening and navigation policy, which main_guard applies
     // to the app's own page only (embedded service pages have their own origin policy).
     let shell_config = Shell::builder("playright")
-        .app_name("PlayRight")
+        .app_name("Stream")
         .frameless(true)
         .close_to_tray(true)
         .tray(tray_spec())
@@ -271,7 +271,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 app.manage(http);
             }
             let mut logs = LogsConfig::new(
-                "PlayRight",
+                "Stream",
                 env!("CARGO_PKG_VERSION"),
                 data_root
                     .join("logs")

@@ -1,10 +1,10 @@
-# PlayRight Product Schedule
+# Stream Product Schedule
 
 This Product Schedule forms part of the Right Suite End User License Agreement. Capitalized terms have the meanings in the EULA.
 
 ## Refunds
 
-PlayRight offers a 14-day window to request a refund of a paid license. Email hello@orthiclabs.com within 14 days of purchase.
+Stream offers a 14-day window to request a refund of a paid license. Email hello@orthiclabs.com within 14 days of purchase.
 
 A refund revokes the affected paid key.
 

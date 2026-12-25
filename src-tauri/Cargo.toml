@@ -1,7 +1,7 @@
 [package]
 name = "playright"
 version = "0.1.0"
-description = "PlayRight desktop shell"
+description = "Stream desktop shell"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
@@ -58,7 +58,7 @@ rightkit-http = { version = "=0.4.2", default-features = false }
 # only on a computer holding an owner pass.
 rightkit-control = "=0.6.6"
 
-# PlayRight composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
+# Stream composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
 rightkit-media-services = { path = "../kit/media-services" }
 rightkit-content-views = { path = "../kit/content-views" }
 rightkit-mpv = { path = "../kit/mpv" }

@@ -116,10 +116,10 @@
         ],
         "install": {
           "kind": "tauri-authenticode",
-          "productName": "PlayRight",
+          "productName": "Stream",
           "manifestPath": "src-tauri/Cargo.toml",
           "targetTriple": "x86_64-pc-windows-msvc",
-          "expectedInstalledPath": "{{localAppData}}/PlayRight/playright.exe",
+          "expectedInstalledPath": "{{localAppData}}/Stream/playright.exe",
           "sidecars": [
             "playright-engine.exe"
           ]
@@ -166,8 +166,8 @@
         ],
         "install": {
           "kind": "tauri-devid",
-          "productName": "PlayRight",
-          "destination": "/Applications/PlayRight.app",
+          "productName": "Stream",
+          "destination": "/Applications/Stream.app",
           "manifestPath": "src-tauri/Cargo.toml",
           "targetTriple": "aarch64-apple-darwin"
         }
@@ -194,15 +194,15 @@
         ]
       },
       "notarize": {
-        "app": "target/aarch64-apple-darwin/release/bundle/macos/PlayRight.app",
-        "file": "PlayRight_{{version}}_aarch64.dmg",
+        "app": "target/aarch64-apple-darwin/release/bundle/macos/Stream.app",
+        "file": "Stream_{{version}}_aarch64.dmg",
         "profile": "apple-dev-notary"
       },
       "artifacts": [
-        "PlayRight_{{version}}_aarch64.dmg"
+        "Stream_{{version}}_aarch64.dmg"
       ],
       "hardening": [
-        "PlayRight_{{version}}_aarch64.dmg"
+        "Stream_{{version}}_aarch64.dmg"
       ],
       "publish": {
         "cmd": "right-release",
@@ -217,18 +217,18 @@
       "installer": {
         "artifacts": [
           {
-            "file": "PlayRight_{{version}}_aarch64.dmg",
-            "key": "playright/installers/mac/current/PlayRight_aarch64.dmg"
+            "file": "Stream_{{version}}_aarch64.dmg",
+            "key": "playright/installers/mac/current/Stream_aarch64.dmg"
           }
         ]
       },
       "updater": {
         "artifacts": [
           {
-            "file": "PlayRight.app.tar.gz",
-            "signature": "PlayRight.app.tar.gz.sig",
+            "file": "Stream.app.tar.gz",
+            "signature": "Stream.app.tar.gz.sig",
             "platform": "darwin-aarch64",
-            "key": "playright/updates/mac/current/PlayRight.app.tar.gz"
+            "key": "playright/updates/mac/current/Stream.app.tar.gz"
           }
         ]
       }
@@ -237,7 +237,7 @@
       "signed": true,
       "winPackage": {
         "installer": "nsis",
-        "productName": "PlayRight",
+        "productName": "Stream",
         "updater": true,
         "cargoTargetRoot": "Cargo.toml",
         "prepare": [
@@ -256,7 +256,7 @@
           "target/x86_64-pc-windows-msvc/release/playright.exe"
         ],
         "files": [
-          "target/x86_64-pc-windows-msvc/release/bundle/nsis/PlayRight_{{version}}_x64-setup.exe"
+          "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe"
         ]
       },
       "artifacts": [
@@ -278,18 +278,18 @@
       "installer": {
         "artifacts": [
           {
-            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/PlayRight_{{version}}_x64-setup.exe",
-            "key": "playright/installers/windows/current/PlayRight_x64-setup.exe"
+            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe",
+            "key": "playright/installers/windows/current/Stream_x64-setup.exe"
           }
         ]
       },
       "updater": {
         "artifacts": [
           {
-            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/PlayRight_{{version}}_x64-setup.exe",
-            "signature": "target/x86_64-pc-windows-msvc/release/bundle/nsis/PlayRight_{{version}}_x64-setup.exe.sig",
+            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe",
+            "signature": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Stream_{{version}}_x64-setup.exe.sig",
             "platform": "windows-x86_64",
-            "key": "playright/updates/windows/current/PlayRight_x64-setup.exe"
+            "key": "playright/updates/windows/current/Stream_x64-setup.exe"
           }
         ]
       }
@@ -300,7 +300,7 @@
     "tauriConfig": "src-tauri/tauri.conf.json",
     "npmNotices": {
       "output": "legal/THIRD_PARTY_NPM_LICENSES.html",
-      "productName": "PlayRight",
+      "productName": "Stream",
       "exclude": [
         "@rightkit/"
       ]

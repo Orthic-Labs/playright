@@ -1,4 +1,4 @@
-// Torrentio's settings on PlayRight's own screen. Save installs Torrentio with them, in place of the copy they came from.
+// Torrentio's settings on Stream's own screen. Save installs Torrentio with them, in place of the copy they came from.
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { DEBRIDS, DEBRID_OPTIONS, LANGUAGES, PROVIDERS, QUALITIES, SORTS, TORRENTIO_ID, problemWith, readSettings, writeAddress, type Option, type TorrentioSettings as Settings } from "../lib/torrentio";

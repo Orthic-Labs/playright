@@ -222,7 +222,7 @@ export default function App() {
     </div>
   );
 
-  // Stremio is PlayRight's own page, so its sections and its search sit in a row of that page. A service brings its own.
+  // Stremio is Stream's own page, so its sections and its search sit in a row of that page. A service brings its own.
   const stremioRow =
     mini || svc || route.kind === "service" || route.kind === "player" || route.kind === "settings" ? undefined : (
       <div className="pr-stremio-row">
@@ -290,7 +290,7 @@ export default function App() {
             backend={settings}
             sections={standardSections({
               appearance: false,
-              about: { appName: "PlayRight", version, platform, openExternal },
+              about: { appName: "Stream", version, platform, openExternal },
               license: phase.licensing ? { client: license, openExternal } : false,
               legal: { documents: legalDocuments, openExternal },
             })}

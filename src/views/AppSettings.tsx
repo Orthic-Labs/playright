@@ -33,13 +33,13 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
 
   return (
     <div className="pr-page pr-settings" data-testid="app-settings">
-      <h1>PlayRight</h1>
+      <h1>Stream</h1>
       {message && <Notice>{message}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
       <section>
         <h2>Platforms</h2>
-        <p className="pr-muted pr-small">Choose what the title bar shows. Turning one off keeps its sign-in. Stremio is PlayRight's own home page and always stays.</p>
+        <p className="pr-muted pr-small">Choose what the title bar shows. Turning one off keeps its sign-in. Stremio is Stream's own home page and always stays.</p>
         <ul className="pr-reset-list">
           {props.services.map((s) => (
             <li key={s.id}>

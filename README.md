@@ -1,4 +1,6 @@
-# PlayRight
+# Stream
+
+Formerly PlayRight; the internal id is still `playright`.
 
 One desktop app instead of a browser full of streaming tabs: Netflix, Prime Video, JioHotstar, Apple TV, YouTube, YouTube Music and SoundCloud as signed-in web views that are released when you are not watching them, plus a Netflix-style home for Stremio add-ons with a native mpv player. The design targets Windows 11 and macOS 15+ and is built on RightKit.
 
