@@ -21,7 +21,7 @@ The current plan is the Unified Media Hub pack, revision 3 final (2026-12-04), i
 
 - `src-tauri/`: the Tauri shell.
 - `crates/engine`, `crates/stream-server`, `crates/protocol`: the engine and stream-server sidecars and their shared protocol types.
-- `kit/`: the gap crates from the plan, not yet moved into RightKit.
+- `kit/`: the two crates from the plan that are not yet switched to RightKit's published ones.
 - `src/`: the React user interface.
 
 ## Superseded

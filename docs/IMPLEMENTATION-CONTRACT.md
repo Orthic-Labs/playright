@@ -9,7 +9,7 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 | Path | Package | Gap | Owner process |
 |---|---|---|---|
 | crates.io | `rightkit-media-services` | G2: registry, lifecycle model, caps, eviction, who-may-play | shell |
-| `kit/content-views` | `rightkit-content-views` | G1 (+G3 overlay hooks): child web views on Tauri's unstable multi-webview API | shell |
+| crates.io | `rightkit-content-views` | G1 (+G3 overlay hooks): child web views on Tauri's unstable multi-webview API | shell |
 | crates.io | `rightkit-mpv` | G4: mpv helper process over JSON IPC | shell |
 | `kit/stream-server` | `rightkit-stream-server` | G6: supervisor + lease client for the stream-server sidecar | shell |
 | `crates/stream-server` | `playright-stream-server` | G6: the sidecar binary (librqbit behind our own loopback listener) | own process |

@@ -4853,9 +4853,15 @@ dependencies = [
 [[package]]
 name = "rightkit-content-views"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "675e7f51a5b8a8322ed65216ba5e65f8e11735d4e3fe9dfffd1e384fabbeaba3"
 dependencies = [
+ "block2",
+ "objc2",
  "tauri",
  "url",
+ "webview2-com",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -5114,9 +5120,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-media-services"
-version = "0.2.1"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7d38cf89c9b9169d118bcc7b1298acb7ff07369b4eee3dc09498f7eb379f8f1"
+checksum = "02c2955c412545835a8c8d0c99a793196d9c5601cd7f0f893c5edc2b655f2354"
 dependencies = [
  "serde",
  "serde_json",
@@ -7553,6 +7559,7 @@ dependencies = [
 name = "win-surface"
 version = "0.1.3"
 dependencies = [
+ "objc2",
  "objc2-foundation",
  "objc2-web-kit",
  "tauri",

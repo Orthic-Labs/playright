@@ -106,6 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     policy: OriginPolicy::Enforce,
                     user_agent: None,
                     popup_title: "popup".into(),
+                    background: Some(playright::services_hub::BACKGROUND),
                 },
                 Rect {
                     x: 0.0,

@@ -63,7 +63,7 @@ impl AddonConfig {
         let host = Arc::new(Mutex::new(None::<String>));
         let (seen, target) = (host.clone(), app.clone());
         let hooks = ViewHooks {
-            on_off_list: Arc::new(move |_, url| {
+            on_off_list: Arc::new(move |_, url, _| {
                 let offer = take_offer(&mut locked(&seen), url);
                 if let Some(manifest) = offer {
                     note(
@@ -108,6 +108,7 @@ impl AddonConfig {
                 policy: OriginPolicy::Enforce,
                 user_agent: self.user_agent.clone(),
                 popup_title: "Add-on".into(),
+                background: Some(crate::services_hub::BACKGROUND),
             },
             rect,
         )
