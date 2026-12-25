@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, player, services, type ServiceInfo } from "../lib/api";
 import { animationsOff } from "../components/Trailer";
-import { setPref, usePref } from "../lib/prefs";
+import { setPref, usePref } from "../lib/services";
 import { Button, Notice } from "../components/ui";
 
 export default function AppSettings(props: { services: ServiceInfo[]; hidden: string[]; onShow: (id: string, show: boolean) => Promise<void> }) {

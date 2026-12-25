@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { getPlatform } from "@rightkit/platform-ui";
 import { AppShell } from "@rightkit/react-shell/react";
 import type { PersistedOnboardingState } from "@rightkit/onboarding";
 import { SettingsPanel, standardSections } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { legalDocuments } from "./lib/legal";
-import { detectPlatform } from "./lib/platform";
-import { license, licensingEnabled, settings } from "./lib/services";
+import { license, licensingEnabled, loadPreferences, preferences, setPref, usePref } from "./lib/services";
 import { shell, shellBridge } from "./lib/shell";
+import { restart, updates } from "./lib/updates";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
 import { errorText, on, player, setMini, miniHasShortcut, type Blocked, services as hub, type HubState, type MediaRef, type NextVideo, type PlayerView, type ServiceInfo, type Addon } from "./lib/api";
 import { clearPlaybackError, follow, playNext, stop, usePlayback } from "./lib/playback";
-import { readPrefs, setPref, usePref } from "./lib/prefs";
 import { inPersonOrder, ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
 import { BackIcon, ForwardIcon, MiniIcon, OutIcon, ReloadIcon, SettingsIcon } from "./components/icons";
 import { Notice } from "./components/ui";
@@ -49,7 +49,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ kind: "home" });
   const [trail, setTrail] = useState<Route[]>([]);
   const [list, setList] = useState<ServiceInfo[]>([]);
-  const [hidden, setHidden] = useState<string[]>([]);
+  const hidden = usePref("providers.hidden");
   const [hubState, setHubState] = useState<HubState | null>(null);
   const [playerView, setPlayerView] = useState<PlayerView | null>(null);
   const [serviceError, setServiceError] = useState("");
@@ -57,7 +57,7 @@ export default function App() {
   const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [mini, setMiniOn] = useState(false);
   const [miniKeys, setMiniKeys] = useState(false);
-  const platform = detectPlatform();
+  const platform = getPlatform();
   const mod = platform === "macos" ? "⌘" : "Ctrl";
 
   useEffect(() => {
@@ -65,11 +65,8 @@ export default function App() {
     void (async () => {
       try {
         const licensing = await licensingEnabled();
-        const { values } = await settings.load();
+        const values = await loadPreferences();
         const state = values["onboarding.state"] as PersistedOnboardingState | undefined;
-        readPrefs(values);
-        const off = values["providers.hidden"];
-        if (live && Array.isArray(off)) setHidden(off.filter((id): id is string => typeof id === "string"));
         if (live) setPhase({ kind: setupComplete(state, licensing) ? "app" : "setup", licensing });
       } catch (e) {
         if (live) setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) });
@@ -176,8 +173,7 @@ export default function App() {
   // A platform that is turned off stops; its sign-in stays for when it comes back.
   const setProviderShown = async (id: string, show: boolean) => {
     const next = show ? hidden.filter((x) => x !== id) : [...hidden, id];
-    await settings.patch({ "providers.hidden": next });
-    setHidden(next);
+    await setPref("providers.hidden", next);
     if (!show) await hub.close(id);
   };
 
@@ -355,9 +351,10 @@ export default function App() {
         <div className="pr-settings-wrap">
           <AppSettings services={list} hidden={hidden} onShow={setProviderShown} />
           <SettingsPanel
-            backend={settings}
+            backend={preferences.panelBackend}
             sections={standardSections({
               appearance: false,
+              updates: { client: updates, currentVersion: version, onRestart: restart },
               about: { appName: "Stream", version, platform, openExternal },
               license: phase.licensing ? { client: license, openExternal } : false,
               legal: { documents: legalDocuments, openExternal },

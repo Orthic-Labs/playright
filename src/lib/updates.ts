@@ -1,11 +1,7 @@
-import { createAutoUpdateClient } from "@rightkit/app-update";
+// Updates. @rightkit/app-update holds the policy and Settings shows the state; nothing installs until the person asks.
+import { createAutoUpdateClient, tauriUpdateCheck } from "@rightkit/app-update";
+import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 
-// Policy (patch vs update tier, eligibility) is @rightkit/app-update; this adapter only supplies the
-// host `check`. Licensed apps add `isEligible`/`getHeaders` from their license client.
-export const updates = createAutoUpdateClient({
-  check: async () => {
-    const update = await check();
-    return update ? { version: update.version, downloadAndInstall: update.downloadAndInstall.bind(update), rawJson: update.rawJson } : null;
-  },
-});
+export const updates = createAutoUpdateClient({ check: tauriUpdateCheck(check) });
+export const restart = () => relaunch();

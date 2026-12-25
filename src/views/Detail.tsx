@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText, MPV_MISSING, P2P_CONSENT_REQUIRED, player, type LastUsed, type Meta, type MetaPreview, type ProgressItem, type ProviderOffer, type ServiceInfo, type StreamCandidate, type Video } from "../lib/api";
 import { usePlayback, play as start, screenNow } from "../lib/playback";
-import { setPref, usePref } from "../lib/prefs";
+import { setPref, usePref } from "../lib/services";
 import { pictureName, rank, release, TIER_NAME, tiersOf, type Choice } from "../lib/quality";
 import { listFor } from "../lib/shelf";
 import { dateText, dueEpisode, episodeCode, facts, inOrder, isOut, kindName, lengthText, minutes, minutesLeft, percent, score, scoreText, seasonWords, unreleased } from "../lib/titles";
@@ -446,7 +446,7 @@ export default function Detail(props: {
             >
               Allow and play
             </Button>
-            <Button onClick={() => setConsentFor(null)}>Not now</Button>
+            <Button autoFocus onClick={() => setConsentFor(null)}>Not now</Button>
           </div>
         </Modal>
       )}

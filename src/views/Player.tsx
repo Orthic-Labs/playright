@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, formatTime, player, type MediaRef, type NextVideo, type PlayerView, type Rect, type Track } from "../lib/api";
 import { changeQuality, screenNow, usePlayback } from "../lib/playback";
-import { setPref } from "../lib/prefs";
+import { setPref } from "../lib/services";
 import { pictureName, TIER_NAME, tiersOf, type Choice } from "../lib/quality";
 import { chapterAt } from "../lib/titles";
 import { art, Button, Notice, useRectReporter } from "../components/ui";

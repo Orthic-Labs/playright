@@ -62,7 +62,7 @@ export default function AddonConfig(props: { address: string; installed?: Addon;
             <p>It comes from <b>{new URL(offer).host}</b>. Install it only if you pressed Install on that page.</p>
             <div className="pr-actions">
               <Button kind="primary" disabled={busy} onClick={() => void install(offer)} testId="addon-offer-install">{busy ? "Installing…" : "Install"}</Button>
-              <Button disabled={busy} onClick={onDone} testId="addon-offer-refuse">Not now</Button>
+              <Button autoFocus disabled={busy} onClick={onDone} testId="addon-offer-refuse">Not now</Button>
             </div>
           </div>
         ) : (

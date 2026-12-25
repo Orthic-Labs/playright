@@ -26,7 +26,7 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 | `crates/protocol` | Shared engine protocol types. |
 | `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `media-services` (registry and hub state machine), `content-views` (child webviews with per-service profiles), `stremio`, `media-library`, `mpv` (helper over JSON IPC), `stream-server` (supervisor and lease client). |
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Discover, Calendar, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
-| `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
+| `scripts/stage-mpv.mjs` | macOS only: downloads the pinned `mpv.app`, checks its SHA-256 and stages it. Windows mpv is a sidecar row in `right-release.config.json` |
 | `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |
 | `rightkit-qa.toml`, `journeys.toml`, `tests/scenarios/`, `qa-e2e/` | QA: the engine black-box scenario, and the installed-app journeys in `qa-e2e/tests/` (app launch, first run, and `release.rs`, which runs both), driven hidden through `rightkit-control`'s owner door. |
 | `docs/design/` | The UI design as built. |
@@ -42,7 +42,7 @@ gate build . --workspace <id>...                   # compile, lint and tests
 gate build . --workspace <id>... --to package      # the same, then the app in out/ (name every workspace)
 ```
 
-Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (same script; Apple silicon, macOS 15 or later).
+Windows bundles mpv (`right-release stage-sidecar` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (`scripts/stage-mpv.mjs`; Apple silicon, macOS 15 or later).
 
 ## Behaviour still to prove
 

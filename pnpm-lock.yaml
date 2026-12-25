@@ -181,10 +181,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  '@rightkit/tauri@0.4.7>@rightkit/logs': 0.1.8
-  '@rightkit/qa@0.7.0>@rightkit/qa-chrome': 0.1.12
-
 importers:
 
   .:
@@ -352,9 +348,6 @@ packages:
 
   '@rightkit/logs@0.1.11':
     resolution: {integrity: sha512-4cY3jLCeiYuBd5WfczmPwkg9/m2zC76xn1I7QKQ40GPBIbTJZKZKkEyKo6b8OkoBr0EWbrWm8fZ9VWTgfCZ6DQ==}
-
-  '@rightkit/logs@0.1.8':
-    resolution: {integrity: sha512-1Vf4TYUoOXP0J7HGkyFzZFuKol7faATiTTZlJEVwAWOWXQYoCs9kR1JTRNeqXfr4pBLxnoZOCx428mVS0rR9EQ==}
 
   '@rightkit/onboarding@0.6.17':
     resolution: {integrity: sha512-uW/A+EeHm68eKCwemo6ixIz6XNnAQ5WeT3fFfzdJ15ea1glXc5ntS3Jlf3tWDYaECy1ZVlYUkFlo8hIbFJ/I+g==}
@@ -1195,8 +1188,6 @@ snapshots:
 
   '@rightkit/logs@0.1.11': {}
 
-  '@rightkit/logs@0.1.8': {}
-
   '@rightkit/onboarding@0.6.17(@rightkit/legal-ui@0.4.2(react@19.3.1))(@rightkit/react-shell@0.9.5(@rightkit/platform-ui@0.4.8(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/legal-ui': 0.4.2(react@19.3.1)
@@ -1249,7 +1240,7 @@ snapshots:
   '@rightkit/tauri@0.4.9(@rightkit/app-update@0.4.13(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/app-update': 0.4.13(react@19.3.1)
-      '@rightkit/logs': 0.1.8
+      '@rightkit/logs': 0.1.11
     optionalDependencies:
       react: 19.3.1
 

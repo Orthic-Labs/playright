@@ -5,3 +5,5 @@
 [workspace.playright]
 clear_tauri_bundle = true
 features = "custom-protocol"
+# The Mac's mpv.app sits two archives deep, which stage-sidecar cannot unpack yet; right-release bundles it from here.
+setup = [{ systems = ["macos"], cmd = "node scripts/stage-mpv.mjs", reads = ["scripts/stage-mpv.mjs"] }]

@@ -1,10 +1,14 @@
 //! J-008: a platform turned off in Settings leaves the title bar at once, stays off after a restart, and comes back.
+//! Settings also asks the release server for an update when told to, and says what it found.
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
 const BUTTON: &str = "[data-testid=\"provider-netflix\"]";
 const CHECKBOX: &str = "[data-testid=\"show-netflix\"]";
 const SETTINGS: &str = "[aria-label=\"Settings\"]";
+const UPDATE_CHECK: &str = "[data-setting-id=\"updates.status\"] button";
+const UPDATE_ANSWER: &str =
+    ":is([data-update-status=\"up_to_date\"], [data-update-status=\"available\"])";
 
 fn gone(app: &App) -> Step<()> {
     wait_until("the Netflix button to go", UI, || {
@@ -29,6 +33,11 @@ fn platforms_scenario(sc: &Scenario) -> Step<()> {
     app.wait_present(CHECKBOX)?;
     app.press(CHECKBOX)?;
     app.wait_present(BUTTON)?;
+    app.press(UPDATE_CHECK)?;
+    must(
+        "the update check gets an answer",
+        app.wait_present(UPDATE_ANSWER),
+    )?;
     must("stop the app again", app.stop_checked())?;
     Ok(())
 }

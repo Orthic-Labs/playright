@@ -1,7 +1,7 @@
 // A trailer through YouTube's own embed, muted until asked. It shows only once YouTube says it is playing, so a video that
 // is blocked or gone leaves the artwork as it was.
 import { useEffect, useRef, useState } from "react";
-import { usePref } from "../lib/prefs";
+import { usePref } from "../lib/services";
 import { SoundIcon } from "./icons";
 
 const HOST = "https://www.youtube-nocookie.com";

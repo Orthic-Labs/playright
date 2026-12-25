@@ -6,13 +6,13 @@ cd "$(dirname "$0")/.."
 
 host="$(rustc -vV | sed -n 's/^host: //p')"
 test -n "$host"
-ext=""
-case "$host" in *windows*) ext=".exe" ;; esac
 
 pnpm run build
 TARGET_DIR="${CARGO_TARGET_DIR:-${GATE_TARGET_DIR:-target}}"
 # The engine, the stream server and mpv, as right-release.config.json lists them.
 pnpm exec right-release stage-sidecar --target "$host"
+# The Mac's mpv.app sits two archives deep, which stage-sidecar cannot unpack yet.
+node scripts/stage-mpv.mjs
 
 overrides='{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
 rm -rf dist-dev && mkdir -p dist-dev

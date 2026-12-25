@@ -28,7 +28,7 @@
       "publicUrl": "https://github.com/Orthic-Labs/stream/blob/main/legal/THIRD_PARTY_NOTICES.md",
       "treatment": "notice",
       "material": false,
-      "sha256": "20c95a5a8d9e96335589cdd218caa2121ff9c91f95052ebbbf913bedbe30c96d"
+      "sha256": "51bc5f85d25711e6aec1957834b18eab13f80e9ce76fd8cc838b861d4d945317"
     }
   ],
   "appendices": [
@@ -36,7 +36,7 @@
       "id": "npm",
       "title": "Stream npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "987e515cee6bd2f99b0c1ae7d40988b568ced1e41632204daf6846e26f113687"
+      "sha256": "5e28b4c76ec851c4a89d45ab4d24c7605024f9697a988ef81090f05426fc7170"
     }
   ]
 }

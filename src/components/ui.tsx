@@ -144,7 +144,8 @@ export function Notice({ kind = "info", children }: { kind?: keyof typeof TONES;
   return <ShellNotice tone={TONES[kind]} className="pr-notice">{children}</ShellNotice>;
 }
 
-/** A modal over the content area. Native service views cannot be drawn over, so the shell hides
+/** A modal over the content area. It focuses nothing itself: the caller puts `autoFocus` on the choice that changes nothing.
+ *  Native service views cannot be drawn over, so the shell hides
  *  the visible service while one is open. */
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   useEffect(() => {
@@ -152,7 +153,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
     return () => void services.setOverlay(false).catch(() => {});
   }, []);
   return (
-    <ModalShell label={title} width={480} className="pr-modal" dismissOn="click" onClose={onClose}>
+    <ModalShell label={title} width={480} className="pr-modal" autoFocus={false} dismissOn="click" onClose={onClose}>
       <h2>{title}</h2>
       {children}
     </ModalShell>

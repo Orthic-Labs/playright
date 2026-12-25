@@ -1,7 +1,7 @@
 # Stream Third-Party Notices
 
 Build provenance: Stream 0.1.0, effective 2026-10-24.
-inputs: pnpm-lock.yaml sha256 f55507bbb1c5260e5479a250c872ec7a4e4d8612a3d658ab5c8efd8c20b67648; Cargo.lock sha256 8a585d915169e871590ff150fff448bd9f986a6cb5ebcca16af9fbce9268e171; legal/THIRD_PARTY_NPM_LICENSES.html sha256 987e515cee6bd2f99b0c1ae7d40988b568ced1e41632204daf6846e26f113687.
+inputs: pnpm-lock.yaml sha256 b44e55a41fb2c20a4f42d949b94fbdd7438fbce6f07d9c741507a810cf186123; Cargo.lock sha256 8a585d915169e871590ff150fff448bd9f986a6cb5ebcca16af9fbce9268e171; legal/THIRD_PARTY_NPM_LICENSES.html sha256 5e28b4c76ec851c4a89d45ab4d24c7605024f9697a988ef81090f05426fc7170.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
 Stream's own source code is licensed under the Apache License 2.0. Stream includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.
@@ -42,7 +42,7 @@ Stream runs mpv as a separate helper process and does not link it.
   Archive SHA-256 `be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2c10d7be69`.
   mpv source: https://github.com/mpv-player/mpv/tree/b0841e8c4d156b8403dc1876c4cbd9011eb583f3.
 
-These pins are set in `scripts/stage-mpv.mjs`. The corresponding source code is available from the mpv and
+The Windows pins are set in `right-release.config.json`, the macOS pin in `scripts/stage-mpv.mjs`. The corresponding source code is available from the mpv and
 FFmpeg projects, and on request from the publisher for three years from distribution.
 
 Open point: the FFmpeg configure options of both builds, and the FFmpeg revision linked into each `mpv`

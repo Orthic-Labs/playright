@@ -17,7 +17,7 @@
     "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
     "test": "pnpm run test:unit && pnpm run test:rust && pnpm run test:e2e",
     "test:unit": "node --test tests/unit/",
-    "test:rust": "gate build .",
+    "test:rust": "gate build . --workspace playright --workspace playright-engine --workspace playright-protocol --workspace playright-stream-server --workspace qa-e2e --workspace rightkit-content-views --workspace rightkit-media-library --workspace rightkit-media-services --workspace rightkit-mpv --workspace rightkit-stream-server --workspace rightkit-stremio --workspace win-surface",
     "test:e2e": "rightkit-qa journeys run",
     "release:doctor": "right-release doctor",
     "package:mac": "right-release package --platform mac",
