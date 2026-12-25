@@ -20,7 +20,7 @@ fn register(app: &AppHandle) -> Option<NowPlaying> {
     let config = Config::native("playright", "PlayRight");
     #[cfg(windows)]
     let config = {
-        let window = app.get_webview_window(crate::services_hub::MAIN)?;
+        let window = app.get_window(crate::services_hub::MAIN)?;
         let hwnd = window.hwnd().ok()?;
         config.with_window_handle(hwnd.0 as usize)
     };

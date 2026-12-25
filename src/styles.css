@@ -18,16 +18,22 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 button { font: inherit; color: inherit; }
 :where(button, input, select, a):focus-visible { outline: 2px solid var(--pr-accent); outline-offset: 2px; }
 
-/* Bar: switcher, navigation, search, now playing, settings. Empty parts drag the window (the shell owns that). */
+/* Bar: providers, page controls, now playing, settings. Empty parts drag the window (the shell owns that). */
 .pr-bar-start, .pr-bar-end { display: flex; align-items: center; gap: 2px; height: 100%; min-width: 0; }
 .pr-bar-start { padding-left: 4px; }
 .pr-bar-sep { width: 1px; height: 18px; background: var(--pr-line); margin: 0 6px; }
-.pr-switcher { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 4px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-weight: 600; }
-.pr-switcher:hover, .pr-switcher[aria-expanded="true"] { background: var(--pr-fill-2); }
-.pr-chevron { color: var(--pr-ink-2); font-size: 12px; }
 .pr-mono { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--pr-fill-2); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; flex: none; }
 .pr-mono-accent { background: var(--pr-accent); color: #fff; }
 .pr-mono-lg { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+/* Providers: one button each, the one showing filled. Names shorten to marks when the bar has no room for them. */
+.pr-providers { display: flex; align-items: center; gap: 2px; height: 100%; padding-left: 6px; }
+.pr-provider { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--pr-ink-2); white-space: nowrap; }
+.pr-provider:hover { background: var(--pr-fill); color: inherit; }
+.pr-provider-on { background: var(--pr-fill-2); color: inherit; font-weight: 600; }
+.pr-provider .pr-dot { margin: 0; }
+@media (max-width: 1100px) { .pr-provider { padding: 0 7px; } .pr-pill-name { display: none; } }
+.pr-stremio-row { flex: 1; display: flex; align-items: center; gap: 16px; height: 44px; box-sizing: border-box; padding: 0 28px 0 18px; border-bottom: 1px solid var(--pr-line); }
+.pr-stremio-row .pr-field { margin: 0 0 0 auto; max-width: 320px; }
 .pr-bar-nav { display: flex; gap: 2px; }
 .pr-nav { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--pr-ink-2); }
 .pr-nav:hover { background: var(--pr-fill); color: inherit; }
@@ -43,28 +49,10 @@ button { font: inherit; color: inherit; }
 .pr-kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 1px 5px; border-radius: 4px; background: var(--pr-fill-2); color: var(--pr-ink-2); }
 .pr-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 240px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--pr-accent) 22%, transparent); color: inherit; cursor: pointer; font-weight: 600; font-size: 12.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-/* Tray: a row of the layout under the bar, so it pushes the content down (HTML cannot cover a native service view). */
-.pr-tray { height: 136px; box-sizing: border-box; display: flex; gap: 20px; padding: 6px 12px 14px; border-bottom: 1px solid var(--pr-line); }
-.pr-tiles { display: flex; gap: 8px; flex: 1; min-width: 0; }
-.pr-tile { position: relative; flex: 1 1 0; min-width: 0; max-width: 150px; display: flex; flex-direction: column; justify-content: space-between; padding: 10px; border: 0; border-radius: var(--pr-radius); background: var(--pr-fill); cursor: pointer; text-align: left; }
-.pr-tile:hover { background: var(--pr-fill-2); }
-.pr-tile .pr-mono { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; }
-.pr-tile .pr-kbd { position: absolute; top: 10px; right: 10px; }
-.pr-tile-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pr-tile-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pr-tile-text small { font-size: 11.5px; color: var(--pr-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pr-tile-on { background: color-mix(in srgb, var(--pr-accent) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--pr-accent); }
 .pr-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
 .pr-dot-ok { background: var(--pr-ok); }
 .pr-dot-warn { background: var(--pr-warn); }
-.pr-tray-side { width: 232px; flex: none; display: flex; flex-direction: column; gap: 1px; padding-left: 12px; border-left: 1px solid var(--pr-line); }
-.pr-tray-side h3 { margin: 0; padding: 2px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--pr-ink-2); }
-.pr-tray-action { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; }
-.pr-tray-action:hover { background: var(--pr-fill-2); }
-.pr-tray-action .pr-kbd { margin-left: auto; }
-.pr-tray-icon { width: 16px; text-align: center; color: var(--pr-ink-2); }
 .pr-danger { color: var(--pr-bad); }
-@media (max-width: 1040px) { .pr-tile .pr-kbd { display: none; } }
 
 /* Pages */
 .pr-page { padding: 20px 28px 40px; display: flex; flex-direction: column; gap: 26px; min-width: 0; }
@@ -195,7 +183,7 @@ button { font: inherit; color: inherit; }
 .pr-settings-wrap { display: flex; flex-direction: column; }
 
 /* A service: its native page fills this area edge to edge; this shows only behind it. */
-/* In the plane's flow, under the tray: pinned to the body it kept its full height, and the native page covered the tray. */
+/* In the plane's flow: a native page covers whatever its rectangle covers, so it must never be pinned over a row. */
 .pr-service-area { position: relative; flex: 1; min-height: 0; }
 .pr-service-behind { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; box-sizing: border-box; }
 .pr-progress-line { position: absolute; top: 0; left: 0; height: 2px; width: 30%; background: var(--pr-accent); animation: pr-progress 1.4s ease-in-out infinite; }

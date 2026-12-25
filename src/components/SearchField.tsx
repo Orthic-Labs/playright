@@ -1,12 +1,10 @@
-// The bar's search field. In Stremio it searches titles (the Search page follows the text); in a service,
-// Enter runs that service's own search and Shift+Enter searches everywhere. "/" focuses it from anywhere.
+// Stremio's search field: the Search page follows the text. "/" focuses it from any Stremio page.
 import { useEffect, useRef } from "react";
 
 export default function SearchField(props: {
   value: string;
-  placeholder: string;
   onChange: (value: string) => void;
-  onSubmit: (everywhere: boolean) => void;
+  onSubmit: () => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -23,18 +21,18 @@ export default function SearchField(props: {
     return () => window.removeEventListener("keydown", key);
   }, []);
   return (
-    <label className="pr-field" data-testid="bar-search">
+    <label className="pr-field" data-testid="stremio-search">
       <span aria-hidden="true" className="pr-field-icon">⌕</span>
       <input
         ref={ref}
         type="search"
         value={props.value}
         maxLength={200}
-        placeholder={props.placeholder}
-        aria-label={props.placeholder}
+        placeholder="Search films and series"
+        aria-label="Search films and series"
         onChange={(e) => props.onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") props.onSubmit(e.shiftKey);
+          if (e.key === "Enter") props.onSubmit();
           if (e.key === "Escape") (e.target as HTMLInputElement).blur();
         }}
         data-testid="search-input"

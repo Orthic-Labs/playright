@@ -1,0 +1,24 @@
+{
+  "id": "com.orthiclabs.playright.qa",
+  "version": "1.0.0",
+  "name": "PlayRight QA",
+  "description": "One free film (Big Buck Bunny, CC BY 3.0) as a direct stream and as a torrent, for PlayRight's playback journey.",
+  "resources": [
+    "catalog",
+    "meta",
+    "stream"
+  ],
+  "types": [
+    "movie"
+  ],
+  "catalogs": [
+    {
+      "type": "movie",
+      "id": "prtest",
+      "name": "QA film"
+    }
+  ],
+  "idPrefixes": [
+    "prtest"
+  ]
+}

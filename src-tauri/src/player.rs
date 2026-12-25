@@ -86,8 +86,9 @@ pub struct PlayerView {
     pub separate_window: bool,
 }
 
+/// `on_state` locks `active`, and `Mpv::load` and the end of an `Mpv` both wait on it: neither may run under that lock.
 struct Active {
-    mpv: Mpv,
+    mpv: Arc<Mpv>,
     lease: Option<Lease>,
     media: MediaRef,
     last_checkpoint: Instant,
@@ -346,20 +347,21 @@ impl Player {
             return Err(e);
         }
         // One native player: a new title replaces the current one in the same helper.
-        let previous_lease = {
+        let (previous_lease, dead) = {
             let mut guard = locked(&self.active);
             match guard.as_mut() {
                 Some(a) if a.mpv.is_alive() => {
                     a.media = media.clone();
                     a.last_checkpoint = Instant::now();
-                    std::mem::replace(&mut a.lease, lease.clone())
+                    (std::mem::replace(&mut a.lease, lease.clone()), None)
                 }
                 _ => {
-                    drop(guard.take());
-                    None
+                    let mut dead = guard.take();
+                    (dead.as_mut().and_then(|a| a.lease.take()), dead)
                 }
             }
         };
+        drop(dead);
         if let Some(l) = previous_lease {
             self.streams.revoke(&l);
         }
@@ -382,20 +384,17 @@ impl Player {
             )
             .map_err(|e| e.to_string())?;
             *locked(&self.active) = Some(Active {
-                mpv,
+                mpv: Arc::new(mpv),
                 lease,
                 media: media.clone(),
                 last_checkpoint: Instant::now(),
                 last_paused: false,
             });
         }
-        let loaded = {
-            let guard = locked(&self.active);
-            guard
-                .as_ref()
-                .map(|a| a.mpv.load(&source, resume.filter(|s| *s > 5.0)))
-                .unwrap_or_else(|| Err(rightkit_mpv::MpvError::NotRunning))
-        };
+        let mpv = locked(&self.active).as_ref().map(|a| Arc::clone(&a.mpv));
+        let loaded = mpv.map_or(Err(rightkit_mpv::MpvError::NotRunning), |mpv| {
+            mpv.load(&source, resume.filter(|s| *s > 5.0))
+        });
         if let Err(e) = loaded {
             self.stop_inner(false);
             return Err(e.to_string());
@@ -463,7 +462,7 @@ impl Player {
             if let Some(l) = &a.lease {
                 self.streams.revoke(l);
             }
-            a.mpv.stop();
+            drop(a);
         }
         #[cfg(windows)]
         if let Some(s) = locked(&self.surface).take() {

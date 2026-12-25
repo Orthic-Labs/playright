@@ -11,8 +11,7 @@ import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
 import { errorText, on, player, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo } from "./lib/api";
-import { Button, Modal } from "./components/ui";
-import { STREMIO, SwitcherButton, Tray, sourcesOf, type TrayAction } from "./components/SourceSwitcher";
+import { ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
 import SearchField from "./components/SearchField";
 import Home from "./views/Home";
 import Search from "./views/Search";
@@ -39,8 +38,6 @@ export default function App() {
   const [playerView, setPlayerView] = useState<PlayerView | null>(null);
   const [serviceError, setServiceError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [trayOpen, setTrayOpen] = useState(false);
-  const [confirmSignOut, setConfirmSignOut] = useState<string | null>(null);
   const platform = detectPlatform();
   const mod = platform === "macos" ? "⌘" : "Ctrl";
 
@@ -99,34 +96,26 @@ export default function App() {
 
   const pick = useCallback(
     (id: string) => {
-      setTrayOpen(false);
-      if (id === STREMIO) go(route.kind === "service" ? { kind: "home" } : route);
+      if (id === STREMIO) go({ kind: "home" });
+      else if (route.kind === "service" && route.id === id && !serviceError) void hub.action(id, "home").catch((e) => setServiceError(errorText(e)));
       else void openService(id);
     },
-    [go, openService, route],
+    [go, openService, route, serviceError],
   );
 
-  // Ctrl/⌘ J toggles the tray, Ctrl/⌘ 1-9 switch source directly, Escape closes the tray.
+  // Ctrl/⌘ 1-9 goes to a provider directly.
   useEffect(() => {
     if (phase.kind !== "app") return;
     const key = (e: KeyboardEvent) => {
       const modDown = platform === "macos" ? e.metaKey : e.ctrlKey;
-      if (modDown && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        setTrayOpen((o) => !o);
-      } else if (modDown && !e.altKey && /^[1-9]$/.test(e.key)) {
-        const s = sources[Number(e.key) - 1];
-        if (s) {
-          e.preventDefault();
-          pick(s.id);
-        }
-      } else if (e.key === "Escape" && trayOpen) {
-        setTrayOpen(false);
-      }
+      const s = modDown && !e.altKey && /^[1-9]$/.test(e.key) ? sources[Number(e.key) - 1] : undefined;
+      if (!s) return;
+      e.preventDefault();
+      pick(s.id);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [phase.kind, platform, sources, pick, trayOpen]);
+  }, [phase.kind, platform, sources, pick]);
 
   if (phase.kind === "loading") return <p className="p-4" data-testid="loading">Loading…</p>;
   if (phase.kind === "error") return <p className="p-4" role="alert" data-testid="startup-error">{phase.message}</p>;
@@ -134,7 +123,7 @@ export default function App() {
 
   const playing = !!playerView?.active;
   const svc = route.kind === "service" ? byId.get(route.id) : undefined;
-  const current = sources.find((s) => s.id === (svc?.id ?? STREMIO)) ?? sources[0];
+  const currentId = route.kind === "service" ? route.id : route.kind === "settings" ? "" : STREMIO;
 
   const openMeta = (m: { type: string; id: string }) => go({ kind: "detail", type: m.type, id: m.id });
   // Resume plays the stream played last for that video, at the saved position; the page stays for picking when none is known.
@@ -145,31 +134,8 @@ export default function App() {
 
   const onQuery = (q: string) => {
     setSearchQuery(q);
-    if (!svc && q.trim().length >= 2 && route.kind !== "search") go({ kind: "search" });
+    if (q.trim().length >= 2 && route.kind !== "search") go({ kind: "search" });
   };
-  const onSubmitSearch = (everywhere: boolean) => {
-    const q = searchQuery.trim();
-    if (!q) return;
-    if (svc && svc.hasSearch && !everywhere) void openService(svc.id, q);
-    else go({ kind: "search" });
-  };
-
-  const trayActions: TrayAction[] = svc
-    ? [
-        { label: `${svc.name} home page`, icon: "⌂", run: () => { setTrayOpen(false); void hub.action(svc.id, "home"); } },
-        { label: "Open in browser", icon: "↗", run: () => { setTrayOpen(false); void hub.openExternally(svc.id); } },
-        { label: `Sign out of ${svc.name}`, icon: "⎋", run: () => { setTrayOpen(false); setConfirmSignOut(svc.id); } },
-        {
-          label: `Close ${svc.name}`,
-          icon: "✕",
-          danger: true,
-          run: () => {
-            setTrayOpen(false);
-            void hub.close(svc.id).then(() => go({ kind: "home" }));
-          },
-        },
-      ]
-    : [];
 
   const navItem = (kind: "home" | "library" | "addons", label: string) => (
     <button
@@ -188,36 +154,40 @@ export default function App() {
     </button>
   );
 
-  const titlebarStart = (
-    <div className="pr-bar-start">
-      <SwitcherButton source={current} open={trayOpen} onToggle={() => setTrayOpen((o) => !o)} />
-      <span className="pr-bar-sep" aria-hidden="true" />
-      {svc ? (
+  const titlebarStart = <ProviderBar sources={sources} hub={hubState} currentId={currentId} mod={mod} onPick={pick} />;
+
+  const titlebarEnd = (
+    <div className="pr-bar-end">
+      {svc && (
         <>
           {iconButton("Back", "‹", () => void hub.action(svc.id, "back"))}
           {iconButton("Forward", "›", () => void hub.action(svc.id, "forward"))}
           {iconButton("Reload", "↻", () => void hub.action(svc.id, "reload"))}
+          {iconButton(`Open ${svc.name} in your browser`, "↗", () => void hub.openExternally(svc.id).then(() => go({ kind: "home" })))}
+          <span className="pr-bar-sep" aria-hidden="true" />
         </>
-      ) : (
-        <nav className="pr-bar-nav" aria-label="Stremio">
-          {navItem("home", "Home")}
-          {navItem("library", "Library")}
-          {navItem("addons", "Add-ons")}
-        </nav>
       )}
-    </div>
-  );
-
-  const titlebarEnd = (
-    <div className="pr-bar-end">
       {playing && route.kind !== "player" && (
-        <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing">
-          <span aria-hidden="true">▶</span> {playerView?.media?.name ?? "Now playing"}
+        <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing" title={playerView?.media?.name} aria-label={`Now playing: ${playerView?.media?.name ?? "open the player"}`}>
+          <span aria-hidden="true">▶</span> <span className="pr-pill-name">{playerView?.media?.name ?? "Now playing"}</span>
         </button>
       )}
       {iconButton("Settings", "⚙", () => go({ kind: "settings" }))}
     </div>
   );
+
+  // Stremio is PlayRight's own page, so its sections and its search sit in a row of that page. A service brings its own.
+  const stremioRow =
+    svc || route.kind === "service" || route.kind === "player" || route.kind === "settings" ? undefined : (
+      <div className="pr-stremio-row">
+        <nav className="pr-bar-nav" aria-label="Stremio">
+          {navItem("home", "Home")}
+          {navItem("library", "Library")}
+          {navItem("addons", "Add-ons")}
+        </nav>
+        <SearchField value={searchQuery} onChange={onQuery} onSubmit={() => searchQuery.trim() && go({ kind: "search" })} />
+      </div>
+    );
 
   const commands = [
     { id: "go.home", label: "Go to Home", group: "Go to", run: () => go({ kind: "home" }) },
@@ -227,15 +197,14 @@ export default function App() {
     { id: "go.settings", label: "Open settings", group: "Go to", run: () => go({ kind: "settings" }) },
     ...sources.map((s, i) => ({
       id: `source.${s.id}`,
-      label: `Switch to ${s.name}`,
-      group: "Sources",
+      label: `Go to ${s.name}`,
+      group: "Providers",
       chord: i < 9 ? `${mod}+${i + 1}` : undefined,
       run: () => pick(s.id),
     })),
     ...(playing ? [{ id: "player.toggle", label: "Play or pause", group: "Player", run: () => void player.control({ action: "toggle-pause" }) }] : []),
   ];
 
-  const signOutSvc = confirmSignOut ? byId.get(confirmSignOut) : undefined;
   const openExternal = (url: string) => shell?.openExternal(url);
   return (
     <AppShell
@@ -245,19 +214,9 @@ export default function App() {
       sidebar={false}
       sidebarToggle={false}
       titlebarStart={titlebarStart}
-      title={
-        <SearchField
-          value={searchQuery}
-          placeholder={svc ? `Search ${svc.name}` : "Search films and series"}
-          onChange={onQuery}
-          onSubmit={onSubmitSearch}
-        />
-      }
-      titleFill
+      title=""
       titlebarEnd={titlebarEnd}
-      planeBar={
-        trayOpen ? <Tray sources={sources} hub={hubState} currentId={current.id} mod={mod} actions={trayActions} onPick={pick} /> : undefined
-      }
+      planeBar={stremioRow}
       commands={commands}
       bridge={shellBridge}
       platform={platform}
@@ -289,24 +248,6 @@ export default function App() {
             })}
           />
         </div>
-      )}
-      {signOutSvc && (
-        <Modal title={`Sign out of ${signOutSvc.name}?`} onClose={() => setConfirmSignOut(null)}>
-          <p>This clears {signOutSvc.name}'s cookies and storage in PlayRight. Other services stay signed in.</p>
-          <div className="pr-actions">
-            <Button
-              kind="danger"
-              onClick={() => {
-                const id = signOutSvc.id;
-                setConfirmSignOut(null);
-                void hub.close(id).then(() => hub.resetProfile(id)).then(() => go({ kind: "home" }));
-              }}
-            >
-              Sign out
-            </Button>
-            <Button onClick={() => setConfirmSignOut(null)}>Cancel</Button>
-          </div>
-        </Modal>
       )}
     </AppShell>
   );

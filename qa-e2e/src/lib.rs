@@ -2,6 +2,8 @@
 //! rightkit-control service (ADR-0005): eyes (DOM, accessibility, screenshot) and hands (pointer, keys) only, no
 //! script and no private command. State the window cannot show is read from the app's data folder, which
 //! rightkit-qa's snapshot covers and restores.
+pub mod shell;
+
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -47,7 +49,6 @@ pub const HOME: &str = "[data-testid=\"home\"]";
 /// A title on one of Home's shelves.
 pub const HOME_POSTER: &str = "[data-testid=\"home\"] .pr-section [data-testid=\"poster\"]";
 
-pub const SOURCE_SWITCHER: &str = "[data-testid=\"source-switcher\"]";
 pub const SERVICE_AREA: &str = "[data-testid=\"service-area\"]";
 pub const SERVICE_FAILURE: &str = "[data-testid=\"service-area\"] [role=\"alert\"]";
 
