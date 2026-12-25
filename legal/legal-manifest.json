@@ -6,51 +6,8 @@
   "licensor": "Damned Ventures LLC",
   "effectiveDate": "2026-10-24",
   "acceptanceVersion": "playright-2026-10-24-v1",
+  "profile": "oss",
   "documents": [
-    {
-      "id": "license",
-      "role": "license",
-      "title": "Right Suite Desktop License: Ownership Notice",
-      "version": "1.0",
-      "path": "LICENSE.md",
-      "publicUrl": "https://playright.example/legal/license/",
-      "treatment": "agree",
-      "material": true,
-      "sha256": "74c91121939a3fc2c66d4471c5aa6d7a7b1d4d57caaf4419dd04c379119fa5b1"
-    },
-    {
-      "id": "eula",
-      "role": "eula",
-      "title": "Right Suite End User License Agreement",
-      "version": "1.1",
-      "path": "EULA.md",
-      "publicUrl": "https://playright.example/legal/eula/",
-      "treatment": "agree",
-      "material": true,
-      "sha256": "9a5ce62ae250ba9b4859b6831a74d38e2267007965af9ad12dd2c84ff5ed769e"
-    },
-    {
-      "id": "acceptable-use",
-      "role": "acceptable_use",
-      "title": "Right Suite Acceptable Use Policy",
-      "version": "1.0",
-      "path": "ACCEPTABLE_USE.md",
-      "publicUrl": "https://playright.example/legal/acceptable-use/",
-      "treatment": "agree",
-      "material": true,
-      "sha256": "2fa8470434259ba4ef182999c8ca9212185424991a6dbae16ffd60471baa41c9"
-    },
-    {
-      "id": "product-schedule",
-      "role": "product_schedule",
-      "title": "Stream Product Schedule",
-      "version": "1",
-      "path": "PRODUCT_SCHEDULE.md",
-      "publicUrl": "https://playright.example/legal/product-schedule/",
-      "treatment": "agree",
-      "material": true,
-      "sha256": "bd555278bd55a8e4666f3bc1de742bdecc9b63a23312e0ea0e4884636736ed4c"
-    },
     {
       "id": "privacy",
       "role": "privacy_notice",
@@ -71,7 +28,7 @@
       "publicUrl": "https://playright.example/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "75bc8ecb29f997d89972ff15f7f8216cfc35356323ca7e8e4e06c921659bdc9f"
+      "sha256": "513065bdaeb30d012fb3d2f5d6d732ae473cee007defab1e12c87adad75cff7f"
     }
   ],
   "appendices": [
