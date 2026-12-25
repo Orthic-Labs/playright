@@ -2,7 +2,7 @@
 //! The owner door reaches the app's own window only, never a service page, so this proves the shell opened the page; what
 //! the page shows and whether it plays is the owner's playback matrix (docs/compatibility).
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
@@ -25,10 +25,15 @@ fn open(app: &App, id: &str) -> Step<()> {
     app.wait_present(&tile)?;
     app.press(&tile)?;
     app.wait_present(SERVICE_AREA)?;
-    std::thread::sleep(SETTLE);
-    if app.count(SERVICE_FAILURE)? > 0 {
-        return Err(app.text_of(SERVICE_AREA)?);
-    }
+    let settled = Instant::now() + SETTLE;
+    wait_until("the page to stay open without an error", UI, || {
+        if app.count(SERVICE_FAILURE)? > 0 {
+            return Ok(Some(false));
+        }
+        Ok((Instant::now() > settled).then_some(true))
+    })?
+    .then_some(())
+    .ok_or(app.text_of(SERVICE_AREA)?)?;
     app.press(SOURCE_SWITCHER)?;
     app.wait_present(TRAY)?;
     let state = app.text_of(&tile)?;
