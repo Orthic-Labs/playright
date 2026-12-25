@@ -1,5 +1,5 @@
 //! The commands the main window may call (granted in capabilities/default.json, `main` only).
-//! Typed ids and enums only: no command takes a URL to fetch, a script, a file path or an mpv
+//! Typed ids and enums only: apart from the add-on address a person typed, no command takes a URL, a script, a file path or an mpv
 //! command string from the page.
 
 use rightkit_content_views::Rect;
@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
 
+use crate::addon_config::AddonConfig;
 use crate::player::{ControlAction, MediaRef, Player, PlayerView};
 use crate::services_hub::{Action, Services};
 
@@ -125,6 +126,26 @@ pub async fn reset_service_profile(
 ) -> Result<(), String> {
     id_ok(&id)?;
     services.reset_profile(&app, &id).await
+}
+
+/// Show the configuration page of the add-on at `address` in the content area.
+#[tauri::command(async)]
+pub fn open_addon_config(
+    config: State<'_, AddonConfig>,
+    address: String,
+    rect: RectIn,
+) -> Result<(), String> {
+    config.open(&address, rect.rect()?)
+}
+
+#[tauri::command(async)]
+pub fn place_addon_config(config: State<'_, AddonConfig>, rect: RectIn) -> Result<(), String> {
+    config.place(rect.rect()?)
+}
+
+#[tauri::command(async)]
+pub fn close_addon_config(config: State<'_, AddonConfig>) -> Result<(), String> {
+    config.close()
 }
 
 /// Where the content area is (window logical pixels). Immersive mode reports the whole window.

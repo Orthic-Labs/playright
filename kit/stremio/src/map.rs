@@ -120,6 +120,7 @@ pub fn addon(d: &Descriptor) -> Value {
         "catalogs": catalogs,
         "official": d.flags.official,
         "protected": d.flags.protected,
+        "configurable": d.manifest.behavior_hints.configurable,
     })
 }
 

@@ -180,6 +180,10 @@ impl Services {
         })
     }
 
+    pub fn user_agent(&self) -> Option<String> {
+        user_agent(&locked(&self.hub))
+    }
+
     pub fn infos(&self) -> Vec<ServiceInfo> {
         locked(&self.hub).infos()
     }

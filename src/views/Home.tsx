@@ -90,6 +90,7 @@ export default function Home(props: {
 
   const open = (m: MetaPreview) => props.onOpenMeta(m);
   const deck = progress.slice(0, 5);
+  const opened = history.filter((h) => props.servicesById.has(h.serviceId));
   const noCatalogues = rows !== null && rows.length === 0;
 
   return (
@@ -107,14 +108,14 @@ export default function Home(props: {
         </section>
       )}
 
-      {history.length > 0 && (
+      {opened.length > 0 && (
         <section className="pr-section" aria-label="Opened in your services">
           <header className="pr-section-head">
             <h2>Opened in your services</h2>
             <span className="pr-muted">pages you opened, not watch history</span>
           </header>
           <div className="pr-svc-cards">
-            {history.slice(0, 6).map((h) => {
+            {opened.slice(0, 6).map((h) => {
               const svc = props.servicesById.get(h.serviceId);
               let title = h.title;
               if (!title) {

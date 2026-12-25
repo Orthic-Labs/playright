@@ -6,6 +6,7 @@
 //! can move it in a release build). `services` registers the settings, legal-receipt, licence and HTTP owners under
 //! the shell's host caller policy.
 
+pub mod addon_config;
 pub mod commands;
 pub mod main_guard;
 pub mod media_session;
@@ -281,7 +282,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             engine.start()?;
             app.manage(Arc::new(engine));
             // Service hub (G1 + G2), native player (G4 + G6), media keys and power.
-            app.manage(services_hub::Services::new(app.handle(), &data_root)?);
+            let services = services_hub::Services::new(app.handle(), &data_root)?;
+            app.manage(addon_config::AddonConfig::new(
+                app.handle(),
+                &data_root,
+                services.user_agent(),
+            ));
+            app.manage(services);
             app.manage(player::Player::new(app.handle(), &data_root));
             power::install(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
@@ -304,6 +311,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::search_service,
             commands::open_externally,
             commands::reset_service_profile,
+            commands::open_addon_config,
+            commands::place_addon_config,
+            commands::close_addon_config,
             commands::set_content_rect,
             commands::set_overlay,
             commands::player_play,

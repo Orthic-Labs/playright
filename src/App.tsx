@@ -10,13 +10,14 @@ import { shell, shellBridge } from "./lib/shell";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
-import { errorText, on, player, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo } from "./lib/api";
+import { errorText, on, player, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
 import { ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
 import SearchField from "./components/SearchField";
 import Home from "./views/Home";
 import Search from "./views/Search";
 import Library from "./views/Library";
 import Addons from "./views/Addons";
+import AddonConfig from "./views/AddonConfig";
 import Detail from "./views/Detail";
 import ServiceView from "./views/ServiceView";
 import Player from "./views/Player";
@@ -26,7 +27,8 @@ import AppSettings from "./views/AppSettings";
 type Route =
   | { kind: "home" | "search" | "library" | "addons" | "player" | "settings" }
   | { kind: "detail"; type: string; id: string; videoId?: string; autoplay?: boolean }
-  | { kind: "service"; id: string };
+  | { kind: "service"; id: string }
+  | { kind: "addon-config"; address: string; installed?: Addon };
 
 type Phase = { kind: "loading" } | { kind: "setup" | "app"; licensing: boolean } | { kind: "error"; message: string };
 
@@ -34,6 +36,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [route, setRoute] = useState<Route>({ kind: "home" });
   const [list, setList] = useState<ServiceInfo[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
   const [hubState, setHubState] = useState<HubState | null>(null);
   const [playerView, setPlayerView] = useState<PlayerView | null>(null);
   const [serviceError, setServiceError] = useState("");
@@ -46,7 +49,10 @@ export default function App() {
     void (async () => {
       try {
         const licensing = await licensingEnabled();
-        const state = (await settings.load()).values["onboarding.state"] as PersistedOnboardingState | undefined;
+        const { values } = await settings.load();
+        const state = values["onboarding.state"] as PersistedOnboardingState | undefined;
+        const off = values["providers.hidden"];
+        if (live && Array.isArray(off)) setHidden(off.filter((id): id is string => typeof id === "string"));
         if (live) setPhase({ kind: setupComplete(state, licensing) ? "app" : "setup", licensing });
       } catch (e) {
         if (live) setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) });
@@ -65,8 +71,9 @@ export default function App() {
     return () => { offHub(); offPlayer(); };
   }, [phase.kind]);
 
-  const byId = useMemo(() => new Map(list.map((s) => [s.id, s])), [list]);
-  const sources = useMemo(() => sourcesOf(list), [list]);
+  const shown = useMemo(() => list.filter((s) => !hidden.includes(s.id)), [list, hidden]);
+  const byId = useMemo(() => new Map(shown.map((s) => [s.id, s])), [shown]);
+  const sources = useMemo(() => sourcesOf(shown), [shown]);
   const stateOf = (id: string) => hubState?.services.find((s) => s.id === id);
 
   // Leaving a service shows the app's own page again; the service stays warm per its lifecycle.
@@ -103,6 +110,8 @@ export default function App() {
     [go, openService, route, serviceError],
   );
 
+  const toAddons = useCallback(() => go({ kind: "addons" }), [go]);
+
   // Ctrl/⌘ 1-9 goes to a provider directly.
   useEffect(() => {
     if (phase.kind !== "app") return;
@@ -124,6 +133,14 @@ export default function App() {
   const playing = !!playerView?.active;
   const svc = route.kind === "service" ? byId.get(route.id) : undefined;
   const currentId = route.kind === "service" ? route.id : route.kind === "settings" ? "" : STREMIO;
+
+  // A platform that is turned off stops; its sign-in stays for when it comes back.
+  const setProviderShown = async (id: string, show: boolean) => {
+    const next = show ? hidden.filter((x) => x !== id) : [...hidden, id];
+    await settings.patch({ "providers.hidden": next });
+    setHidden(next);
+    if (!show) await hub.close(id);
+  };
 
   const openMeta = (m: { type: string; id: string }) => go({ kind: "detail", type: m.type, id: m.id });
   // Resume plays the stream played last for that video, at the saved position; the page stays for picking when none is known.
@@ -224,20 +241,21 @@ export default function App() {
       {route.kind === "home" && <Home servicesById={byId} onOpenMeta={openMeta} onOpenService={(id) => void openService(id)} onResume={resume} onAddons={() => go({ kind: "addons" })} />}
       {route.kind === "search" && (
         <Search
-          services={list}
+          services={shown}
           query={searchQuery}
           onOpenMeta={(m: MetaPreview) => openMeta(m)}
           onServiceSearch={(id, q) => void openService(id, q)}
         />
       )}
       {route.kind === "library" && <Library onOpenMeta={openMeta} onPlaying={toPlayer} />}
-      {route.kind === "addons" && <Addons />}
+      {route.kind === "addons" && <Addons onConfigure={(address, installed) => go({ kind: "addon-config", address, installed })} />}
+      {route.kind === "addon-config" && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
       {route.kind === "detail" && <Detail key={`${route.type}:${route.id}:${route.videoId ?? ""}`} type={route.type} id={route.id} videoId={route.videoId} autoplay={route.autoplay} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
       {route.kind === "service" && svc && <ServiceView key={svc.id} info={svc} state={stateOf(svc.id)} error={serviceError} />}
       {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} onNext={playNext} />}
       {route.kind === "settings" && (
         <div className="pr-settings-wrap">
-          <AppSettings services={list} />
+          <AppSettings services={list} hidden={hidden} onShow={setProviderShown} />
           <SettingsPanel
             backend={settings}
             sections={standardSections({

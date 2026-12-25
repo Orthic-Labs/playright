@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, player, services, type ServiceInfo } from "../lib/api";
 import { Button, Notice } from "../components/ui";
 
-export default function AppSettings(props: { services: ServiceInfo[] }) {
+export default function AppSettings(props: { services: ServiceInfo[]; hidden: string[]; onShow: (id: string, show: boolean) => Promise<void> }) {
   const [account, setAccount] = useState<{ signedIn: boolean; email?: string } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +36,29 @@ export default function AppSettings(props: { services: ServiceInfo[] }) {
       <h1>PlayRight</h1>
       {message && <Notice>{message}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
+
+      <section>
+        <h2>Platforms</h2>
+        <p className="pr-muted pr-small">Choose what the title bar shows. Turning one off keeps its sign-in. Stremio is PlayRight's own home page and always stays.</p>
+        <ul className="pr-reset-list">
+          {props.services.map((s) => (
+            <li key={s.id}>
+              <label className="pr-check">
+                <input
+                  type="checkbox"
+                  checked={!props.hidden.includes(s.id)}
+                  onChange={(e) => {
+                    const show = e.target.checked;
+                    void run(() => props.onShow(s.id, show), `${s.name} is ${show ? "back in" : "off"} the title bar.`);
+                  }}
+                  data-testid={`show-${s.id}`}
+                />
+                {s.name}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section>
         <h2>Stremio account</h2>
