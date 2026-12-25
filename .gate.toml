@@ -1,17 +1,7 @@
-# Stream (.gate.toml): minimal non-inferable exceptions for Go `gate` native discovery.
-# @rightkit/release is below 0.6.120, so the gate derives no build-app step; the app keeps its own package step: the
-# gate-built app (frontend embedded) with its sidecars and mpv beside it, in out/<workspace>/app.
+# Stream (.gate.toml): minimal non-inferable exceptions for Go `gate` native discovery. The app's package step is the one
+# the gate derives from right-release.config.json (`right-release build-app`).
 
-# The app crate compiles without its sidecars; the package step stages them from the engine and stream-server builds.
+# The app crate compiles without its sidecars; the package step stages them (right-release stage-sidecar).
 [workspace.playright]
 clear_tauri_bundle = true
 features = "custom-protocol"
-package = [
-  "node scripts/stage-sidecars.mjs",
-  "node scripts/stage-mpv.mjs",
-  { cmd = "node scripts/stage-app.mjs", outputs = ["app"] },
-]
-
-# journeys-build is newer than @rightkit/release 0.6.100; until the pin moves, the QA crate builds alone.
-[workspace.qa-e2e]
-build = ["cargo build -p playright-qa-e2e --locked --release"]

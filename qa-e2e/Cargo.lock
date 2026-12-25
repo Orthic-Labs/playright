@@ -536,6 +536,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gethostname"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
+dependencies = [
+ "rustix",
+ "windows-link 0.2.1",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -801,15 +811,11 @@ dependencies = [
 name = "playright-qa-e2e"
 version = "0.1.0"
 dependencies = [
- "playright-qa-env",
  "rightkit-automation",
+ "rightkit-env",
  "rightkit-qa",
  "serde_json",
 ]
-
-[[package]]
-name = "playright-qa-env"
-version = "0.1.0"
 
 [[package]]
 name = "png"
@@ -873,10 +879,12 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rightkit-automation"
-version = "0.7.9"
+version = "0.7.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24e81900c9f3e7e5bc5fa0aafb5b10c691b87d7ca07044b14ba53f71e419dead"
+checksum = "16f46cc726d3f1c44533efd0c46399f29237359736fa344d03b3f6d6717dc967"
 dependencies = [
+ "rightkit-wait",
+ "serde_json",
  "windows 0.62.2",
 ]
 
@@ -893,9 +901,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.4"
+version = "0.6.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85c20115b15b96f3bd92a2eaf6cf521230bff8a28ff735f55bbc029cedaf864c"
+checksum = "93931cbb39da7666da7d5f161abc84b278cf61c63c09255c49afa511dd6764c6"
 dependencies = [
  "libc",
  "ring",
@@ -943,6 +951,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-env"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a94424509179e95b5bcca52fdc664d5ca57146e446d858d116f6200a98fde88"
+
+[[package]]
 name = "rightkit-fs"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -956,9 +970,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.10.25"
+version = "0.10.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "084e4b595d506ff4dceeb61227760ddc8831b0572017e6b15511131134873808"
+checksum = "6b94b9ead786342c334e04e51a979f642dc33465935da1bfe2482e632f499864"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -977,6 +991,7 @@ dependencies = [
  "toml",
  "windows 0.61.3",
  "windows-sys 0.61.2",
+ "x11rb",
 ]
 
 [[package]]
@@ -1002,6 +1017,12 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "rightkit-wait"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac1e145b03f33a21ba8bae53480c4af9d44e27fee0aa6fe67f743c72aa68d30d"
 
 [[package]]
 name = "ring"
@@ -1745,6 +1766,23 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "x11rb"
+version = "0.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
+dependencies = [
+ "gethostname",
+ "rustix",
+ "x11rb-protocol",
+]
+
+[[package]]
+name = "x11rb-protocol"
+version = "0.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "zbus"

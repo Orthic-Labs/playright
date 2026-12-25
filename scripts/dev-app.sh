@@ -11,12 +11,8 @@ case "$host" in *windows*) ext=".exe" ;; esac
 
 pnpm run build
 TARGET_DIR="${CARGO_TARGET_DIR:-${GATE_TARGET_DIR:-target}}"
-cargo build --locked --release -p playright-engine -p playright-stream-server
-mkdir -p src-tauri/binaries
-cp "$TARGET_DIR/release/playright-engine$ext" "src-tauri/binaries/playright-engine-$host$ext"
-cp "$TARGET_DIR/release/playright-stream-server$ext" "src-tauri/binaries/playright-stream-server-$host$ext"
-# Windows bundles mpv beside the app (tauri.windows.conf.json externalBin binaries/mpv): one pinned, hash-checked build.
-case "$host" in *windows*) node scripts/stage-mpv.mjs --target "$host" ;; esac
+# The engine, the stream server and mpv, as right-release.config.json lists them.
+pnpm exec right-release stage-sidecar --target "$host"
 
 overrides='{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
 rm -rf dist-dev && mkdir -p dist-dev

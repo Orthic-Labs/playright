@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type MetaPreview, type ProviderOffer, type ServiceInfo } from "../lib/api";
 import { facts, kindName, unreleased } from "../lib/titles";
-import { Notice, Poster } from "../components/ui";
+import { Button, Notice, Poster } from "../components/ui";
 
 type Kind = "all" | "movie" | "series";
 
@@ -116,7 +116,7 @@ export default function Search(props: {
             <h2>{top.name}</h2>
             {top.description && <p className="pr-desc">{top.description}</p>}
             <div className="pr-actions">
-              <button type="button" className="pr-btn pr-btn-primary" onClick={() => props.onOpenMeta(top)}>Details</button>
+              <Button className="pr-btn-primary" onClick={() => props.onOpenMeta(top)}>Details</Button>
             </div>
             {(providers[top.id] ?? []).length > 0 && <div className="pr-offers"><span className="pr-muted">Also on</span>{offers(top)}</div>}
           </div>

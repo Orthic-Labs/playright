@@ -1,7 +1,6 @@
 {
-  "owners": {
-    "crates/env": ["disallowed_methods"],
-    "qa-e2e/crates/env": ["disallowed_methods"]
-  },
-  "ffi": ["crates/win-surface"]
+  "owners": {},
+  "ffi": [
+    "crates/win-surface"
+  ]
 }

@@ -1,30 +1,15 @@
 // Small presentational pieces shared by the views. No state of record lives here.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Button as ShellButton, ModalShell, Notice as ShellNotice, SegmentedControl } from "@rightkit/react-shell/react";
 import type { MetaPreview, Rect } from "../lib/api";
 import { services } from "../lib/api";
 import { Trailer, useTrailersOn } from "./Trailer";
 
-export function Button(props: {
-  onClick?: () => void;
-  children: ReactNode;
-  kind?: "primary" | "ghost" | "danger";
-  disabled?: boolean;
-  title?: string;
-  testId?: string;
-}) {
-  const kind = props.kind ?? "ghost";
-  return (
-    <button
-      type="button"
-      title={props.title}
-      data-testid={props.testId}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className={`pr-btn pr-btn-${kind}`}
-    >
-      {props.children}
-    </button>
-  );
+type ButtonProps = Omit<ComponentProps<typeof ShellButton>, "variant" | "size"> & { kind?: "primary" | "ghost" | "danger"; testId?: string };
+
+/** The shell's button in Stream's look. */
+export function Button({ kind = "ghost", testId, className = "", ...rest }: ButtonProps) {
+  return <ShellButton variant="plain" className={`pr-btn pr-btn-${kind} ${className}`} data-testid={testId} {...rest} />;
 }
 
 export interface CardFacts {
@@ -118,13 +103,13 @@ export const art = (url: string | null | undefined) => (url ? `url(${JSON.string
 /** One choice out of a few, side by side. */
 export function Segments<T extends string>(props: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
   return (
-    <div className="pr-seg" role="group" aria-label={props.label}>
-      {props.options.map(([id, text]) => (
-        <button key={id} type="button" aria-pressed={id === props.value} className={id === props.value ? "pr-seg-on" : ""} onClick={() => props.onPick(id)}>
-          {text}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      className="pr-seg"
+      label={props.label}
+      value={props.value}
+      options={props.options.map(([value, label]) => ({ value, label }))}
+      onChange={props.onPick}
+    />
   );
 }
 
@@ -153,12 +138,10 @@ export function Shelf({ title, children, aside, skeleton }: { title: ReactNode; 
   );
 }
 
-export function Notice({ kind = "info", children }: { kind?: "info" | "error" | "warn"; children: ReactNode }) {
-  return (
-    <div role={kind === "error" ? "alert" : "status"} className={`pr-notice pr-notice-${kind}`}>
-      {children}
-    </div>
-  );
+const TONES = { info: "info", warn: "warn", error: "bad" } as const;
+
+export function Notice({ kind = "info", children }: { kind?: keyof typeof TONES; children: ReactNode }) {
+  return <ShellNotice tone={TONES[kind]} className="pr-notice">{children}</ShellNotice>;
 }
 
 /** A modal over the content area. Native service views cannot be drawn over, so the shell hides
@@ -166,20 +149,13 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "error" | 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   useEffect(() => {
     void services.setOverlay(true).catch(() => {});
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      void services.setOverlay(false).catch(() => {});
-    };
-  }, [onClose]);
+    return () => void services.setOverlay(false).catch(() => {});
+  }, []);
   return (
-    <div className="pr-scrim" role="presentation" onClick={onClose}>
-      <div className="pr-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
+    <ModalShell label={title} width={480} className="pr-modal" dismissOn="click" onClose={onClose}>
+      <h2>{title}</h2>
+      {children}
+    </ModalShell>
   );
 }
 

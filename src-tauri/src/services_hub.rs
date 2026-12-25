@@ -169,11 +169,7 @@ impl Services {
         rightkit_fs::ensure_private_dir(&profiles_dir).map_err(|e| e.to_string())?;
         let last_urls_file = data_root.join("shell").join("last-places.json");
         let off_list_file = data_root.join("shell").join("off-list-hosts.json");
-        let mut registry = registry()?;
-        // For one run, while a new service is being tried: record the hosts off its list instead of refusing them.
-        if playright_env::value("PLAYRIGHT_NAVIGATION").is_some_and(|v| v == "log") {
-            registry.defaults.navigation_policy = NavigationPolicy::Log;
-        }
+        let registry = registry()?;
         let mut hub = Hub::new(registry);
         if let Ok(text) = std::fs::read_to_string(&off_list_file) {
             if let Ok(seen) = serde_json::from_str(&text) {

@@ -8,7 +8,7 @@ import { setPref, usePref } from "../lib/prefs";
 import { pictureName, rank, release, TIER_NAME, tiersOf, type Choice } from "../lib/quality";
 import { listFor } from "../lib/shelf";
 import { dateText, dueEpisode, episodeCode, facts, inOrder, isOut, kindName, lengthText, minutes, minutesLeft, percent, score, scoreText, seasonWords, unreleased } from "../lib/titles";
-import { art, Modal, Notice, Segments } from "../components/ui";
+import { art, Button, Modal, Notice, Segments } from "../components/ui";
 import { BackIcon, PlayIcon, TickIcon } from "../components/icons";
 import { Trailer, useTrailersOn } from "../components/Trailer";
 import { shared, type Open } from "./Home";
@@ -252,16 +252,16 @@ export default function Detail(props: {
           </div>
           {meta.description && <p className="pr-desc">{meta.description}</p>}
           <div className="pr-actions">
-            <button type="button" className="pr-btn pr-btn-primary pr-btn-xl" disabled={!best || switching} onClick={() => void play()} data-testid="play-best">
+            <Button className="pr-btn-primary pr-btn-xl" disabled={!best || switching} onClick={() => void play()} data-testid="play-best">
               <PlayIcon size={18} /> {switching ? "Starting…" : soon ? "Not out yet" : playLabel}
-            </button>
-            <button type="button" className="pr-btn pr-btn-xl" aria-pressed={inWatchlist} onClick={() => void toggleWatch()} data-testid="watchlist-toggle">
+            </Button>
+            <Button className="pr-btn-xl" aria-pressed={inWatchlist} onClick={() => void toggleWatch()} data-testid="watchlist-toggle">
               {inWatchlist ? "✓ In watchlist" : "+ Watchlist"}
-            </button>
+            </Button>
             {!isSeries && !soon && (
-              <button type="button" className="pr-btn pr-btn-xl" aria-pressed={watched.has(meta.id)} onClick={() => void mark(null, !watched.has(meta.id))}>
+              <Button className="pr-btn-xl" aria-pressed={watched.has(meta.id)} onClick={() => void mark(null, !watched.has(meta.id))}>
                 {watched.has(meta.id) ? "✓ Watched" : "Mark as watched"}
-              </button>
+              </Button>
             )}
           </div>
           {tiers.length > 0 && (
@@ -375,11 +375,11 @@ export default function Detail(props: {
             </ol>
             <div className="pr-actions">
               {out.length > 0 && (
-                <button type="button" className="pr-btn pr-btn-line" onClick={() => void mark(out, !seasonDone)}>
+                <Button className="pr-btn-line" onClick={() => void mark(out, !seasonDone)}>
                   Mark {season === 0 ? "the specials" : `season ${season}`} as {seasonDone ? "not watched" : "watched"}
-                </button>
+                </Button>
               )}
-              {first && isOut(first, now) && <button type="button" className="pr-btn pr-btn-line" onClick={() => { setSeason(first.season ?? 0); pickEpisode(first); }}>Start from episode 1</button>}
+              {first && isOut(first, now) && <Button className="pr-btn-line" onClick={() => { setSeason(first.season ?? 0); pickEpisode(first); }}>Start from episode 1</Button>}
             </div>
           </section>
         )}
@@ -409,7 +409,7 @@ export default function Detail(props: {
           <h2>Ratings and reviews</h2>
           <span className="pr-score-big">{score(meta)?.toFixed(1)}</span>
           <span className="pr-muted">out of 10 on IMDb</span>
-          {/^tt\d+$/.test(meta.id) && <button type="button" className="pr-btn pr-btn-line" onClick={() => props.openExternal(`https://www.imdb.com/title/${meta.id}/reviews/`)}>Read reviews on IMDb ↗</button>}
+          {/^tt\d+$/.test(meta.id) && <Button className="pr-btn-line" onClick={() => props.openExternal(`https://www.imdb.com/title/${meta.id}/reviews/`)}>Read reviews on IMDb ↗</Button>}
         </section>
       )}
 
@@ -435,9 +435,7 @@ export default function Detail(props: {
             address is visible to them. What you stream is your responsibility under the law where you live.
           </p>
           <div className="pr-actions">
-            <button
-              type="button"
-              className="pr-btn pr-btn-primary"
+            <Button className="pr-btn-primary"
               data-testid="p2p-allow"
               onClick={async () => {
                 await player.consent(true);
@@ -447,8 +445,8 @@ export default function Detail(props: {
               }}
             >
               Allow and play
-            </button>
-            <button type="button" className="pr-btn" onClick={() => setConsentFor(null)}>Not now</button>
+            </Button>
+            <Button onClick={() => setConsentFor(null)}>Not now</Button>
           </div>
         </Modal>
       )}

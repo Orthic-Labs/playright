@@ -4148,7 +4148,6 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "playright"
 version = "0.1.0"
 dependencies = [
- "playright-env",
  "playright-protocol",
  "plist",
  "rfd",
@@ -4160,6 +4159,7 @@ dependencies = [
  "rightkit-credentials",
  "rightkit-daemon",
  "rightkit-device",
+ "rightkit-env",
  "rightkit-fs",
  "rightkit-hotkeys",
  "rightkit-http",
@@ -4199,10 +4199,6 @@ dependencies = [
  "rightkit-stremio",
  "serde_json",
 ]
-
-[[package]]
-name = "playright-env"
-version = "0.1.0"
 
 [[package]]
 name = "playright-protocol"
@@ -4745,11 +4741,13 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.8"
+version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
+checksum = "2e079e160ee56cd3190a391710058d0ac4570eaa841df0d286df2ce1bd68c6d9"
 dependencies = [
+ "getrandom 0.4.3",
  "object",
+ "rightkit-child-process",
  "rightkit-daemon",
  "rightkit-fs",
  "rightkit-logs",
@@ -4758,12 +4756,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-app-settings"
-version = "0.4.5"
+name = "rightkit-app-cli"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f4bda5dce72baa8bf7e639d7e30557a5adffe689c9913fb7c17d45d6d10c082"
+checksum = "1f8487bc021748a6fb7790a7f88bf60a05c153a1862c98d599c69abe5d7e3dd9"
 dependencies = [
+ "rightkit-child-process",
  "rightkit-fs",
+ "rightkit-wait",
+ "serde_json",
+]
+
+[[package]]
+name = "rightkit-app-settings"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05a2cdc5cf49151fee3d36ac5aa6aceb9ba8c66a368011cd1167828b94b0cce3"
+dependencies = [
+ "rightkit-app-cli",
+ "rightkit-fs",
+ "rightkit-wait",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4771,18 +4783,20 @@ dependencies = [
 
 [[package]]
 name = "rightkit-automation"
-version = "0.7.8"
+version = "0.7.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61d8570e6940a879cd48747c8184b402e1cb63c02692270731acd5d6c27b89e6"
+checksum = "16f46cc726d3f1c44533efd0c46399f29237359736fa344d03b3f6d6717dc967"
 dependencies = [
+ "rightkit-wait",
+ "serde_json",
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "rightkit-autostart"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f749e2ba9210fcacaa23afe6cf9be5098d6559573046e672cd9f24e147a92b1d"
+checksum = "00345537b000ac3c2fb2eea281f068a2de2ad7e74f10db279f8cfbfba06fa057"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -4791,9 +4805,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.18"
+version = "0.5.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5cc709f5494a47a41c47f3771d5d1afaf2546f8a72f2495152acfb8daf20bc8b"
+checksum = "8abe41c223144c54f9c9d3fdad03ef311f08af5985fb5a70c3f404efec829b4c"
 dependencies = [
  "libc",
  "windows 0.62.2",
@@ -4802,14 +4816,15 @@ dependencies = [
 
 [[package]]
 name = "rightkit-clipboard"
-version = "0.1.0"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd08c96f621d540db51bb9a8541b03ec6746327c9b41f82e4ea26e5933a84358"
+checksum = "3cc8190cdfa4f7b685851377e3a8226b102c346c7a21f4f680e89f7b5fe096a7"
 dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "windows 0.62.2",
+ "zeroize",
 ]
 
 [[package]]
@@ -4822,9 +4837,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.6"
+version = "0.6.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f433ba7b8d70f2410e90ace5150ffd6c360427e4e9a1c685352de70476a5f2e"
+checksum = "93931cbb39da7666da7d5f161abc84b278cf61c63c09255c49afa511dd6764c6"
 dependencies = [
  "cairo-rs",
  "gdk-sys",
@@ -4852,9 +4867,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-crash"
-version = "0.4.4"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be55c6058a51b23da77b0c06a95b1e051a37a35c2e1c75e90b95d4cacceef3c9"
+checksum = "9e6180817ceee203caff7865cf09d68df877ca1ebb77a32dbf59ce3dda18b107"
 dependencies = [
  "rightkit-crypto",
  "rightkit-fs",
@@ -4867,12 +4882,13 @@ dependencies = [
 
 [[package]]
 name = "rightkit-credentials"
-version = "0.5.14"
+version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66dd67076ce7f2af325b58e479dab20db876f785c4d0beb4ee7f656d8aea0b0b"
+checksum = "e4785c9cf1fe3187b6defcbacba2e5ba1b024b2daed39c0f59ec7e8fe8d9bc5b"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-child-process",
+ "rightkit-crypto",
  "secret-service",
  "serde",
  "serde_json",
@@ -4894,29 +4910,34 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.6"
+version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42e81402c9b7af76a85fb089e7430eb4ea3e9982a0f55d6eabac2055e4487333"
+checksum = "95f5314a0e1c3199b7b1787ce97ef6230aa941c79b3f876582d200451bbca52a"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
+ "rightkit-app-cli",
  "rightkit-child-process",
+ "rightkit-crypto",
  "rightkit-fs",
  "rightkit-roots",
  "rightkit-sidecar",
+ "rightkit-sys",
+ "rightkit-wait",
  "security-framework",
  "serde",
  "serde_json",
  "subtle",
  "windows 0.62.2",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
 name = "rightkit-db"
-version = "0.5.12"
+version = "0.5.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91ef898db1089a20bdee85a1ad331db9b6a5dbc59166583b4f63a285e6690100"
+checksum = "0a1c39f71b4dfe6b73d0e09704ea15fbbf02c8bfca75bfe0dce66a7f6f86111f"
 dependencies = [
  "libc",
  "rightkit-fs",
@@ -4927,18 +4948,18 @@ dependencies = [
 
 [[package]]
 name = "rightkit-deep-link"
-version = "0.1.1"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5be4ec0b58bf765c933402d07ad39c44817db5b70d5f43b74add796c2991fa18"
+checksum = "19d5b68673763ca948f41a7688066217bd6e7c212dc4325bf31e2ff3f235e3f9"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rightkit-device"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "859325fa98a52120b0810098a47fbee1de6b94fba7534c79892c965d5cfc819f"
+checksum = "0edc77410757e97d03e101f86152bbc3f16e8868ea9f397f6214f6407cada155"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-credentials",
@@ -4948,12 +4969,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-fs"
-version = "0.5.3"
+name = "rightkit-env"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
+checksum = "4a94424509179e95b5bcca52fdc664d5ca57146e446d858d116f6200a98fde88"
+
+[[package]]
+name = "rightkit-fs"
+version = "0.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2379d69d9cfd6863074a39417b2c3f768cef4d15c859927471c0ab47dbe8445e"
 dependencies = [
  "libc",
+ "serde",
+ "serde_json",
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "zeroize",
@@ -4971,14 +5000,21 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "594892bf204b0d369b98b61a5b7909def43204eacbd8dcadf6e87b87824c246a"
+checksum = "8fae7a68bd9713732236ea7360d54e15f6ad92d95a82977be70029bbdcac96c0"
 dependencies = [
+ "bytes",
+ "futures-util",
  "getrandom 0.4.3",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "tokio",
  "ureq",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -4994,9 +5030,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-job-queue"
-version = "0.6.4"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "749afd49e3cab77043d57da80e9f924192b41dee7c5b4aa3f29866736fb07a97"
+checksum = "e9c7a4273d1f62568ccd3315bc15b5de214306e6d66a118eb1b6572f5a338e93"
 dependencies = [
  "rightkit-child-process",
  "rightkit-db",
@@ -5010,13 +5046,14 @@ dependencies = [
 
 [[package]]
 name = "rightkit-license"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "507b3b3351e3c65ac47624d0c72ba460a6eb5ab07180a64c7dffe76e76f4f2a8"
+checksum = "178ec43ab2de5600983f2e274ff096f4e2f17f07e3eaa2de67c562050786fefe"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
  "rightkit-credentials",
+ "rightkit-fs",
  "rightkit-http",
  "serde",
  "serde_json",
@@ -5026,9 +5063,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-logs"
-version = "0.4.5"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "272fe94f613d65cb3b739de89ce955db63060e32397cf6c06106dfdee2304b41"
+checksum = "1bf577d5acc282d07ef1f7a041a5a3429874c8685ca334eae9a25343adb26fb3"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -5129,9 +5166,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-roots"
-version = "0.3.0"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d945d18e039c15ca4d2825746ebc4ab943b3ae0686cc735ab9192ddcfe6b7629"
+checksum = "ff27e009244ffc5a81830925d3ee761facbf1176f9f3edf6a62dc4e85b9fbdab"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-fs",
@@ -5183,10 +5220,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-tauri-shell"
-version = "0.8.15"
+name = "rightkit-sys"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d71a794ec3d5069a6822040a2175b3a51c57357f3b76be97b792229114c17ddd"
+checksum = "be7eee4252b0780f99db138bd28758c4f2620e663b01a556419accf3151d2ae9"
+dependencies = [
+ "libc",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "rightkit-tauri-shell"
+version = "0.8.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d6ffd36033d30efa7f2a4f24823b5ca23dd0c3f58968dcf06fedf4de37dbeb6b"
 dependencies = [
  "block2",
  "libc",
@@ -5197,9 +5244,12 @@ dependencies = [
  "rightkit-autostart",
  "rightkit-child-process",
  "rightkit-clipboard",
+ "rightkit-credentials",
  "rightkit-daemon",
  "rightkit-deep-link",
+ "rightkit-device",
  "rightkit-fs",
+ "rightkit-http",
  "rightkit-instance",
  "rightkit-license",
  "rightkit-logs",
@@ -5220,6 +5270,12 @@ name = "rightkit-time"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "30bc76b9f97ae232a4c752e4fd4bb4f44aef3e31030734990d4b537f6f14e11d"
+
+[[package]]
+name = "rightkit-wait"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac1e145b03f33a21ba8bae53480c4af9d44e27fee0aa6fe67f743c72aa68d30d"
 
 [[package]]
 name = "ring"

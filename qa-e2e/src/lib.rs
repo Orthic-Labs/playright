@@ -118,7 +118,7 @@ pub fn data_root() -> Step<PathBuf> {
         .real_data_dir()
         .map_err(|error| format!("resolve the app's data folder: {error:?}"))?;
     #[cfg(windows)]
-    let folder = playright_qa_env::var_os("LOCALAPPDATA")
+    let folder = rightkit_env::var_os("LOCALAPPDATA")
         .map(|local| PathBuf::from(local).join("Orthic Labs").join(APP))
         .filter(|local| local.is_dir())
         .unwrap_or(folder);
