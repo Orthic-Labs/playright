@@ -12,8 +12,8 @@ Nothing in this revision was compiled or run.
 4. **All logic lives in RightKit**, including logic only this app uses (file 05 section 2). The app keeps theme, copy, composition, configuration and journeys.
 5. **Reuse before adding.** CutRight, GenRight and ScrapeRight already put a player, a playback owner, an engine framework and a verified-binary pattern into RightKit (file 05 section 4.1). Extend those. Add a crate only for a capability no owner has.
 6. **Mandatory set from the first commit**, exact published pins, no path, git, link, workspace or vendored copies.
-7. **One gate.** `rightkit-gate --to check|compile|package`, Class A first on the exact commit, the RustRight broker on the Mac and the Dell. No bare `cargo`, no `tauri dev`, no `tauri build`. Compiling, building, pushing where a push triggers CI, publishing and installing need Adrian's express approval (`AGENTS.md`); edits and local commits do not.
-8. **Tests are journeys** on the installed package, on real data, under snapshot and restore. No unit tests in the app without Adrian's written approval, no mocks, no seeded data, no test-mode feature.
+7. **One gate.** `rightkit-gate --to check|compile|package`, Class A first on the exact commit, the RustRight broker on the Mac and the Dell. No bare `cargo`, no `tauri dev`, no `tauri build`. His request approves every build and retry it needs; report a failure, fix it and continue (OD-45).
+8. **Tests are journeys** on the installed package, on real data, under snapshot and restore. A test sits at the lowest layer that reproduces the bug (OD-44); no mocks, no seeded data, no test-mode feature.
 9. **DevTools are denied in every build.**
 10. One module touches the unstable multi-webview API (G1, in `rightkit-tauri-shell`). One module talks to mpv (G4). React never holds business state. Tauri stays on one pinned graph for the suite.
 
@@ -255,7 +255,7 @@ A window-bound action asked for with the GUI closed answers `GUI_REQUIRED`. Neve
 
 ## 12. Working with a coding agent
 
-- RightKit's `AGENTS.md` applies: `main` in the primary checkout, no branches or worktrees; one owner per file; pnpm only; no compile, build, CI push, publish or install without Adrian's express approval; an approval request carries the full Class A output for the exact commit.
+- RightKit's `AGENTS.md` applies: `main` in the primary checkout, no branches or worktrees; one owner per file; pnpm only; his request approves every build it needs (OD-45).
 - Give it one gap or one milestone at a time, with files 01, 02, 04 and 05. RightKit gaps land, are qualified by CI and published first; the app then moves its pins by hand.
 - Good first prompt: "Read RightKit's APP-BOUNDARY, mandatory set and gate contract, then file 05. Do M−1 steps 2 to 5: instantiate the app from `desktop-app-template`, move the pins, run `pnpm release:doctor` and `rightkit-gate --to check`, and report every row. Do not compile."
 - The agent cannot sign in to your accounts or judge video quality. You fill in the M0 matrix and the owner-observed rows.
