@@ -9,7 +9,7 @@ use playright_qa_e2e::shell::{is_provider, named, shows, Shell};
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
-const ADDON: &str = "https://raw.githubusercontent.com/Orthic-Labs/playright/2c459c9d90a8ba1f93e769b43271faa5640537ed/qa-e2e/addon/manifest.json";
+const ADDON: &str = "https://raw.githubusercontent.com/Orthic-Labs/stream/2c459c9d90a8ba1f93e769b43271faa5640537ed/qa-e2e/addon/manifest.json";
 const FILM: &str = "Big Buck Bunny";
 const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
 const STREMIO: &str = "[data-testid=\"provider-stremio\"]";
