@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Stages the Mac's mpv for bundling: the mpv project's own release, verified against a pinned SHA-256 digest and unpacked
-// as src-tauri/binaries/mpv.app, which Tauri puts in the app's Contents/Helpers (tauri.macos.conf.json). It runs as a
-// separate process; its notices and source links are in legal/THIRD_PARTY_NOTICES.md.
+// as src-tauri/binaries/mpv.app, with mpv's licence text, which its makers leave out. right-release puts it in the app's
+// Contents/Helpers and signs it (macPackage.helperApps). It runs as a separate process; its notices and source links are
+// in legal/THIRD_PARTY_NOTICES.md.
 //
 // Windows mpv is a sidecar row in right-release.config.json. This file goes when right-release can unpack an .app that
 // sits two archives deep. On any other system it does nothing.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +23,8 @@ if (process.platform === "darwin") {
   const bins = join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), "src-tauri", "binaries");
   const app = join(bins, "mpv.app");
   const mark = join(bins, "mpv.app.pin");
-  if (existsSync(app) && existsSync(mark) && readFileSync(mark, "utf8") === SHA256) {
+  const licence = join(bins, "..", "..", "assets", "mpv", "LICENSE.GPL");
+  if (existsSync(join(app, "Contents", "Resources", "LICENSE.GPL")) && existsSync(mark) && readFileSync(mark, "utf8") === SHA256) {
     console.log(`stage-mpv: ${app} is already the pinned build`);
   } else {
     const work = mkdtempSync(join(tmpdir(), "stage-mpv-"));
@@ -37,6 +39,7 @@ if (process.platform === "darwin") {
       rmSync(mark, { force: true });
       rmSync(app, { recursive: true, force: true });
       run("ditto", join(work, "mpv.app"), app);
+      copyFileSync(licence, join(app, "Contents", "Resources", "LICENSE.GPL"));
       writeFileSync(mark, SHA256);
       console.log(`stage-mpv: staged ${ASSET} as ${app}`);
     } finally {

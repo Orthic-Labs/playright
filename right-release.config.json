@@ -200,6 +200,17 @@
         "triple": "aarch64-apple-darwin",
         "cargoTargetRoot": "Cargo.toml",
         "updater": true,
+        "helperApps": [
+          {
+            "from": "src-tauri/binaries/mpv.app",
+            "to": "Contents/Helpers/mpv.app",
+            "licence": "Contents/Resources/LICENSE.GPL",
+            "entitlements": "src-tauri/mpv.entitlements.plist",
+            "archs": [
+              "arm64"
+            ]
+          }
+        ],
         "prepare": [
           {
             "cmd": "right-release",
