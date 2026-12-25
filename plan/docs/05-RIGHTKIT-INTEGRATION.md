@@ -148,7 +148,7 @@ Three points that change the plan:
 2. **Toolchain and Tauri.** The starter pins Tauri 2.13.0 and Rust 1.92. `rightkit-tauri-shell` declares `rust-version` 1.98.0; the template's lock resolves Tauri 2.12.5; the shell's Windows binding features are `wv2-0_38` (Tauri 2.11) and `wv2-0_39` (Tauri 2.12). Nothing here shows 2.13 works with them. `ContentProfile` does not need 2.13. Start on the template's graph; moving the suite to 2.13 is a RightKit decision.
 3. **Pins.** Exact published versions (section 3). Staged-only versions wait for publication.
 4. **Gate.** `rightkit-gate --to check|compile|package` only; `dev`, `test`, `qualify`, `render` and `release` are refused at the gate door. Class A first on the exact commit. Mac and Dell compile through the broker. Install, QA and upload run outside the gate through `right-release`. The GC-A36 cross-approval packet precedes any run that costs build time. No bare `cargo`, no `tauri dev` or `tauri build`.
-5. **Tests.** Journeys on the installed package under snapshot and restore; `right-release qa --stage installed --platform mac|win --release <sealed-id>`. No unit tests in the app without Adrian's written approval, no mocks, no seeded data, no test-mode feature.
+5. **Tests.** Journeys on the installed package under snapshot and restore; `right-release qa --stage installed --platform mac|win --release <sealed-id>`. A test sits at the lowest layer that reproduces the bug (OD-44); no mocks, no seeded data, no test-mode feature.
 6. **DevTools.** Denied in every build. `packages/release/devtools-policy.json` lists ViewRight alone, and says to edit it only on the owner's instruction.
 
 ## 10. Decisions that are Adrian's
