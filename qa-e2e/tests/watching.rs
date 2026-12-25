@@ -5,7 +5,7 @@ use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
 const ADDON: &str =
-    "https://raw.githubusercontent.com/Orthic-Labs/stream/@PIN@/qa-e2e/addon/manifest.json";
+    "https://raw.githubusercontent.com/Orthic-Labs/stream/c2cc48655796a3a8df4bcbbc5c9c719be8ba072a/qa-e2e/addon/manifest.json";
 const DISCOVER: &str = "[data-testid=\"discover\"]";
 const CARD: &str = "[data-testid=\"discover\"] [data-testid=\"poster\"]";
 const GENRE: &str = "[aria-label=\"Genre\"] button:nth-child(3)";
