@@ -42,9 +42,10 @@ pub const LEGAL_INDIVIDUAL: &str =
     "input[name=\"rk-legal-gate-eligibility\"][value=\"individual\"]";
 pub const LEGAL_CHECKBOX: &str = ".rk-legal-gate__checkbox-row input";
 pub const SETUP_FINISH: &str = "[data-testid=\"onboarding\"] footer button:last-child";
-pub const PLATFORM_TEXT: &str = "[data-testid=\"platform\"]";
-pub const RUN_DOCTOR: &str = "[data-testid=\"run-doctor\"]";
-pub const DOCTOR_TEXT: &str = "[data-testid=\"doctor\"]";
+/// Home, the view the app opens on after setup.
+pub const HOME: &str = "[data-testid=\"home\"]";
+/// A title on one of Home's shelves.
+pub const HOME_POSTER: &str = "[data-testid=\"home\"] .pr-section [data-testid=\"poster\"]";
 
 pub fn repo_root() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -246,7 +247,7 @@ impl App {
     /// The first-run path: the legal gate (if shown), then setup's finish step, then the main view.
     pub fn enter_main_view(&self) -> Step<()> {
         self.wait_ui(WaitSpec::any_of(
-            vec![Locator::css(LEGAL_AGREE), Locator::css(PLATFORM_TEXT)],
+            vec![Locator::css(LEGAL_AGREE), Locator::css(HOME)],
             WaitState::Present,
         ))?;
         if self.count(LEGAL_GATE)? > 0 {
@@ -254,7 +255,7 @@ impl App {
             self.wait_present(SETUP_FINISH)?;
             self.press(SETUP_FINISH)?;
         }
-        self.wait_present(PLATFORM_TEXT)
+        self.wait_present(HOME)
     }
 
     pub fn assert_healthy(&self) -> Step<()> {

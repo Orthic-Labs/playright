@@ -66,7 +66,7 @@ removal_date = "2027-03-04"
 
 [[journey]]
 id = "J-002"
-title = "The installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, supervises its engine and answers the doctor call from the window"
+title = "The installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, and Home shows the Cinemeta rows its engine fetched"
 platforms = ["macos", "windows"]
 surface = "installed"
 runner = "adapter"
