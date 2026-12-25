@@ -2,8 +2,8 @@
   "_note": "Service registry (app configuration, compiled into the shell). Home URLs are the services' public sites. A page outside a service's allow-list is refused; '@name' in a list stands for that group. The google group is Google's own published list (google.com/supported_domains): signing in passes through the country host. Embedded frames are not limited. Search templates, watch-page patterns and TMDB provider ids are unverified starting values from the plan. {q} is the URL-encoded query, {safari} the installed Safari's version.",
   "schema": 1,
   "defaults": {
-    "warmSeconds": 120,
-    "maxWarm": 1,
+    "warmSeconds": 1800,
+    "maxWarm": 3,
     "navigationPolicy": "enforce",
     "exclusiveAudio": "pause",
     "userAgentMac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{safari} Safari/605.1.15"
