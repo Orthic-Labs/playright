@@ -11,6 +11,7 @@
     "dev": "vite --host 127.0.0.1 --port 5190 --strictPort",
     "build": "pnpm exec vite build",
     "typecheck": "tsc --noEmit",
+    "icons:sync": "node scripts/sync-icons.mjs",
     "brand:sync": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind",
     "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
     "test": "pnpm run test:rust && pnpm run test:e2e",

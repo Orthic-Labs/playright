@@ -11,5 +11,5 @@ src-tauri/gen/
 dist-dev/
 .rightkit-source-identity.json
 
-# Icon archives; their contents are in assets/brand/PlayRight-icons.
+# Icon archives; their contents are in assets/brand/Stream.
 assets/brand/*.zip
