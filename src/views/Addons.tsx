@@ -67,7 +67,7 @@ export default function Addons(props: { onConfigure: (address: string, installed
               {a.description && <p className="pr-muted pr-small">{a.description}</p>}
               <p className="pr-small">{a.types.join(", ")} · {a.catalogs.length} catalogue{a.catalogs.length === 1 ? "" : "s"}</p>
             </div>
-            {a.configurable && <Button onClick={() => props.onConfigure(a.transportUrl, a)}>Configure</Button>}
+            {a.configurable && <Button onClick={() => props.onConfigure(a.transportUrl, a)} testId="addon-settings">Configure</Button>}
             {!a.protected && (
               <Button kind="danger" onClick={async () => { await api.removeAddon(a.transportUrl); await load(); }}>
                 Remove

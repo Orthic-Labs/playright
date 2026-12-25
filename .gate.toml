@@ -8,7 +8,7 @@ clear_tauri_bundle = true
 features = "custom-protocol"
 package = [
   "node scripts/stage-sidecars.mjs",
-  { systems = ["windows"], cmd = "node scripts/stage-mpv.mjs" },
+  "node scripts/stage-mpv.mjs",
   { cmd = "node scripts/stage-app.mjs", outputs = ["app"] },
 ]
 

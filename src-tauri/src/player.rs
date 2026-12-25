@@ -123,6 +123,16 @@ fn sidecar(name: &str) -> PathBuf {
     dir.join(file)
 }
 
+/// The mpv the app ships: beside the executable on Windows, a helper app in the bundle on macOS.
+fn bundled_mpv() -> PathBuf {
+    let beside = sidecar("mpv");
+    if cfg!(target_os = "macos") {
+        beside.with_file_name("../Helpers/mpv.app/Contents/MacOS/mpv")
+    } else {
+        beside
+    }
+}
+
 impl Player {
     pub fn new(app: &AppHandle, data_root: &std::path::Path) -> Self {
         let cache = data_root.join("stream-cache");
@@ -369,7 +379,7 @@ impl Player {
         if !running {
             let path = playright_env::value("PATH");
             let program_files = playright_env::value("ProgramFiles");
-            let binary = find_mpv(&[sidecar("mpv")], path.as_deref(), program_files.as_deref())
+            let binary = find_mpv(&[bundled_mpv()], path.as_deref(), program_files.as_deref())
                 .ok_or(MPV_MISSING)?;
             let wid = self.surface_handle();
             let app = self.app.clone();

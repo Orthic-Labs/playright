@@ -18,6 +18,8 @@ import Search from "./views/Search";
 import Library from "./views/Library";
 import Addons from "./views/Addons";
 import AddonConfig from "./views/AddonConfig";
+import TorrentioSettings from "./views/TorrentioSettings";
+import { isTorrentio } from "./lib/torrentio";
 import Detail from "./views/Detail";
 import ServiceView from "./views/ServiceView";
 import Player from "./views/Player";
@@ -249,7 +251,8 @@ export default function App() {
       )}
       {route.kind === "library" && <Library onOpenMeta={openMeta} onPlaying={toPlayer} />}
       {route.kind === "addons" && <Addons onConfigure={(address, installed) => go({ kind: "addon-config", address, installed })} />}
-      {route.kind === "addon-config" && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
+      {route.kind === "addon-config" && isTorrentio(route.address) && <TorrentioSettings key={route.address} address={route.address} openExternal={openExternal} onDone={toAddons} />}
+      {route.kind === "addon-config" && !isTorrentio(route.address) && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
       {route.kind === "detail" && <Detail key={`${route.type}:${route.id}:${route.videoId ?? ""}`} type={route.type} id={route.id} videoId={route.videoId} autoplay={route.autoplay} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
       {route.kind === "service" && svc && <ServiceView key={svc.id} info={svc} state={stateOf(svc.id)} error={serviceError} />}
       {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} onNext={playNext} />}

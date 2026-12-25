@@ -39,7 +39,7 @@ rightkit-gate --to compile                         # compile, lint and test scan
 rightkit-gate --to package --platform win|mac      # the one build (release profile)
 ```
 
-Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS uses an installed mpv (`brew install mpv`; `find_mpv` checks Homebrew, /usr/local and /Applications/mpv.app).
+Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS bundles the mpv project's own release as `Contents/Helpers/mpv.app` (same script; Apple silicon, macOS 15 or later).
 
 ## Behaviour to prove (nothing below is verified)
 

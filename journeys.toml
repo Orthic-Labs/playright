@@ -205,3 +205,29 @@ entry = "qa-e2e/tests/platforms.rs"
 tier = "fast"
 release_critical = false
 tokens = ["gui-session"]
+
+# -- J-009 alone ------------------------------------------------------------------------------------------------------------
+
+[[adapter]]
+name = "playright-torrentio"
+build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "torrentio", "--no-run", "--message-format=json"]
+executable = { role = "adapter", cargo_target = "torrentio" }
+sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/torrentio.rs"]
+
+[[bridge]]
+app = "playright-torrentio"
+binary = "torrentio"
+sources = ["qa-e2e/tests/torrentio.rs"]
+removal_date = "2027-03-04"
+
+[[journey]]
+id = "J-009"
+title = "Torrentio is set up on PlayRight's own screen: options are saved and shown again"
+platforms = ["macos", "windows"]
+surface = "installed"
+runner = "adapter"
+adapter = "playright-torrentio"
+entry = "qa-e2e/tests/torrentio.rs"
+tier = "fast"
+release_critical = false
+tokens = ["gui-session"]
