@@ -5,14 +5,14 @@
 use std::path::Path;
 use std::time::Duration;
 
-use playright_qa_e2e::shell::{is_provider, named, Shell};
+use playright_qa_e2e::shell::{is_provider, named, shows, Shell};
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
 const ADDON: &str = "https://raw.githubusercontent.com/Orthic-Labs/playright/2c459c9d90a8ba1f93e769b43271faa5640537ed/qa-e2e/addon/manifest.json";
 const FILM: &str = "Big Buck Bunny";
 const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
-const HOME_TAB: &str = ".pr-bar-nav button:nth-child(1)";
+const STREMIO: &str = "[data-testid=\"provider-stremio\"]";
 const QA_POSTER: &str = "[data-testid=\"home\"] .pr-section:last-of-type [data-testid=\"poster\"]";
 const DETAIL: &str = "[data-testid=\"detail\"]";
 const PLAYER: &str = "[data-testid=\"player\"]";
@@ -59,7 +59,7 @@ fn wait_past(app: &App, second: u64, of_at_least: u64, limit: Duration) -> Step<
 }
 
 fn open_film(app: &App) -> Step<()> {
-    app.press(HOME_TAB)?;
+    app.press(STREMIO)?;
     app.wait_present(QA_POSTER)?;
     app.press(QA_POSTER)?;
     app.wait_present(DETAIL)?;
@@ -155,8 +155,7 @@ fn over_a_service(app: &App) -> Step<()> {
     let shell = Shell::of(app)?;
     wait_until("YouTube to open", UI, || {
         shell.read(|_, root| {
-            root.find(&|node| named(node, &|name| name.starts_with("Opening YouTube")))
-                .map(|_| ())
+            root.find(&|node| shows(node, "YouTube")).map(|_| ())
         })
     })?;
     shell.press("the Stremio button", &|node| is_provider(node, "Stremio"))?;
@@ -217,7 +216,7 @@ fn stremio_scenario(sc: &Scenario, evidence: &Path) -> Step<()> {
         part("torrent", open_film(&app).and_then(|()| torrent(&app)));
         part(
             "continue",
-            app.press(HOME_TAB)
+            app.press(STREMIO)
                 .and_then(|()| app.wait_present("[data-testid=\"resume-primary\"]")),
         );
         part("service", over_a_service(&app));

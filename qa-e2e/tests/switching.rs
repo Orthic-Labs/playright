@@ -3,7 +3,7 @@
 //! The owner door has no main webview window once a service page shares it (see J-004), so the shell is read and pressed
 //! through its accessibility tree: semantic presses only, which reach a hidden window and never move the pointer, the
 //! keyboard or the focus.
-use playright_qa_e2e::shell::{is_provider, named, Shell};
+use playright_qa_e2e::shell::{is_provider, shows, Shell};
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
@@ -18,19 +18,13 @@ const THEN: [&str; 6] = [
     "SoundCloud",
 ];
 
-/// The shell names the service behind its page while it opens.
 fn switch_to(shell: &Shell, service: &str) -> Step<()> {
     shell.press(&format!("the {service} button"), &|node| {
         is_provider(node, service)
     })?;
     wait_until("the shell to show the service", UI, || {
         shell.read(|_, root| {
-            root.find(&|node| {
-                named(node, &|name| {
-                    name.starts_with("Opening") && name.contains(service)
-                })
-            })
-            .map(|_| ())
+            root.find(&|node| shows(node, service)).map(|_| ())
         })
     })
 }

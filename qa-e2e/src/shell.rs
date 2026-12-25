@@ -32,6 +32,13 @@ pub fn is_provider(node: &Node, provider: &str) -> bool {
         })
 }
 
+/// The title bar's "Open X in your browser" button is there only while X is the page showing.
+pub fn shows(node: &Node, service: &str) -> bool {
+    named(node, &|name| {
+        name == format!("Open {service} in your browser")
+    })
+}
+
 impl Shell {
     pub fn of(app: &App) -> Step<Shell> {
         let pid = i32::try_from(app.pid()).map_err(|error| error.to_string())?;
