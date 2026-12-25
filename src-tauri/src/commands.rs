@@ -260,3 +260,9 @@ pub async fn set_mini(
 ) -> Result<(), String> {
     mini.set(&app, on)
 }
+
+/// Whether the mini mode shortcut is Stream's, so that the UI only names one that works.
+#[tauri::command]
+pub fn mini_has_shortcut(mini: State<'_, crate::mini::Mini>) -> bool {
+    mini.has_shortcut()
+}

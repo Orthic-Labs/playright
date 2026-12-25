@@ -10,7 +10,7 @@ import { shell, shellBridge } from "./lib/shell";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
-import { errorText, on, player, setMini, type Blocked, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
+import { errorText, on, player, setMini, miniHasShortcut, type Blocked, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
 import { ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
 import SearchField from "./components/SearchField";
 import Home from "./views/Home";
@@ -45,6 +45,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [mini, setMiniOn] = useState(false);
+  const [miniKeys, setMiniKeys] = useState(false);
   const platform = detectPlatform();
   const mod = platform === "macos" ? "⌘" : "Ctrl";
 
@@ -70,6 +71,7 @@ export default function App() {
     hub.list().then(setList).catch(() => {});
     hub.states().then(setHubState).catch(() => {});
     player.state().then(setPlayerView).catch(() => {});
+    miniHasShortcut().then(setMiniKeys).catch(() => {});
     const offHub = on<HubState>("service-states", setHubState);
     const offPlayer = on<PlayerView>("player-state", setPlayerView);
     const offBlocked = on<Blocked>("service-blocked", setBlocked);
@@ -215,7 +217,7 @@ export default function App() {
         </button>
       )}
       {(mini || svc || route.kind === "player") && (
-        <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : "Small window that stays on top (Ctrl+Alt+M from anywhere)"} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
+        <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : `Small window that stays on top${miniKeys ? " (Ctrl+Alt+S from anywhere)" : ""}`} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
           {mini ? "◳" : "◱"}
         </button>
       )}

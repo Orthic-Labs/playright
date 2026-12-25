@@ -3,6 +3,7 @@
 //! size and corner for the next time.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -14,8 +15,8 @@ use crate::{locked, note};
 
 /// Tells the UI, whoever asked for the change.
 const EVENT: &str = "mini-mode";
-/// Ctrl+Alt+M on both systems: on the Mac, Command with these keys minimises every window.
-const SHORTCUT: &str = "ctrl+alt+m";
+/// The same keys on both systems.
+const SHORTCUT: &str = "ctrl+alt+s";
 
 /// Logical pixels: a 16:9 picture under the 40 px bar.
 const SIZE: LogicalSize<f64> = LogicalSize::new(480.0, 310.0);
@@ -66,6 +67,8 @@ impl Place {
 pub struct Mini {
     before: Mutex<Option<Before>>,
     file: PathBuf,
+    /// False when another program owns the shortcut.
+    has_shortcut: AtomicBool,
 }
 
 /// The chosen corner of a work area, `margin` away from its edges.
@@ -98,14 +101,18 @@ fn far_half(start: i32, length: u32, window: i32, own: u32) -> bool {
 
 /// Ask the system for the shortcut. Another program may own it: the button still works then.
 pub fn listen(app: &AppHandle) {
-    let app = app.clone();
+    let target = app.clone();
     let toggle = move || {
-        let app = app.clone();
+        let app = target.clone();
         tauri::async_runtime::spawn(async move {
             note("mini mode shortcut", app.state::<Mini>().toggle(&app));
         });
     };
-    note("register the mini mode shortcut", register(toggle));
+    let registered = register(toggle);
+    app.state::<Mini>()
+        .has_shortcut
+        .store(registered.is_ok(), Ordering::SeqCst);
+    note("register the mini mode shortcut", registered);
 }
 
 fn register(toggle: impl Fn() + Send + 'static) -> Result<(), String> {
@@ -138,6 +145,7 @@ impl Mini {
         Self {
             before: Mutex::new(None),
             file: data_root.join("shell").join("mini.json"),
+            has_shortcut: AtomicBool::new(false),
         }
     }
 
@@ -151,6 +159,10 @@ impl Mini {
     fn remember(&self, place: Place) -> Result<(), String> {
         let bytes = serde_json::to_vec(&place).map_err(|e| e.to_string())?;
         rightkit_fs::atomic_write_private(&self.file, &bytes).map_err(|e| e.to_string())
+    }
+
+    pub fn has_shortcut(&self) -> bool {
+        self.has_shortcut.load(Ordering::SeqCst)
     }
 
     pub fn toggle(&self, app: &AppHandle) -> Result<(), String> {
