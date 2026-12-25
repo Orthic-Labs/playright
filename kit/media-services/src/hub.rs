@@ -71,6 +71,7 @@ pub struct ServiceInfo {
     pub id: String,
     pub name: String,
     pub short: String,
+    pub icon: Option<String>,
     pub kind: Kind,
     pub backend: Backend,
     pub background: Background,
@@ -190,6 +191,7 @@ impl Hub {
                     .short
                     .clone()
                     .unwrap_or_else(|| s.name.chars().take(1).collect()),
+                icon: s.icon.clone(),
                 kind: s.kind,
                 backend: s.backend,
                 background: s.background,

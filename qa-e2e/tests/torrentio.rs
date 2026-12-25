@@ -2,7 +2,7 @@
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
 
-const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
+const ADDONS_TAB: &str = "[data-testid=\"nav-addons\"]";
 const ADDRESS: &str = "[data-testid=\"addon-url\"]";
 const SCREEN: &str = "[data-testid=\"torrentio\"]";
 const ONE_SOURCE: &str = "[data-testid=\"source-yts\"]";

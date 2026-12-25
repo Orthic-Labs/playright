@@ -2,6 +2,8 @@
 // peer-to-peer consent, and the per-service sign-in reset.
 import { useEffect, useState } from "react";
 import { api, errorText, player, services, type ServiceInfo } from "../lib/api";
+import { animationsOff } from "../components/Trailer";
+import { setPref, usePref } from "../lib/prefs";
 import { Button, Notice } from "../components/ui";
 
 export default function AppSettings(props: { services: ServiceInfo[]; hidden: string[]; onShow: (id: string, show: boolean) => Promise<void> }) {
@@ -13,6 +15,8 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
   const [p2p, setP2p] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const trailersOff = usePref("trailers.off");
+  const spoilers = usePref("spoilers.show");
 
   useEffect(() => {
     api.account().then(setAccount).catch(() => setAccount({ signedIn: false }));
@@ -58,6 +62,19 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h2>Watching</h2>
+        <label className="pr-check">
+          <input type="checkbox" checked={!trailersOff} onChange={(e) => { const off = !e.target.checked; void run(() => setPref("trailers.off", off), off ? "Trailers stay off." : "Trailers play, muted."); }} data-testid="trailers" />
+          Play trailers, muted, on Home and title pages (from YouTube)
+        </label>
+        {!trailersOff && animationsOff() && <p className="pr-muted pr-small">Animations are turned off on this computer, so trailers stay off too.</p>}
+        <label className="pr-check">
+          <input type="checkbox" checked={!spoilers} onChange={(e) => { const show = !e.target.checked; void run(() => setPref("spoilers.show", show), show ? "Synopses are shown." : "Synopses are hidden until you watch the episode."); }} />
+          Hide the synopsis and picture of episodes you have not watched
+        </label>
       </section>
 
       <section>

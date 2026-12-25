@@ -37,8 +37,16 @@ pub const SETTINGS_NAMESPACE: &str = "playright";
 pub const SETTINGS_VERSION: u32 = 1;
 /// Top-level settings keys the renderer may write. `onboarding.state` is `@rightkit/onboarding`'s progress and its
 /// mirror of the legal acceptance. Add each key the app's own settings write.
-/// `providers.hidden` lists the services left out of the title bar.
-pub const SETTINGS_KEYS: [&str; 2] = ["onboarding.state", "providers.hidden"];
+/// `providers.hidden` lists the services left out of the title bar and `providers.order` the order of the rest;
+/// `playback.quality` is the quality chosen last, `trailers.off` and `spoilers.show` are switches.
+pub const SETTINGS_KEYS: [&str; 6] = [
+    "onboarding.state",
+    "providers.hidden",
+    "providers.order",
+    "playback.quality",
+    "trailers.off",
+    "spoilers.show",
+];
 
 /// The legal receipt lives in its own document, beside the settings, so a settings reset never clears it.
 const LEGAL_NAMESPACE: &str = "playright-legal";

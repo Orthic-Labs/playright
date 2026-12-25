@@ -27,6 +27,7 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 | `addons.remove` | `{ transportUrl }` | `{}` |
 | `catalogs.home` | `{}` | `{ rows: CatalogRow[] }` (first page of every catalogue with no required extra) |
 | `catalogs.page` | `{ transportUrl, type, id, skip?, genre? }` | `{ items: MetaPreview[] }` |
+| `catalogs.episodes` | `{ ids: string[] }` | `{ items: Meta[] }` (recent and scheduled episodes of these series, from add-ons with a release calendar) |
 | `meta.get` | `{ type, id }` | `{ meta: Meta }` |
 | `meta.next` | `{ type, id, videoId }` | `{ next: Video \| null }` (stremio-core `MetaItem::next_video`: same or next season, released) |
 | `streams.list` | `{ type, id, metaId? }` (`id` = video id, or meta id for movies) | `{ streams: StreamCandidate[], lastUsed: { candidateId, exact } \| null }` (stremio-core `StreamsBucket::last_stream_item`; `exact` false = same add-on, same binge group) |
@@ -38,6 +39,9 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 | `library.list` | `{}` | `{ items: LibraryItem[] }` (Stremio library, synced when signed in) |
 | `progress.save` | `{ mediaId, type, videoId?, name, poster?, positionSec, durationSec }` | `{}` |
 | `progress.list` | `{}` | `{ items: ProgressItem[] }` (continue watching, newest first) |
+| `progress.resume` | `{ mediaId, videoId? }` | `{ positionSec \| null }` |
+| `watched.set` | `{ mediaId, type, name, poster?, videoIds?, watched }` | `{}` (without `videoIds`, the title itself; the saved position is dropped) |
+| `watched.list` | `{ mediaId? }` | `{ items: WatchedItem[] }` (newest first; reaching 95% counts as watched) |
 | `history.record` | `{ serviceId, url, title? }` | `{}` |
 | `history.list` | `{ limit? }` | `{ items: HistoryItem[] }` (recently opened) |
 | `watchlist.add` | `{ id, type, name, poster? }` | `{}` |
@@ -46,10 +50,10 @@ names plan/docs/05 section 6 proposes, `publish = false`, no product names insid
 | `search.unified` | `{ query, requestId, region? }` | `{ requestId, results: MetaPreview[], providers: { [metaId]: ProviderOffer[] } }` |
 | `tmdb.status` / `tmdb.set` | `{}` / `{ key: string \| null }` | `{ configured }` |
 
-Types: `Addon { transportUrl, id, name, version, description?, logo?, types[], catalogs[{type,id,name,extraRequired[]}], official }`;
+Types: `Addon { transportUrl, id, name, version, description?, logo?, types[], catalogs[{type,id,name,extraRequired[],genres[],pages}], official, streams }`;
 `CatalogRow { transportUrl, addonName, type, id, name, items: MetaPreview[], error? }`;
-`MetaPreview { id, type, name, poster?, background?, logo?, description?, releaseInfo?, imdbRating? }`;
-`Meta = MetaPreview + { genres[], cast[], runtime?, videos: Video[], links? }`; `Video { id, title, season?, episode?, released?, thumbnail? }`;
+`MetaPreview { id, type, name, poster?, background?, logo?, description?, releaseInfo?, imdbRating?, genres?, released?, runtime?, trailer? }`;
+`Meta = MetaPreview + { genres[], cast[], runtime?, videos: Video[], links? }`; `Video { id, title, season?, episode?, released?, thumbnail?, overview? }`;
 `StreamCandidate { candidateId, addonName, name?, title?, kind: "direct"|"torrent"|"external"|"unsupported", reason? }`.
 The UI never sees a stream URL before it plays; it passes `candidateId` to the shell.
 
@@ -58,7 +62,7 @@ The UI never sees a stream URL before it plays; it passes `candidateId` to the s
 `list_services`, `service_states`, `open_service {id}`, `show_home`, `close_service {id}`, `service_action {id, action}`,
 `search_service {id, query}`, `open_externally {id}`, `reset_service_profile {id}`, `set_immersive {on}`,
 `player_play {candidateId, mediaId, type, videoId?, name, poster?}`, `player_open_file` (native dialog; the UI never names a path),
-`player_control {action, value?}`, `player_stop`, `player_state`, `stream_consent {granted}`.
+`player_control {action, value?}`, `player_full_screen {on}`, `player_stop`, `player_state`, `stream_consent {granted}`.
 Events: `service-states`, `player-state`.
 
 ## mpv crate API (`rightkit-mpv`)

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppShell } from "@rightkit/react-shell/react";
 import type { PersistedOnboardingState } from "@rightkit/onboarding";
 import { SettingsPanel, standardSections } from "@rightkit/settings-ui";
@@ -10,10 +10,16 @@ import { shell, shellBridge } from "./lib/shell";
 import Setup, { setupComplete } from "./Setup";
 import { version } from "../package.json";
 
-import { errorText, on, player, setMini, miniHasShortcut, type Blocked, services as hub, type HubState, type MediaRef, type MetaPreview, type NextVideo, type PlayerView, type ProgressItem, type ServiceInfo, type Addon } from "./lib/api";
-import { ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
+import { errorText, on, player, setMini, miniHasShortcut, type Blocked, services as hub, type HubState, type MediaRef, type NextVideo, type PlayerView, type ServiceInfo, type Addon } from "./lib/api";
+import { clearPlaybackError, follow, playNext, stop, usePlayback } from "./lib/playback";
+import { readPrefs, setPref, usePref } from "./lib/prefs";
+import { inPersonOrder, ProviderBar, STREMIO, sourcesOf } from "./components/ProviderBar";
+import { BackIcon, ForwardIcon, MiniIcon, OutIcon, ReloadIcon, SettingsIcon } from "./components/icons";
+import { Notice } from "./components/ui";
 import SearchField from "./components/SearchField";
-import Home from "./views/Home";
+import Home, { type Open } from "./views/Home";
+import Discover, { discover, type Kind } from "./views/Discover";
+import Calendar from "./views/Calendar";
 import Search from "./views/Search";
 import Library from "./views/Library";
 import Addons from "./views/Addons";
@@ -27,16 +33,21 @@ import AppSettings from "./views/AppSettings";
 
 // Routes: Stremio's pages, a service (its native page fills the plane), a title's detail page, the player and settings.
 type Route =
-  | { kind: "home" | "search" | "library" | "addons" | "player" | "settings" }
+  | { kind: "home" | "discover" | "calendar" | "search" | "library" | "addons" | "player" | "settings" }
   | { kind: "detail"; type: string; id: string; videoId?: string; autoplay?: boolean }
   | { kind: "service"; id: string }
   | { kind: "addon-config"; address: string; installed?: Addon };
+
+const PAGE_NAME: Partial<Record<Route["kind"], string>> = { home: "Home", discover: "Discover", calendar: "Calendar", search: "Search", library: "Library" };
+/** Titles gone through that Back returns to. */
+const TRAIL = 20;
 
 type Phase = { kind: "loading" } | { kind: "setup" | "app"; licensing: boolean } | { kind: "error"; message: string };
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [route, setRoute] = useState<Route>({ kind: "home" });
+  const [trail, setTrail] = useState<Route[]>([]);
   const [list, setList] = useState<ServiceInfo[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [hubState, setHubState] = useState<HubState | null>(null);
@@ -56,6 +67,7 @@ export default function App() {
         const licensing = await licensingEnabled();
         const { values } = await settings.load();
         const state = values["onboarding.state"] as PersistedOnboardingState | undefined;
+        readPrefs(values);
         const off = values["providers.hidden"];
         if (live && Array.isArray(off)) setHidden(off.filter((id): id is string => typeof id === "string"));
         if (live) setPhase({ kind: setupComplete(state, licensing) ? "app" : "setup", licensing });
@@ -71,26 +83,38 @@ export default function App() {
     hub.list().then(setList).catch(() => {});
     hub.states().then(setHubState).catch(() => {});
     player.state().then(setPlayerView).catch(() => {});
+    const heard = (view: PlayerView) => {
+      setPlayerView(view);
+      follow(view);
+    };
     miniHasShortcut().then(setMiniKeys).catch(() => {});
     const offHub = on<HubState>("service-states", setHubState);
-    const offPlayer = on<PlayerView>("player-state", setPlayerView);
+    const offPlayer = on<PlayerView>("player-state", heard);
     const offBlocked = on<Blocked>("service-blocked", setBlocked);
     const offMini = on<boolean>("mini-mode", setMiniOn);
     return () => { offHub(); offPlayer(); offBlocked(); offMini(); };
   }, [phase.kind]);
 
-  const shown = useMemo(() => list.filter((s) => !hidden.includes(s.id)), [list, hidden]);
+  const order = usePref("providers.order");
+  const quality = usePref("playback.quality");
+  const playback = usePlayback();
+  const shown = useMemo(() => inPersonOrder(list.filter((s) => !hidden.includes(s.id)), order), [list, hidden, order]);
   const byId = useMemo(() => new Map(shown.map((s) => [s.id, s])), [shown]);
   const sources = useMemo(() => sourcesOf(shown), [shown]);
   const stateOf = (id: string) => hubState?.services.find((s) => s.id === id);
 
-  // Leaving a service shows the app's own page again; the service stays warm per its lifecycle.
+  // One thing plays at a time: leaving a service or the player stops it. Leaving a service also shows the app's own page
+  // again. A title page remembers where it was opened from.
   const go = useCallback(
     (next: Route) => {
       if (route.kind === "service" && next.kind !== "service") void hub.home().catch(() => {});
+      // The place is saved as it stops, so the title offers to resume.
+      if (route.kind === "player" && next.kind !== "player") void stop().catch(() => {});
+      if (next.kind === "detail" && route.kind in PAGE_NAME) setTrail([route]);
+      else if (next.kind === "detail" && route.kind === "detail" && route.id !== next.id) setTrail((t) => [...t, { ...route, autoplay: false }].slice(-TRAIL));
       setRoute(next);
     },
-    [route.kind],
+    [route],
   );
 
   const openService = useCallback(async (id: string, query?: string) => {
@@ -157,11 +181,30 @@ export default function App() {
     if (!show) await hub.close(id);
   };
 
-  const openMeta = (m: { type: string; id: string }) => go({ kind: "detail", type: m.type, id: m.id });
-  // Resume plays the stream played last for that video, at the saved position; the page stays for picking when none is known.
-  const resume = (p: ProgressItem) => go({ kind: "detail", type: p.type, id: p.mediaId, videoId: p.videoId ?? undefined, autoplay: true });
-  const playNext = (m: MediaRef, next: NextVideo) =>
-    m.mediaId && go({ kind: "detail", type: m.type ?? "series", id: m.mediaId, videoId: next.id, autoplay: true });
+  // A title opened to play starts its best source at the saved position; its page is what Back returns to.
+  const openTitle = (o: Open) => {
+    clearPlaybackError();
+    go({ kind: "detail", type: o.type, id: o.id, videoId: o.videoId, autoplay: o.play });
+  };
+  const openMeta = (m: { type: string; id: string }) => openTitle({ type: m.type, id: m.id });
+  const goBack = () => {
+    const last = trail.at(-1) ?? { kind: "home" };
+    setTrail((t) => t.slice(0, -1));
+    setRoute(last);
+  };
+  /** From the player: to the title that plays, or Home for a local file. */
+  const leavePlayer = () => {
+    const m = playerView?.media;
+    if (m?.mediaId && m.type && m.type !== "local") go({ kind: "detail", type: m.type, id: m.mediaId, videoId: m.videoId });
+    else go({ kind: "home" });
+  };
+  const toDiscover = (kind: string) => {
+    discover(kind as Kind);
+    go({ kind: "discover" });
+  };
+  // When the next episode cannot start by itself, its page says why and offers the sources.
+  const toNext = (m: MediaRef, next: NextVideo) =>
+    void playNext(m, next, quality).catch(() => m.mediaId && go({ kind: "detail", type: m.type ?? "series", id: m.mediaId, videoId: next.id, autoplay: true }));
   const toPlayer = () => go({ kind: "player" });
 
   const onQuery = (q: string) => {
@@ -169,18 +212,19 @@ export default function App() {
     if (q.trim().length >= 2 && route.kind !== "search") go({ kind: "search" });
   };
 
-  const navItem = (kind: "home" | "library" | "addons", label: string) => (
+  const navItem = (kind: "home" | "discover" | "library" | "calendar" | "addons", label: string) => (
     <button
       key={kind}
       type="button"
       className={`pr-nav${route.kind === kind ? " pr-nav-on" : ""}`}
       aria-current={route.kind === kind ? "page" : undefined}
       onClick={() => go({ kind })}
+      data-testid={`nav-${kind}`}
     >
       {label}
     </button>
   );
-  const iconButton = (label: string, glyph: string, run: () => void) => (
+  const iconButton = (label: string, glyph: ReactNode, run: () => void) => (
     <button type="button" className="pr-icon" aria-label={label} title={label} onClick={run}>
       {glyph}
     </button>
@@ -188,7 +232,7 @@ export default function App() {
 
   const toggleMini = () => void setMini(!mini).catch(() => {});
 
-  const titlebarStart = mini ? undefined : <ProviderBar sources={sources} hub={hubState} currentId={currentId} mod={mod} onPick={pick} />;
+  const titlebarStart = mini ? undefined : <ProviderBar sources={sources} currentId={currentId} mod={mod} onPick={pick} onOrder={(ids) => void setPref("providers.order", ids).catch(() => {})} />;
 
   const titlebarEnd = (
     <div className="pr-bar-end">
@@ -204,24 +248,19 @@ export default function App() {
       )}
       {svc && !mini && (
         <>
-          {iconButton("Back", "‹", () => void hub.action(svc.id, "back"))}
-          {iconButton("Forward", "›", () => void hub.action(svc.id, "forward"))}
-          {iconButton("Reload", "↻", () => void hub.action(svc.id, "reload"))}
-          {iconButton(`Open ${svc.name} in your browser`, "↗", () => void hub.openExternally(svc.id).then(() => go({ kind: "home" })))}
+          {iconButton("Back", <BackIcon size={18} />, () => void hub.action(svc.id, "back"))}
+          {iconButton("Forward", <ForwardIcon />, () => void hub.action(svc.id, "forward"))}
+          {iconButton("Reload", <ReloadIcon />, () => void hub.action(svc.id, "reload"))}
+          {iconButton(`Open ${svc.name} in your browser`, <OutIcon />, () => void hub.openExternally(svc.id).then(() => go({ kind: "home" })))}
           <span className="pr-bar-sep" aria-hidden="true" />
         </>
       )}
-      {playing && route.kind !== "player" && !mini && (
-        <button type="button" className="pr-pill" onClick={toPlayer} data-testid="now-playing" title={playerView?.media?.name} aria-label={`Now playing: ${playerView?.media?.name ?? "open the player"}`}>
-          <span aria-hidden="true">▶</span> <span className="pr-pill-name">{playerView?.media?.name ?? "Now playing"}</span>
-        </button>
-      )}
-      {(mini || svc || route.kind === "player") && (
+      {(mini || svc) && (
         <button type="button" className="pr-icon" aria-label={mini ? "Leave mini mode" : "Mini mode"} title={mini ? "Back to the full window" : `Small window that stays on top${miniKeys ? " (Ctrl+Alt+S from anywhere)" : ""}`} aria-pressed={mini} onClick={toggleMini} data-testid="mini">
-          {mini ? "◳" : "◱"}
+          <MiniIcon />
         </button>
       )}
-      {!mini && iconButton("Settings", "⚙", () => go({ kind: "settings" }))}
+      {!mini && iconButton("Settings", <SettingsIcon />, () => go({ kind: "settings" }))}
     </div>
   );
 
@@ -231,15 +270,19 @@ export default function App() {
       <div className="pr-stremio-row">
         <nav className="pr-bar-nav" aria-label="Stremio">
           {navItem("home", "Home")}
+          {navItem("discover", "Discover")}
           {navItem("library", "Library")}
+          {navItem("calendar", "Calendar")}
           {navItem("addons", "Add-ons")}
         </nav>
-        <SearchField value={searchQuery} onChange={onQuery} onSubmit={() => searchQuery.trim() && go({ kind: "search" })} />
+        <SearchField value={searchQuery} onChange={onQuery} onSubmit={() => searchQuery.trim() && go({ kind: "search" })} mod={mod} />
       </div>
     );
 
   const commands = [
     { id: "go.home", label: "Go to Home", group: "Go to", run: () => go({ kind: "home" }) },
+    { id: "go.discover", label: "Go to Discover", group: "Go to", run: () => go({ kind: "discover" }) },
+    { id: "go.calendar", label: "Go to Calendar", group: "Go to", run: () => go({ kind: "calendar" }) },
     { id: "go.search", label: "Go to Search", group: "Go to", run: () => go({ kind: "search" }) },
     { id: "go.library", label: "Go to Library", group: "Go to", run: () => go({ kind: "library" }) },
     { id: "go.addons", label: "Go to Add-ons", group: "Go to", run: () => go({ kind: "addons" }) },
@@ -270,12 +313,19 @@ export default function App() {
       bridge={shellBridge}
       platform={platform}
     >
-      {route.kind === "home" && <Home servicesById={byId} onOpenMeta={openMeta} onOpenService={(id) => void openService(id)} onResume={resume} onAddons={() => go({ kind: "addons" })} />}
+      {playback.error && route.kind !== "player" && !svc && (
+        <div className="pr-toast">
+          <Notice kind="error">{playback.error} <button type="button" className="pr-link" onClick={clearPlaybackError}>Close</button></Notice>
+        </div>
+      )}
+      {route.kind === "home" && <Home servicesById={byId} onOpen={openTitle} onOpenService={(id) => void openService(id)} onDiscover={toDiscover} onCalendar={() => go({ kind: "calendar" })} onAddons={toAddons} />}
+      {route.kind === "discover" && <Discover onOpen={openMeta} />}
+      {route.kind === "calendar" && <Calendar onOpen={openTitle} onDiscover={() => toDiscover("series")} />}
       {route.kind === "search" && (
         <Search
           services={shown}
           query={searchQuery}
-          onOpenMeta={(m: MetaPreview) => openMeta(m)}
+          onOpenMeta={openMeta}
           onServiceSearch={(id, q) => void openService(id, q)}
         />
       )}
@@ -283,9 +333,24 @@ export default function App() {
       {route.kind === "addons" && <Addons onConfigure={(address, installed) => go({ kind: "addon-config", address, installed })} />}
       {route.kind === "addon-config" && isTorrentio(route.address) && <TorrentioSettings key={route.address} address={route.address} openExternal={openExternal} onDone={toAddons} />}
       {route.kind === "addon-config" && !isTorrentio(route.address) && <AddonConfig key={route.address} address={route.address} installed={route.installed} onDone={toAddons} />}
-      {route.kind === "detail" && <Detail key={`${route.type}:${route.id}:${route.videoId ?? ""}`} type={route.type} id={route.id} videoId={route.videoId} autoplay={route.autoplay} onPlaying={toPlayer} onBack={() => go({ kind: "home" })} />}
+      {route.kind === "detail" && (
+        <Detail
+          key={`${route.type}:${route.id}:${route.videoId ?? ""}`}
+          type={route.type}
+          id={route.id}
+          videoId={route.videoId}
+          autoplay={route.autoplay}
+          backLabel={trail.at(-1)?.kind === "detail" ? "Back" : PAGE_NAME[trail.at(-1)?.kind ?? "home"] ?? "Home"}
+          services={shown}
+          onPlaying={toPlayer}
+          onBack={goBack}
+          onOpen={openTitle}
+          onServiceSearch={(id, q) => void openService(id, q)}
+          openExternal={(url) => void openExternal(url)}
+        />
+      )}
       {route.kind === "service" && svc && <ServiceView key={svc.id} info={svc} state={stateOf(svc.id)} error={serviceError} />}
-      {route.kind === "player" && playerView && <Player view={playerView} onClose={() => go({ kind: "home" })} onNext={playNext} />}
+      {route.kind === "player" && playerView && <Player view={playerView} mini={mini} onMini={toggleMini} onBack={leavePlayer} onNext={toNext} />}
       {route.kind === "settings" && (
         <div className="pr-settings-wrap">
           <AppSettings services={list} hidden={hidden} onShow={setProviderShown} />

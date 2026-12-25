@@ -11,7 +11,7 @@ use rightkit_qa::harness::Scenario;
 
 const ADDON: &str = "https://raw.githubusercontent.com/Orthic-Labs/stream/2c459c9d90a8ba1f93e769b43271faa5640537ed/qa-e2e/addon/manifest.json";
 const FILM: &str = "Big Buck Bunny";
-const ADDONS_TAB: &str = ".pr-bar-nav button:nth-child(3)";
+const ADDONS_TAB: &str = "[data-testid=\"nav-addons\"]";
 const STREMIO: &str = "[data-testid=\"provider-stremio\"]";
 /// The test film and nothing else: other add-ons list films nobody here may play.
 const QA_POSTER: &str = "[data-testid=\"home\"] [data-meta-id=\"prtest-bbb\"]";
@@ -72,6 +72,9 @@ fn open_film(app: &App) -> Step<()> {
     app.wait_present(QA_POSTER)?;
     app.press(QA_POSTER)?;
     app.wait_present(DETAIL)?;
+    app.wait_present("[data-testid=\"how-picked\"]")?;
+    app.press("[data-testid=\"how-picked\"]")?;
+    app.press("[data-testid=\"all-sources\"]")?;
     app.wait_present(&stream("Torrent")?)
 }
 
@@ -136,13 +139,13 @@ fn direct(app: &App) -> Step<()> {
     wait_label(app, PLAY_PAUSE, "Play")?;
     app.press(PLAY_PAUSE)?;
     wait_label(app, PLAY_PAUSE, "Pause")?;
-    app.press("button[aria-label=\"Audio, subtitles and speed\"]")?;
+    app.press("[data-testid=\"open-subtitles\"]")?;
     app.wait_present(".pr-panel")?;
     println!(
         "[stremio] direct: played, sought to {at} s of {length} s, paused and resumed; panel: {}",
         app.text_of(".pr-panel")?
     );
-    app.press("button[aria-label=\"Audio, subtitles and speed\"]")
+    app.press("[data-testid=\"open-subtitles\"]")
 }
 
 fn torrent(app: &App) -> Step<()> {
@@ -151,11 +154,12 @@ fn torrent(app: &App) -> Step<()> {
     app.press("[data-testid=\"p2p-allow\"]")?;
     // The same film goes on where the direct stream was paused.
     let (at, length) = wait_past(app, SOUGHT, 60, PEERS)?;
-    if app.count(".pr-badge")? == 0 {
-        return Err("the torrent plays without its P2P badge".to_owned());
+    app.press("[data-testid=\"open-quality\"]")?;
+    if !app.text_of(".pr-panel")?.contains("peer-to-peer") {
+        return Err("the player does not say the torrent is peer-to-peer".to_owned());
     }
     let cached = cache_files()?;
-    app.press("[data-testid=\"stop\"]")?;
+    app.press("[data-testid=\"player-back\"]")?;
     wait_until("the torrent's cache to be deleted", UI, || {
         Ok((cache_files()? == 0).then_some(()))
     })?;
@@ -173,6 +177,11 @@ fn over_a_service(app: &App) -> Step<()> {
     shell.press("the film", &|node| {
         node.role == "button" && named(node, &|name| name.starts_with(FILM))
     })?;
+    for step in ["How was this picked?", "Show all"] {
+        shell.press(step, &|node| {
+            node.role == "button" && named(node, &|name| name.starts_with(step))
+        })?;
+    }
     shell.press("the silent stream", &|node| {
         node.role == "button" && named(node, &|name| name.contains("Silent"))
     })?;

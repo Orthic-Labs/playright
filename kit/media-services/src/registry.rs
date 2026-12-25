@@ -104,6 +104,9 @@ pub struct Service {
     /// One to three characters for the rail button.
     #[serde(default)]
     pub short: Option<String>,
+    /// The service's own site icon (https). The letters stand in until it loads.
+    #[serde(default)]
+    pub icon: Option<String>,
     #[serde(default)]
     pub kind: Kind,
     pub home: String,

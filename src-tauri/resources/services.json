@@ -17,6 +17,7 @@
       "id": "netflix",
       "name": "Netflix",
       "short": "N",
+      "icon": "https://www.netflix.com/favicon.ico",
       "kind": "video",
       "home": "https://www.netflix.com/",
       "search": "https://www.netflix.com/search?q={q}",
@@ -34,6 +35,7 @@
       "id": "prime",
       "name": "Prime Video",
       "short": "P",
+      "icon": "https://m.media-amazon.com/images/G/01/digital/video/DVUI/favicons/favicon-196x196.png",
       "kind": "video",
       "home": "https://www.primevideo.com/",
       "search": "https://www.primevideo.com/search?phrase={q}",
@@ -53,6 +55,7 @@
       "id": "hotstar",
       "name": "JioHotstar",
       "short": "J",
+      "icon": "https://www.hotstar.com/favicon.ico",
       "kind": "video",
       "home": "https://www.hotstar.com/",
       "search": "https://www.hotstar.com/in/explore?search_query={q}",
@@ -73,6 +76,7 @@
       "id": "appletv",
       "name": "Apple TV",
       "short": "A",
+      "icon": "https://tv.apple.com/apple-touch-icon.png",
       "kind": "video",
       "home": "https://tv.apple.com/",
       "search": "https://tv.apple.com/search?term={q}",
@@ -93,6 +97,7 @@
       "name": "YouTube",
       "profile": "google",
       "short": "Y",
+      "icon": "https://www.youtube.com/img/favicon_144.png",
       "kind": "video",
       "home": "https://www.youtube.com/",
       "search": "https://www.youtube.com/results?search_query={q}",
@@ -111,13 +116,14 @@
       "background": "pause-then-close",
       "backend": "embedded",
       "watchUrlPattern": "/watch",
-      "notes": "Google may refuse account sign-in inside an embedded web view. Test signed-out and signed-in separately. Set background to keep-playing if you want it as a music source."
+      "notes": "Google may refuse account sign-in inside an embedded web view. Test signed-out and signed-in separately."
     },
     {
       "id": "youtube-music",
       "name": "YouTube Music",
       "profile": "google",
       "short": "YM",
+      "icon": "https://music.youtube.com/img/favicon_144.png",
       "kind": "audio",
       "home": "https://music.youtube.com/",
       "search": "https://music.youtube.com/search?q={q}",
@@ -133,7 +139,7 @@
         "v",
         "list"
       ],
-      "background": "keep-playing",
+      "background": "pause-then-close",
       "backend": "embedded",
       "notes": "Shares YouTube's sign-ins."
     },
@@ -142,6 +148,7 @@
       "name": "SoundCloud",
       "profile": "google",
       "short": "SC",
+      "icon": "https://a-v2.sndcdn.com/assets/images/sc-icons/ios-a62dfc8fe7.png",
       "kind": "audio",
       "home": "https://soundcloud.com/discover",
       "search": "https://soundcloud.com/search?q={q}",
@@ -151,7 +158,7 @@
         "facebook.com",
         "appleid.apple.com"
       ],
-      "background": "keep-playing",
+      "background": "pause-then-close",
       "backend": "embedded",
       "notes": "Shares YouTube's sign-ins, so a Google account is signed in once for both."
     }

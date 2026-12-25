@@ -27,7 +27,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use tokio::sync::mpsc;
 
 pub use find::find_mpv;
-pub use state::{PlayerState, Status, Track};
+pub use state::{Chapter, PlayerState, Status, Track};
 
 use state::{Publish, Reducer};
 
@@ -80,6 +80,8 @@ pub enum Control {
     SubtitleTrack(Option<i64>),
     /// Keep mpv's own window above other windows.
     KeepAbove(bool),
+    /// mpv's own window, full screen or not.
+    FullScreen(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,6 +153,7 @@ impl Mpv {
             ));
         }
         let args = launch_args(&cfg)?;
+        let embedded = cfg.wid.is_some();
         let endpoint = Endpoint::new().map_err(|e| MpvError::Launch(e.to_string()))?;
 
         let mut command = OwnedCommand::new(&cfg.binary);
@@ -206,6 +209,9 @@ impl Mpv {
         for (id, name) in ipc::OBSERVED {
             mpv.send(ipc::observe(*id, name))?;
         }
+        for command in key_bindings(embedded) {
+            mpv.send(command)?;
+        }
         Ok(mpv)
     }
 
@@ -237,6 +243,7 @@ impl Mpv {
             Control::SubtitleTrack(Some(id)) => ipc::set_property("sid", json!(id)),
             Control::SubtitleTrack(None) => ipc::set_property("sid", json!("no")),
             Control::KeepAbove(on) => ipc::set_property("ontop", json!(on)),
+            Control::FullScreen(on) => ipc::set_property("fullscreen", json!(on)),
         };
         self.send(command)
     }
@@ -340,6 +347,31 @@ const FORBIDDEN_FLAGS: &[&str] = &[
     "--stream-lavf-o",
 ];
 
+/// Keys and clicks in the picture do what the host's own controls do. Those the host has to act on are passed to it; an
+/// embedded picture has no default bindings, a player in its own window keeps mpv's for the rest.
+fn key_bindings(embedded: bool) -> Vec<serde_json::Value> {
+    let mut all = vec![
+        ipc::bind("SPACE", "cycle pause"),
+        ipc::bind("k", "cycle pause"),
+        ipc::bind("LEFT", "seek -10"),
+        ipc::bind("RIGHT", "seek 30"),
+        ipc::forward("UP", "ArrowUp"),
+        ipc::forward("DOWN", "ArrowDown"),
+        ipc::forward("n", "n"),
+        ipc::forward("s", "s"),
+    ];
+    if embedded {
+        all.extend([
+            ipc::bind("MBTN_LEFT", "cycle pause"),
+            ipc::forward("MBTN_LEFT_DBL", "f"),
+            ipc::forward("f", "f"),
+            ipc::forward("m", "m"),
+            ipc::forward("ESC", "Escape"),
+        ]);
+    }
+    all
+}
+
 fn launch_args(cfg: &MpvConfig) -> Result<Vec<String>, MpvError> {
     let title: String = cfg
         .title
@@ -359,7 +391,10 @@ fn launch_args(cfg: &MpvConfig) -> Result<Vec<String>, MpvError> {
         "--hwdec=auto-safe".to_owned(),
         "--vo=gpu-next".to_owned(),
         "--force-window=immediate".to_owned(),
-        "--input-default-bindings=yes".to_owned(),
+        format!(
+            "--input-default-bindings={}",
+            if cfg.wid.is_some() { "no" } else { "yes" }
+        ),
         "--save-position-on-quit=no".to_owned(),
         "--resume-playback=no".to_owned(),
         "--load-unsafe-playlists=no".to_owned(),
@@ -713,6 +748,8 @@ mod tests {
             thread::park_timeout(Duration::from_millis(20));
         }
         assert_eq!(mpv.state().volume, 55.0);
+        mpv.send(serde_json::json!(["keypress", "n"])).unwrap();
+        wait_for(&mpv, "the key", 5, |s| s.input == "n" && s.input_count == 1);
         let pid = mpv.pid().unwrap();
         mpv.stop();
         assert!(

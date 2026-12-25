@@ -13,7 +13,9 @@ export interface Addon {
   description?: string;
   logo?: string;
   types: string[];
-  catalogs: { type: string; id: string; name: string; extraRequired: string[] }[];
+  catalogs: { type: string; id: string; name: string; extraRequired: string[]; genres: string[]; pages: boolean }[];
+  /** It lists streams, so titles can play here. */
+  streams: boolean;
   official: boolean;
   protected?: boolean;
   /** It has a configuration page of its own. */
@@ -30,6 +32,11 @@ export interface MetaPreview {
   description?: string;
   releaseInfo?: string;
   imdbRating?: string;
+  genres?: string[];
+  released?: string;
+  runtime?: string;
+  /** The YouTube id of its trailer. */
+  trailer?: string;
 }
 
 export interface Video {
@@ -39,13 +46,24 @@ export interface Video {
   episode?: number;
   released?: string;
   thumbnail?: string;
+  overview?: string | null;
 }
 
 export interface Meta extends MetaPreview {
   genres: string[];
   cast: string[];
-  runtime?: string;
   videos: Video[];
+}
+
+/** One film (no `videoId`) or episode that was watched. */
+export interface WatchedItem {
+  mediaId: string;
+  type: string;
+  videoId?: string;
+  name: string;
+  poster?: string;
+  plays: number;
+  watchedAt: number;
 }
 
 export interface CatalogRow {
@@ -128,6 +146,20 @@ export async function engine<T>(cmd: string, input: Record<string, unknown> = {}
   return invoke<T>("engine_call", { cmd, input });
 }
 
+const metas = new Map<string, { at: number; meta: Promise<Meta> }>();
+const META_FOR = 10 * 60_000;
+
+/** Details of a title, asked for once in ten minutes: Home, the title page and the player want the same ones. */
+function metaOnce(type: string, id: string): Promise<Meta> {
+  const key = `${type}:${id}`;
+  const known = metas.get(key);
+  if (known && Date.now() - known.at < META_FOR) return known.meta;
+  const meta = engine<{ meta: Meta }>("meta.get", { type, id }).then((r) => r.meta);
+  metas.set(key, { at: Date.now(), meta });
+  meta.catch(() => metas.delete(key));
+  return meta;
+}
+
 export const api = {
   addons: () => engine<{ addons: Addon[] }>("addons.list").then((r) => r.addons),
   installAddon: (transportUrl: string) => engine<{ addon: Addon }>("addons.install", { transportUrl }).then((r) => r.addon),
@@ -135,7 +167,11 @@ export const api = {
   home: () => engine<{ rows: CatalogRow[] }>("catalogs.home").then((r) => r.rows),
   catalogPage: (transportUrl: string, type: string, id: string, skip = 0, genre?: string) =>
     engine<{ items: MetaPreview[] }>("catalogs.page", { transportUrl, type, id, skip, genre }).then((r) => r.items),
-  meta: (type: string, id: string) => engine<{ meta: Meta }>("meta.get", { type, id }).then((r) => r.meta),
+  episodes: (ids: string[]) => (ids.length ? engine<{ items: Meta[] }>("catalogs.episodes", { ids }).then((r) => r.items) : Promise.resolve([])),
+  meta: metaOnce,
+  watched: (mediaId?: string) => engine<{ items: WatchedItem[] }>("watched.list", { mediaId }).then((r) => r.items),
+  setWatched: (m: { id: string; type: string; name: string; poster?: string }, watched: boolean, videoIds?: string[]) =>
+    engine<object>("watched.set", { mediaId: m.id, type: m.type, name: m.name, poster: m.poster, videoIds, watched }),
   streams: (type: string, id: string, metaId?: string) =>
     engine<{ streams: StreamCandidate[]; errors?: { addonName: string; error: string }[]; lastUsed?: LastUsed | null }>("streams.list", {
       type,
@@ -173,6 +209,7 @@ export interface ServiceInfo {
   id: string;
   name: string;
   short: string;
+  icon?: string | null;
   kind: "video" | "audio" | "test";
   backend: "embedded" | "external";
   background: "pause-then-close" | "keep-playing" | "close";
@@ -253,6 +290,11 @@ export interface PlayerState {
   duration: number;
   volume: number;
   speed: number;
+  buffering: boolean;
+  chapters: { title: string; time: number }[];
+  /** The last key, click or pointer move that landed on the picture; the count grows with each. */
+  input: string;
+  inputCount: number;
   audioTracks: Track[];
   subtitleTracks: Track[];
   hwdecCurrent?: string | null;
@@ -264,6 +306,8 @@ export interface MediaRef {
   type?: string;
   videoId?: string;
   name: string;
+  /** The episode in words: "S2 E5 · Low Water". */
+  episode?: string;
   poster?: string;
 }
 
@@ -293,6 +337,7 @@ export const player = {
     }),
   openFile: () => invoke<{ cancelled?: boolean; fileId?: string; name?: string }>("player_open_file"),
   control: (control: Control) => invoke<void>("player_control", { control }),
+  fullScreen: (on: boolean) => invoke<void>("player_full_screen", { on }),
   stop: () => invoke<void>("player_stop"),
   state: () => invoke<PlayerView>("player_state"),
   setRect: (rect: Rect) => invoke<void>("player_set_rect", { rect }),
