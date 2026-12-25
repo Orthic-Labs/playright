@@ -70,7 +70,10 @@ pub fn set_track(app: &AppHandle, media: &MediaRef) {
         note(
             "media tile track",
             np.set_track(&Track {
-                title: Some(media.name.clone()),
+                title: Some(media.episode.as_ref().map_or_else(
+                    || media.name.clone(),
+                    |episode| format!("{} · {episode}", media.name),
+                )),
                 artwork: media
                     .poster
                     .as_ref()

@@ -43,6 +43,9 @@ pub const MAX_CONCURRENT: usize = 4;
 /// Items kept per home row.
 pub const ROW_ITEMS: usize = 40;
 
+/// Series asked about in one episodes request.
+const EPISODE_IDS: usize = 100;
+
 const ADDONS_KEY: &str = "installed_addons";
 const ACCOUNT_KEY: &str = "account";
 const LIBRARY_KEY: &str = "library_items";
@@ -400,6 +403,53 @@ impl Stremio {
         Ok(json!({ "items": items }))
     }
 
+    /// `{ items: [{ ...MetaPreview, videos }] }`: recent and scheduled episodes of the series in `ids`, from every
+    /// catalogue that lists episodes for given ids (the protocol's `lastVideosIds` and `calendarVideosIds`). One title
+    /// is one item; an episode both lists carry is kept once.
+    pub fn episodes(&self, ids: &[String]) -> Result<Value> {
+        let ids: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| !id.is_empty() && !id.contains(','))
+            .take(EPISODE_IDS)
+            .collect();
+        if ids.is_empty() {
+            return Ok(json!({ "items": [] }));
+        }
+        let mut jobs = Vec::new();
+        for d in &self.installed()? {
+            for c in &d.manifest.catalogs {
+                for name in ["lastVideosIds", "calendarVideosIds"] {
+                    let extra = vec![ExtraValue {
+                        name: name.into(),
+                        value: ids.join(","),
+                    }];
+                    if c.is_extra_supported(&extra) {
+                        jobs.push((
+                            d.transport_url.clone(),
+                            ResourcePath::with_extra("catalog", &c.r#type, &c.id, &extra),
+                        ));
+                    }
+                }
+            }
+        }
+        let answers = run_bounded(jobs, |(url, path)| {
+            match block_on(transport(&url).resource(&path)) {
+                Ok(ResourceResponse::MetasDetailed { metas_detailed }) => {
+                    Ok(metas_detailed.iter().map(map::meta).collect::<Vec<_>>())
+                }
+                Ok(_) => Ok(Vec::new()),
+                Err(e) => Err(e.message()),
+            }
+        });
+        let failed = answers.iter().find_map(|a| a.as_ref().err().cloned());
+        let items = map::merge_episodes(answers.into_iter().flatten().flatten().collect());
+        match failed {
+            Some(e) if items.is_empty() => Err(StremioError::new("addon_request_failed", e)),
+            _ => Ok(json!({ "items": items })),
+        }
+    }
+
     /// Search every catalogue that supports the `search` extra. Results are merged by id only; the first add-on to
     /// return an id wins. Returns previews, in add-on order.
     pub fn search(&self, query: &str) -> Result<Vec<Value>> {
@@ -498,11 +548,23 @@ impl Stremio {
         let mut table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
         let mut exact = None;
         let mut same_group = None;
+        let mut torrents = std::collections::HashSet::new();
         for (addon_url, addon_name, result) in results {
             match result {
                 Ok(streams) => {
                     for raw in streams {
                         let candidate = classify_stream(&raw);
+                        // Two add-ons often list the same torrent: it is one source.
+                        if let Candidate::Torrent {
+                            info_hash,
+                            file_idx,
+                            ..
+                        } = &candidate
+                        {
+                            if !torrents.insert((info_hash.clone(), *file_idx)) {
+                                continue;
+                            }
+                        }
                         let candidate_id = random_id()?;
                         if let Some(item) = &remembered {
                             match remembered_match(item, &addon_url, &raw)? {

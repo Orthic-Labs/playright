@@ -219,6 +219,11 @@ pub fn player_control(player: State<'_, Player>, control: ControlAction) -> Resu
 }
 
 #[tauri::command]
+pub async fn player_full_screen(player: State<'_, Player>, on: bool) -> Result<(), String> {
+    player.full_screen(on)
+}
+
+#[tauri::command]
 pub fn player_stop(player: State<'_, Player>) {
     player.stop();
 }

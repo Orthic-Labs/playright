@@ -39,6 +39,9 @@ pub struct MediaRef {
     #[serde(default)]
     pub video_id: Option<String>,
     pub name: String,
+    /// The episode, in words, under the title.
+    #[serde(default)]
+    pub episode: Option<String>,
     #[serde(default)]
     pub poster: Option<String>,
 }
@@ -104,6 +107,8 @@ pub struct Player {
     consent_file: PathBuf,
     consent: AtomicBool,
     file_seq: AtomicU64,
+    /// The volume the last player was left at; the next one starts there.
+    volume: Mutex<Option<f64>>,
     #[cfg(windows)]
     surface: Mutex<Option<crate::video_surface::Surface>>,
 }
@@ -147,6 +152,7 @@ impl Player {
             consent_file,
             consent: AtomicBool::new(consent),
             file_seq: AtomicU64::new(1),
+            volume: Mutex::new(None),
             #[cfg(windows)]
             surface: Mutex::new(None),
         }
@@ -332,6 +338,7 @@ impl Player {
             kind: Some("local".into()),
             video_id: None,
             name,
+            episode: None,
             poster: None,
         };
         self.start(Source::File(path), None, media, resume).await?;
@@ -392,6 +399,9 @@ impl Player {
                     .map_err(|e| e.to_string())
                 });
             let mpv = started_or_revoked(&self.streams, lease.as_ref(), started)?;
+            if let Some(volume) = *locked(&self.volume) {
+                note("keep the volume", mpv.control(Control::Volume(volume)));
+            }
             *locked(&self.active) = Some(Active {
                 mpv: Arc::new(mpv),
                 lease,
@@ -468,6 +478,24 @@ impl Player {
         }
     }
 
+    /// Full screen follows the picture: the window it is embedded in, or the player's own window (macOS).
+    pub fn full_screen(&self, on: bool) -> Result<(), String> {
+        if cfg!(windows) {
+            let window = self
+                .app
+                .get_window(MAIN)
+                .ok_or("the main window is missing")?;
+            return window.set_fullscreen(on).map_err(|e| e.to_string());
+        }
+        match locked(&self.active).as_ref() {
+            Some(a) => a
+                .mpv
+                .control(Control::FullScreen(on))
+                .map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
     pub fn stop(&self) {
         self.stop_inner(true);
     }
@@ -480,21 +508,49 @@ impl Player {
 
     fn stop_inner(&self, notify_hub: bool) {
         let taken = locked(&self.active).take();
+        self.finish(taken, notify_hub);
+    }
+
+    /// End the player that failed or went away, once: several of its last states ask for it, and by the time a late one
+    /// is heard another player may be running.
+    fn stop_failed(&self) {
+        let taken = {
+            let mut guard = locked(&self.active);
+            let failed = guard.as_ref().is_some_and(|a| {
+                !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error)
+            });
+            if failed {
+                guard.take()
+            } else {
+                None
+            }
+        };
+        if taken.is_some() {
+            self.finish(taken, true);
+        }
+    }
+
+    /// What a player shared goes first and the wait for its process last, so nothing here can touch the next player.
+    fn finish(&self, taken: Option<Active>, notify_hub: bool) {
+        #[cfg(windows)]
+        let surface = locked(&self.surface).take();
+        crate::media_session::clear(&self.app);
+        crate::power::playing(&self.app, false);
+        if notify_hub {
+            Services::native_ended(&self.app);
+        }
         if let Some(a) = taken {
-            checkpoint(&self.app, &a.media, &a.mpv.state());
+            let state = a.mpv.state();
+            *locked(&self.volume) = Some(state.volume);
+            checkpoint(&self.app, &a.media, &state);
             if let Some(l) = &a.lease {
                 self.streams.revoke(l);
             }
             drop(a);
         }
         #[cfg(windows)]
-        if let Some(s) = locked(&self.surface).take() {
+        if let Some(s) = surface {
             s.destroy(&self.app);
-        }
-        crate::media_session::clear(&self.app);
-        crate::power::playing(&self.app, false);
-        if notify_hub {
-            Services::native_ended(&self.app);
         }
         self.emit();
     }
@@ -534,13 +590,7 @@ fn on_state(app: &AppHandle, state: PlayerState) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Some(p) = app.try_state::<Player>() {
-                let still_ended = locked(&p.active)
-                    .as_ref()
-                    .map(|a| !a.mpv.is_alive() || matches!(a.mpv.state().status, Status::Error))
-                    .unwrap_or(false);
-                if still_ended {
-                    p.stop();
-                }
+                p.stop_failed();
             }
         });
     }

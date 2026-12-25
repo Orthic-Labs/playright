@@ -3,6 +3,7 @@
 // search. Superseded searches are dropped by request id, so an older answer never overwrites a newer one.
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type MetaPreview, type ProviderOffer, type ServiceInfo } from "../lib/api";
+import { facts, kindName, unreleased } from "../lib/titles";
 import { Notice, Poster } from "../components/ui";
 
 type Kind = "all" | "movie" | "series";
@@ -126,7 +127,7 @@ export default function Search(props: {
         <div className="pr-grid">
           {rest.map((m) => (
             <div key={`${m.type}:${m.id}`} className="pr-grid-cell">
-              <Poster item={m} onOpen={props.onOpenMeta} sub={[m.type === "series" ? "Series" : "Film", m.releaseInfo].filter(Boolean).join(" · ")} />
+              <Poster item={m} onOpen={props.onOpenMeta} facts={{ badge: kindName(m.type), lead: facts(m), soon: unreleased(m, Date.now()) }} />
               {(providers[m.id] ?? []).length > 0 && <div className="pr-offers">{offers(m)}</div>}
             </div>
           ))}

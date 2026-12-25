@@ -13,7 +13,7 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 - **Build:** Go `gate` only (`gate build … --to package`). CI is the `right-git` `ci` lane (`.github/workflows/ci.yml`), run when the owner asks.
 - **Signed builds:** made and installed locally on both computers. Nothing is released; the release lane has not been used for this pipeline.
 - **QA:** headless journeys on the installed app (`journeys.toml`), driven through `rightkit-control`'s owner door and, once a service page is open, the accessibility tree.
-- **Redesign:** `docs/design/DESIGN.md` and `docs/design/mockups/`. The title bar's provider buttons are in; the rest is not.
+- **Design:** built from `docs/design/DESIGN.md`, which also lists where the app differs from the canvas and why.
 
 ## Layout
 
@@ -25,11 +25,11 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 | `crates/stream-server` | The `playright-stream-server` sidecar. librqbit, loopback HTTP, a lease per stream; it refuses `Origin` and foreign `Host` headers. |
 | `crates/protocol` | Shared engine protocol types. |
 | `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `media-services` (registry and hub state machine), `content-views` (child webviews with per-service profiles), `stremio`, `media-library`, `mpv` (helper over JSON IPC), `stream-server` (supervisor and lease client). |
-| `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
+| `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Discover, Calendar, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | Downloads the pinned Windows mpv build (SourceForge mirror) using curl, checks both SHA-256 values, and writes `src-tauri/binaries/mpv-<target>.exe`. |
 | `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |
 | `rightkit-qa.toml`, `journeys.toml`, `tests/scenarios/`, `qa-e2e/` | QA: the engine black-box scenario, and the installed-app journeys in `qa-e2e/tests/` (app launch, first run, and `release.rs`, which runs both), driven hidden through `rightkit-control`'s owner door. |
-| `docs/design/` | The UI redesign: `DESIGN.md` and HTML mockups. |
+| `docs/design/` | The UI design as built. |
 
 ## Build and check
 
@@ -46,7 +46,7 @@ Windows bundles mpv (`scripts/stage-mpv.mjs` stages the pinned build); macOS bun
 
 ## Behaviour still to prove
 
-1. **Service shell:** the page exactly over the content area at 100% and 150% scaling; the old service closing after its timer; music carrying on at Home; resetting one sign-in leaving the others.
+1. **Service shell:** the page exactly over the content area at 100% and 150% scaling; the old service closing after its timer; resetting one sign-in leaving the others.
 2. **Player:** seek and track switching on screen, media keys, tray controls, and what sleep does.
 3. **Mac player:** the bundled mpv plays in its own window, not inside Stream.
 4. **Search and account:** TMDB provider chips, and Stremio sign-in syncing the library.

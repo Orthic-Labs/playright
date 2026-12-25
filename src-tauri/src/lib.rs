@@ -156,7 +156,7 @@ pub fn open_external(_app: &tauri::AppHandle, url: &str) -> Result<(), String> {
     rightkit_tauri_shell::opener::open_checked(&rightkit_tauri_shell::SystemOpener, url)
 }
 
-/// Tray: play/pause and stop for native playback, stop background music, show, quit.
+/// Tray: play/pause and stop for native playback, show, quit.
 fn tray_spec() -> rightkit_tauri_shell::tray::TraySpec {
     use rightkit_tauri_shell::menu::MenuEntry;
     let item = |id: &str, label: &str| MenuEntry::Item {
@@ -170,7 +170,6 @@ fn tray_spec() -> rightkit_tauri_shell::tray::TraySpec {
         items: vec![
             item(TRAY_PLAY_PAUSE, "Play / Pause"),
             item(TRAY_STOP, "Stop playback"),
-            item(TRAY_STOP_MUSIC, "Stop background music"),
         ],
         show_label: "Show Stream".into(),
         quit_label: "Quit Stream".into(),
@@ -180,7 +179,6 @@ fn tray_spec() -> rightkit_tauri_shell::tray::TraySpec {
 
 const TRAY_PLAY_PAUSE: &str = "playright.tray.play-pause";
 const TRAY_STOP: &str = "playright.tray.stop";
-const TRAY_STOP_MUSIC: &str = "playright.tray.stop-music";
 
 fn on_tray(app: &tauri::AppHandle, payload: &str) {
     let Ok(v) = serde_json::from_str::<Value>(payload) else {
@@ -202,22 +200,6 @@ fn on_tray(app: &tauri::AppHandle, payload: &str) {
             if let Some(p) = app.try_state::<player::Player>() {
                 p.stop();
             }
-        }
-        TRAY_STOP_MUSIC => {
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                let services = app.state::<services_hub::Services>();
-                let playing: Vec<String> = services
-                    .snapshot()
-                    .services
-                    .into_iter()
-                    .filter(|s| s.status == rightkit_media_services::Status::Background)
-                    .map(|s| s.id)
-                    .collect();
-                for id in playing {
-                    note("tray stop music", services.close(&app, &id).await);
-                }
-            });
         }
         _ => {}
     }
@@ -325,6 +307,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::player_play,
             commands::player_open_file,
             commands::player_control,
+            commands::player_full_screen,
             commands::player_stop,
             commands::player_state,
             commands::player_set_rect,

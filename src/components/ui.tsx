@@ -1,7 +1,8 @@
 // Small presentational pieces shared by the views. No state of record lives here.
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { MetaPreview, Rect } from "../lib/api";
 import { services } from "../lib/api";
+import { Trailer, useTrailersOn } from "./Trailer";
 
 export function Button(props: {
   onClick?: () => void;
@@ -26,16 +27,104 @@ export function Button(props: {
   );
 }
 
-/** A title's poster: fixed 2:3 art, the name under it (never in a tooltip), and an optional second line. */
-export function Poster({ item, onOpen, sub }: { item: MetaPreview; onOpen: (m: MetaPreview) => void; sub?: ReactNode }) {
+export interface CardFacts {
+  /** Corner note: "Film", "New", "Soon". */
+  badge?: string;
+  lead?: string;
+  /** The lead is what the list is ordered by. */
+  strong?: boolean;
+  sub?: string;
+  /** Not out yet: dimmed. */
+  soon?: boolean;
+  /** Where it plays, when that is known. */
+  where?: string;
+}
+
+/** A title: 2:3 art, its name when the art has none, and what is worth knowing under it. */
+export function Poster({ item, onOpen, facts = {} }: { item: MetaPreview; onOpen: (m: MetaPreview) => void; facts?: CardFacts }) {
+  const { badge, lead, strong, sub, soon } = facts;
+  const where = soon ? "Not available yet" : facts.where;
   return (
-    <button type="button" className="pr-poster" onClick={() => onOpen(item)} data-testid="poster" data-meta-id={item.id}>
-      <span className="pr-art">
+    <button
+      type="button"
+      className="pr-poster"
+      onClick={() => onOpen(item)}
+      aria-label={[item.name, badge, lead, sub, where].filter(Boolean).join(", ")}
+      data-testid="poster"
+      data-meta-id={item.id}
+    >
+      <span className={`pr-art${soon ? " pr-art-soon" : ""}`}>
         {item.poster ? <img src={item.poster} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="pr-art-fallback">{item.name}</span>}
+        {badge && <span className="pr-art-badge">{badge}</span>}
       </span>
       <b className="pr-poster-name">{item.name}</b>
-      {sub ? <small className="pr-poster-sub">{sub}</small> : null}
+      {lead && <span className={`pr-poster-sub${strong ? " pr-poster-lead" : ""}`}>{lead}</span>}
+      {sub && <span className="pr-poster-sub">{sub}</span>}
+      {where && <span className="pr-poster-sub">{where}</span>}
     </button>
+  );
+}
+
+const HOVER_MS = 800;
+
+/** A shelf's title that turns into its trailer after a moment under the pointer. One plays at a time: the one pointed at. */
+export function TrailerPoster(props: { item: MetaPreview; onOpen: (m: MetaPreview) => void; onPlay: (m: MetaPreview) => void; facts?: CardFacts }) {
+  const { item, onOpen, onPlay, facts } = props;
+  const on = useTrailersOn();
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const close = () => {
+    window.clearTimeout(timer.current);
+    setOpen(false);
+  };
+  useEffect(() => {
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("blur", close);
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+  const wait = () => {
+    if (!on || !item.trailer || facts?.soon) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(true), HOVER_MS);
+  };
+  return (
+    <div className={open ? "pr-hover pr-hover-on" : "pr-hover"} onPointerEnter={wait} onPointerLeave={close}>
+      {open && item.trailer ? (
+        <div className="pr-preview">
+          <div className="pr-preview-art" style={{ backgroundImage: art(item.background ?? item.poster) }}>
+            <Trailer id={item.trailer} name={item.name} />
+          </div>
+          <div className="pr-preview-text">
+            <b>{item.name}</b>
+            <span>{[facts?.lead, (item.genres ?? []).slice(0, 2).join(", ")].filter(Boolean).join(" · ")}</span>
+            <div className="pr-actions">
+              <button type="button" className="pr-btn pr-btn-primary" onClick={() => onPlay(item)}>Play</button>
+              <button type="button" className="pr-btn" onClick={() => onOpen(item)}>Details</button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Poster item={item} onOpen={onOpen} facts={facts} />
+      )}
+    </div>
+  );
+}
+
+/** A picture address as a CSS background. */
+export const art = (url: string | null | undefined) => (url ? `url(${JSON.stringify(url)})` : undefined);
+
+/** One choice out of a few, side by side. */
+export function Segments<T extends string>(props: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="pr-seg" role="group" aria-label={props.label}>
+      {props.options.map(([id, text]) => (
+        <button key={id} type="button" aria-pressed={id === props.value} className={id === props.value ? "pr-seg-on" : ""} onClick={() => props.onPick(id)}>
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

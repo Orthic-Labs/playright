@@ -22,7 +22,7 @@
 //! The caller serialises lifecycle calls. On Windows, creating a web view from a synchronous
 //! Tauri command deadlocks, so callers create views from async commands.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -39,8 +39,13 @@ pub use url::Url;
 
 /// Best-effort pause request. Unconfirmed: players that use Web Audio or auto-advance may
 /// ignore it. Destroying the view is the only guarantee that audio has stopped.
-pub const PAUSE_MEDIA: &str =
-    "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}});";
+///
+/// Until [`RELEASE_MEDIA`] runs, media that starts again (a media key, the next item of a playlist) is paused at once.
+pub const PAUSE_MEDIA: &str = "(function(){var k='__rkMediaHeld';if(window[k]===undefined){\
+document.addEventListener('play',function(e){if(window[k]){try{e.target.pause()}catch(x){}}},true);}\
+window[k]=true;document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}});})();";
+/// Lets a page that was paused play again. It stays paused until something starts it.
+pub const RELEASE_MEDIA: &str = "if(window.__rkMediaHeld){window.__rkMediaHeld=false}";
 
 static POPUP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -224,6 +229,12 @@ pub struct ContentViews<R: Runtime> {
     config: ViewsConfig,
     hooks: ViewHooks,
     popups: Popups,
+    /// Labels asked to stay paused. A page that finishes loading while its label is here is paused too.
+    held: Arc<Mutex<HashSet<String>>>,
+}
+
+fn held(set: &Mutex<HashSet<String>>) -> MutexGuard<'_, HashSet<String>> {
+    set.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 impl<R: Runtime> ContentViews<R> {
@@ -233,6 +244,7 @@ impl<R: Runtime> ContentViews<R> {
             config,
             hooks,
             popups: Popups::default(),
+            held: Arc::default(),
         }
     }
 
@@ -292,6 +304,8 @@ impl<R: Runtime> ContentViews<R> {
         let guard_popup = guard.clone();
         let guard_page = guard.clone();
         let last_allowed = Mutex::new(spec.url.clone());
+        let held_labels = Arc::clone(&self.held);
+        held(&held_labels).remove(&label);
 
         let mut builder = WebviewBuilder::new(label, WebviewUrl::External(spec.url))
             .devtools(false)
@@ -300,6 +314,10 @@ impl<R: Runtime> ContentViews<R> {
             .on_navigation(move |url| guard.before_load(url))
             .on_page_load(move |wv, page| {
                 if page.event() != PageLoadEvent::Started {
+                    if held(&held_labels).contains(wv.label()) && wv.eval(PAUSE_MEDIA).is_err() {
+                        // A page that cannot be paused must not play unseen.
+                        close_later(&guard_page.app, guard_page.view_label.clone());
+                    }
                     return;
                 }
                 let mut last = last_allowed.lock().unwrap_or_else(|p| p.into_inner());
@@ -344,6 +362,8 @@ impl<R: Runtime> ContentViews<R> {
             .map_err(|e| e.to_string())?;
         wv.set_size(LogicalSize::new(rect.width, rect.height))
             .map_err(|e| e.to_string())?;
+        held(&self.held).remove(wv.label());
+        wv.eval(RELEASE_MEDIA).map_err(|e| e.to_string())?;
         if let Some(u) = url {
             wv.navigate(u.clone()).map_err(|e| e.to_string())?;
         }
@@ -364,9 +384,10 @@ impl<R: Runtime> ContentViews<R> {
         wv.hide().map_err(|e| e.to_string())
     }
 
-    /// The fixed pause request. Nothing is read back.
+    /// The fixed pause request, in force until the view is shown again. Nothing is read back.
     pub fn request_pause(&self, key: &str) -> Result<(), String> {
         let wv = self.view(key).ok_or_else(|| format!("{key} is not open"))?;
+        held(&self.held).insert(wv.label().to_owned());
         wv.eval(PAUSE_MEDIA).map_err(|e| e.to_string())
     }
 
