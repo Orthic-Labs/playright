@@ -3,7 +3,7 @@
 //! app's configuration (`resources/services.json`), compiled in. Everything here is wiring: the
 //! decisions are the model's.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -112,7 +112,7 @@ impl ServiceHost for Host<'_> {
     }
 }
 
-fn profile_slot(dir: &PathBuf, svc: &Service) -> ProfileSlot {
+fn profile_slot(dir: &Path, svc: &Service) -> ProfileSlot {
     let key = svc.profile_key();
     ProfileSlot {
         data_dir: dir.join(key),
