@@ -1,6 +1,6 @@
 {
   "name": "playright",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.29.0",
@@ -17,7 +17,7 @@
     "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
     "test": "pnpm run test:unit && pnpm run test:rust && pnpm run test:e2e",
     "test:unit": "node --test tests/unit/",
-    "test:rust": "gate build . --workspace playright --workspace playright-engine --workspace playright-protocol --workspace playright-stream-server --workspace qa-e2e --workspace win-surface",
+    "test:rust": "gate build . --workspace playright --workspace playright-engine --workspace playright-protocol --workspace playright-stream-server --workspace qa-e2e",
     "test:e2e": "rightkit-qa journeys run",
     "release:doctor": "right-release doctor",
     "package:mac": "right-release package --platform mac",

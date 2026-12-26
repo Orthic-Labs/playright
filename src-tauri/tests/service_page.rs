@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, Url, ViewHooks, ViewSpec, ViewsConfig,
+    store_id, ContentViews, CreateOptions, OriginPolicy, ProfileSlot, Rect, Url, ViewHooks,
+    ViewSpec, ViewsConfig,
 };
 
 const PAGE: &str = include_str!("service_page.html");
@@ -100,16 +101,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
             );
             let target = Url::parse(&format!("http://127.0.0.1:{port}/first"))?;
-            let initial_url = if bare {
-                target
-            } else {
-                playright::main_guard::hold_first_page_for(views.label("a"), target);
-                Url::parse("about:blank")?
+            let opts = CreateOptions {
+                strip_host_scripts: !bare,
+                hide_until_loaded: false,
+                progressive_reveal: None,
             };
-            views.create(
+            views.create_with(
                 ViewSpec {
                     key: "a".into(),
-                    url: initial_url,
+                    url: target,
                     profile: ProfileSlot {
                         data_dir: profile,
                         store_id: store_id("service-page-test"),
@@ -126,6 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     width: 800.0,
                     height: 600.0,
                 },
+                opts,
             )?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {

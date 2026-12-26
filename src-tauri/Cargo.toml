@@ -1,6 +1,6 @@
 [package]
 name = "playright"
-version = "0.1.8"
+version = "0.1.9"
 description = "Stream desktop shell"
 edition = "2021"
 rust-version = "1.98.0"
@@ -41,7 +41,7 @@ rightkit-tauri-shell = { version = "=0.9.0", features = ["logs", "license", "cra
 rightkit-device = { version = "=0.5.4", features = ["credentials"] }
 rightkit-credentials = "=0.5.18"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
-rightkit-job-queue = { version = "=0.6.6", default-features = false, features = ["supervisor"] }
+rightkit-job-queue = { version = "=0.6.7", default-features = false, features = ["supervisor"] }
 rightkit-child-process = "=0.5.21"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through playright-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.12"
@@ -60,12 +60,12 @@ rightkit-http = { version = "=0.4.4", default-features = false }
 # only on a computer holding an owner pass.
 rightkit-control = "=0.6.13"
 
-# Stream composition (plan gaps G1-G6 as workspace kit crates, see docs/IMPLEMENTATION-CONTRACT.md).
-rightkit-media-services = "=0.3.0"
-rightkit-content-views = "=0.1.0"
+# Stream composition (plan gaps G1-G6 as published RightKit crates, see docs/IMPLEMENTATION-CONTRACT.md).
+rightkit-media-services = "=0.3.1"
+rightkit-content-views = "=0.1.1"
 rightkit-mpv = "=0.1.0"
-win-surface = { path = "../crates/win-surface" }
-rightkit-stream-server = "=0.1.0"
+rightkit-sysmem = "=0.1.1"
+rightkit-stream-server = "=0.1.1"
 rightkit-now-playing = "=0.1.0"
 rightkit-power = "=0.2.0"
 rightkit-hotkeys = "=0.1.9"

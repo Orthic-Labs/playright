@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use rightkit_content_views::{
-    store_id, Color, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewBackground, ViewHooks,
-    ViewSpec, ViewsConfig,
+    store_id, Color, ContentViews, CreateOptions, OriginPolicy, ProfileSlot, Rect, ViewBackground,
+    ViewHooks, ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
     recordable, Backend, Background, Hub, HubState, NavigationPolicy, Opened, Registry, Service,
@@ -64,8 +64,6 @@ pub struct Services {
     overlay: AtomicBool,
     /// Active service page currently has an HTML5 fullscreen element.
     fullscreen: AtomicBool,
-    /// Per-run navigation policy override (`None` uses the registry default `enforce`; never persisted across restarts).
-    nav_policy_override: Mutex<Option<NavigationPolicy>>,
     wake: Notify,
     wake_mem: Notify,
     profiles_dir: PathBuf,
@@ -99,12 +97,9 @@ struct Host<'a> {
 impl ServiceHost for Host<'_> {
     fn create(&mut self, svc: &Service, url: &Url) -> Result<(), String> {
         let allow_svc = svc.clone();
-        // Start cold views on `about:blank` while `main_guard` strips Tauri's injected scripts, then navigate once to
-        // `url`. Avoids starting and aborting a remote HTTPS handshake on every cold open.
-        let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
         let spec = ViewSpec {
             key: svc.id.clone(),
-            url: blank,
+            url: url.clone(),
             profile: profile_slot(self.profiles_dir, svc),
             allow: Arc::new(move |u: &Url| allow_svc.allows(u)),
             policy: match self.policy {
@@ -115,8 +110,15 @@ impl ServiceHost for Host<'_> {
             popup_title: format!("{} sign-in", svc.name),
             background: Some(BACKGROUND),
         };
-        crate::main_guard::hold_first_page_for(self.views.label(&svc.id), url.clone());
-        self.views.create(spec, self.rect)
+        self.views.create_with(
+            spec,
+            self.rect,
+            CreateOptions {
+                strip_host_scripts: true,
+                hide_until_loaded: true,
+                progressive_reveal: None,
+            },
+        )
     }
     fn exists(&self, svc: &Service) -> bool {
         self.views.exists(&svc.id)
@@ -224,6 +226,8 @@ impl Services {
         let off_app = app.clone();
         let title_app = app.clone();
         let gone_app = app.clone();
+        let fs_app = app.clone();
+        let loading_app = app.clone();
         let hooks = ViewHooks {
             // Both hooks run on the main thread, so the model is only touched from a task (see `hub`).
             on_off_list: Arc::new(move |key, url, closed| {
@@ -232,7 +236,7 @@ impl Services {
                     let services = app.state::<Services>();
                     let (fresh, refused) = {
                         let mut hub = locked(&services.hub);
-                        let policy = services.effective_policy(&hub);
+                        let policy = hub.navigation_policy();
                         (
                             hub.note_off_list(&key, &url),
                             policy == NavigationPolicy::Enforce,
@@ -270,6 +274,12 @@ impl Services {
                 locked(&services.hub).view_gone(key);
                 services.emit(&gone_app);
             }),
+            on_fullscreen: Arc::new(move |key, full| {
+                Services::set_service_fullscreen(&fs_app, key, full);
+            }),
+            on_loading: Arc::new(move |key, loading| {
+                Services::emit_loading(&loading_app, key, loading);
+            }),
         };
         let user_agent = user_agent(&hub);
         Ok(Self {
@@ -290,7 +300,6 @@ impl Services {
             rect: Mutex::new(None),
             overlay: AtomicBool::new(false),
             fullscreen: AtomicBool::new(false),
-            nav_policy_override: Mutex::new(None),
             wake: Notify::new(),
             wake_mem: Notify::new(),
             profiles_dir,
@@ -337,13 +346,8 @@ impl Services {
         Ok(rect.clamped(w, h))
     }
 
-    fn effective_policy(&self, hub: &Hub) -> NavigationPolicy {
-        locked(&self.nav_policy_override).unwrap_or(hub.registry().defaults.navigation_policy)
-    }
-
     pub fn navigation_policy(&self) -> NavigationPolicy {
-        let hub = locked(&self.hub);
-        self.effective_policy(&hub)
+        locked(&self.hub).navigation_policy()
     }
 
     /// Per-run override for qualifying a new service (`log` records off-list hosts without blocking). Never persisted.
@@ -353,8 +357,7 @@ impl Services {
         } else {
             NavigationPolicy::Log
         };
-        *locked(&self.nav_policy_override) = Some(next);
-        next
+        locked(&self.hub).set_navigation_policy_override(Some(next))
     }
 
     /// Emit whether a service page is currently loading, for the unoccluded title-bar progress bar.
@@ -363,37 +366,6 @@ impl Services {
             "emit service loading",
             app.emit_to(MAIN, LOADING_EVENT, json!({ "id": id, "loading": loading })),
         );
-    }
-
-    /// Reveal a cold service view once its page finishes loading (or after the progressive reveal deadline), if it is
-    /// still the active service and no overlay covers the content area.
-    pub fn reveal_if_active(app: &AppHandle, id: &str) {
-        let app = app.clone();
-        let id = id.to_owned();
-        tauri::async_runtime::spawn(async move {
-            let Some(services) = app.try_state::<Services>() else {
-                return;
-            };
-            let _op = services.ops.lock().await;
-            if services.overlay.load(Ordering::SeqCst) {
-                return;
-            }
-            if locked(&services.hub).active() != Some(id.as_str()) {
-                return;
-            }
-            let label = services.views.label(&id);
-            let Some(wv) = app.get_webview(&label) else {
-                return;
-            };
-            if let Ok(rect) = services.rect() {
-                note(
-                    "place revealed service view",
-                    services.views.set_rect(&id, rect),
-                );
-            }
-            note("show revealed service view", wv.show());
-            note("focus revealed service view", wv.set_focus());
-        });
     }
 
     /// Sync an embedded service page's HTML5 fullscreen element with the host window and title bar.
@@ -435,7 +407,7 @@ impl Services {
         let rect = self.rect()?;
         let player = app.try_state::<Player>();
         let mut hub = locked(&self.hub);
-        let policy = self.effective_policy(&hub);
+        let policy = hub.navigation_policy();
         let mut host = Host {
             views: &self.views,
             rect,
@@ -535,7 +507,7 @@ impl Services {
         let rect = self.rect()?;
         let result = {
             let mut hub = locked(&self.hub);
-            let policy = self.effective_policy(&hub);
+            let policy = hub.navigation_policy();
             let mut host = Host {
                 views: &self.views,
                 rect,
@@ -764,7 +736,7 @@ impl Services {
                 if woke.is_ok() {
                     continue;
                 }
-                if !win_surface::is_memory_low() {
+                if !rightkit_sysmem::is_memory_low() {
                     continue;
                 }
                 let _op = services.ops.lock().await;

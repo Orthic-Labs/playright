@@ -12,7 +12,6 @@
 //!
 //! The JSON returned is camelCase and stable; the UI renders it and never calls an add-on itself.
 
-use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -22,7 +21,7 @@ pub use rightkit_stremio::StremioError;
 use rightkit_stremio::{
     adoptable, classify_stream, inspect_addon, merge_by_id, merge_episodes, meta as meta_view,
     parse_transport_url, preview, resolve, run_bounded, shown, Account, AccountKeeper, Candidate,
-    Candidates, Result,
+    Candidates, MetaCache, Result, DEFAULT_CANDIDATES_CAP,
 };
 use serde_json::{json, Value};
 use stremio_core::addon_transport::{AddonHTTPTransport, AddonTransport};
@@ -54,10 +53,6 @@ const EPISODE_IDS: usize = 100;
 const EPISODES_KEPT: usize = 5_000;
 /// Add-ons taken over from an account.
 const ADDONS_ADOPTED: usize = 200;
-/// Listed streams held before the older lists are dropped.
-const CANDIDATES_KEPT: usize = 1_000;
-/// Title metadata entries kept in memory for next-video and last-stream lookups.
-const METAS_KEPT: usize = 32;
 /// A name an add-on gives itself is cut to this.
 const NAME_CHARS: usize = 100;
 
@@ -82,45 +77,13 @@ pub struct StremioConfig {
     pub credentials: Option<Store>,
 }
 
-/// Bounded metadata cache so long sessions never accumulate unlimited episode lists in RAM.
-#[derive(Default)]
-struct MetaCache {
-    entries: HashMap<String, (MetaItem, Url)>,
-    order: VecDeque<String>,
-}
-
-impl MetaCache {
-    fn insert(&mut self, id: String, value: (MetaItem, Url), cap: usize) {
-        if self.entries.contains_key(&id) {
-            self.order.retain(|k| k != &id);
-        }
-        self.entries.insert(id.clone(), value);
-        self.order.push_back(id);
-        while self.entries.len() > cap {
-            if let Some(oldest) = self.order.pop_front() {
-                self.entries.remove(&oldest);
-            } else {
-                break;
-            }
-        }
-    }
-
-    fn get(&self, id: &str) -> Option<&(MetaItem, Url)> {
-        self.entries.get(id)
-    }
-
-    fn contains_key(&self, id: &str) -> bool {
-        self.entries.contains_key(id)
-    }
-}
-
 /// The engine. One per process.
 pub struct Stremio {
     addons: Mutex<Vec<Descriptor>>,
     candidates: Mutex<Candidates>,
-    /// Meta fetched this run, by meta id, with the add-on that served it: stremio-core's last-stream and next-video
-    /// rules read the video list.
-    metas: Mutex<MetaCache>,
+    /// Meta fetched this run, bounded by `rightkit_stremio::MetaCache`, with the add-on that served it:
+    /// stremio-core's last-stream and next-video rules read the video list.
+    metas: Mutex<MetaCache<(MetaItem, Url)>>,
     account: AccountKeeper,
 }
 
@@ -554,9 +517,9 @@ impl Stremio {
                 Ok(ResourceResponse::Meta { meta }) => {
                     let view = meta_view(&json_of(&meta));
                     self.metas.lock().unwrap_or_else(|p| p.into_inner()).insert(
+                        kind.to_owned(),
                         id.to_owned(),
                         (meta, d.transport_url.clone()),
-                        METAS_KEPT,
                     );
                     return Ok(json!({ "meta": view }));
                 }
@@ -582,7 +545,7 @@ impl Stremio {
         let addons = self.installed()?;
         let path = ResourcePath::without_extra("stream", kind, id);
         let remembered = match meta_id {
-            Some(meta_id) => self.last_stream(meta_id, id)?,
+            Some(meta_id) => self.last_stream(kind, meta_id, id)?,
             None => None,
         };
         let jobs: Vec<(Url, String)> = addons
@@ -605,7 +568,7 @@ impl Stremio {
         let mut out = Vec::new();
         let mut errors = Vec::new();
         let mut table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
-        table.make_room(CANDIDATES_KEPT);
+        table.make_room(DEFAULT_CANDIDATES_CAP);
         let mut exact = None;
         let mut same_group = None;
         let mut torrents = std::collections::HashSet::new();
@@ -653,10 +616,15 @@ impl Stremio {
 
     /// stremio-core's last stream for a video: the one played for it, else the latest played for one of the 30 videos
     /// before it (`StreamsBucket::last_stream_item`). Without this run's meta only the video's own record counts.
-    fn last_stream(&self, meta_id: &str, video_id: &str) -> Result<Option<StreamsItem>> {
+    fn last_stream(
+        &self,
+        kind: &str,
+        meta_id: &str,
+        video_id: &str,
+    ) -> Result<Option<StreamsItem>> {
         let bucket: StreamsBucket = store_get(STREAMS_STORAGE_KEY)?.unwrap_or_default();
         let metas = self.metas.lock().unwrap_or_else(|p| p.into_inner());
-        Ok(match metas.get(meta_id) {
+        Ok(match metas.get(kind, meta_id) {
             Some((meta, _)) => bucket.last_stream_item(video_id, meta).cloned(),
             None => bucket
                 .items
@@ -689,7 +657,7 @@ impl Stremio {
             .metas
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .get(meta_id)
+            .get(kind, meta_id)
             .map(|(_, url)| url.clone())
             .unwrap_or_else(|| CINEMETA_URL.clone());
         let mut bucket: StreamsBucket = store_get(STREAMS_STORAGE_KEY)?.unwrap_or_default();
@@ -737,13 +705,14 @@ impl Stremio {
             .metas
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .contains_key(meta_id);
+            .get(kind, meta_id)
+            .is_some();
         if !known {
             self.meta(kind, meta_id)?;
         }
         let metas = self.metas.lock().unwrap_or_else(|p| p.into_inner());
         let next = metas
-            .get(meta_id)
+            .get(kind, meta_id)
             .and_then(|(meta, _)| meta.next_video(video_id, &DesktopEnv::now()))
             .map(|v| {
                 json!({
@@ -900,7 +869,7 @@ mod tests {
     // rk-test: pure
     #[test]
     fn meta_cache_evicts_oldest_entries_above_cap() {
-        let mut cache = MetaCache::default();
+        let mut cache = MetaCache::new(3);
         let url = Url::parse("https://v3-cinemeta.strem.io/manifest.json").unwrap();
         for i in 0..5 {
             let item: MetaItem = serde_json::from_value(json!({
@@ -909,13 +878,13 @@ mod tests {
                 "name": format!("Title {i}")
             }))
             .unwrap();
-            cache.insert(format!("tt{i}"), (item, url.clone()), 3);
+            cache.insert("movie".into(), format!("tt{i}"), (item, url.clone()));
         }
-        assert!(!cache.contains_key("tt0"));
-        assert!(!cache.contains_key("tt1"));
-        assert!(cache.contains_key("tt2"));
-        assert!(cache.contains_key("tt3"));
-        assert!(cache.contains_key("tt4"));
+        assert!(cache.get("movie", "tt0").is_none());
+        assert!(cache.get("movie", "tt1").is_none());
+        assert!(cache.get("movie", "tt2").is_some());
+        assert!(cache.get("movie", "tt3").is_some());
+        assert!(cache.get("movie", "tt4").is_some());
     }
 
     // rk-test: contract
