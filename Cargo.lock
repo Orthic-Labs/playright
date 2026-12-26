@@ -4169,7 +4169,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "playright"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "playright-protocol",
  "plist",
@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "playright-engine"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "futures",
@@ -4231,7 +4231,7 @@ dependencies = [
 
 [[package]]
 name = "playright-protocol"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "rightkit-fs",
  "rightkit-job-queue",
@@ -4240,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "playright-stream-server"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "fs4",
@@ -7566,7 +7566,7 @@ dependencies = [
 
 [[package]]
 name = "win-surface"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "objc2",
  "objc2-foundation",
