@@ -311,6 +311,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::open_externally,
             commands::open_blocked,
             commands::window_button,
+            commands::pointer_at,
             commands::set_mini,
             commands::mini_has_shortcut,
             commands::reset_service_profile,
