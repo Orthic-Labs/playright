@@ -256,6 +256,12 @@ pub fn open_blocked(app: AppHandle, services: State<'_, Services>) -> Result<(),
     services.open_blocked(&app)
 }
 
+/// The pointer in the window, where the page cannot tell by itself (see `window.rs`).
+#[tauri::command]
+pub fn pointer_at(app: AppHandle) -> Option<(f64, f64)> {
+    crate::window::pointer_at(&app)
+}
+
 /// The title bar's own buttons (see `window.rs`).
 #[tauri::command]
 pub async fn window_button(app: AppHandle, button: crate::window::Button) -> Result<(), String> {

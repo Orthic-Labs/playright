@@ -67,13 +67,13 @@ button:disabled { cursor: default; }
 .pr-provider-name { display: grid; grid-template-columns: 0fr; font-size: 13px; font-weight: 600; white-space: nowrap; transition: grid-template-columns .14s linear; }
 .pr-provider-name > span { min-width: 0; overflow: hidden; }
 .pr-provider-name > span::before, .pr-provider-name > span::after { content: ""; display: inline-block; width: 8px; }
-.pr-provider:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) { border-color: var(--pr-line-2); background: var(--tab); }
-.pr-provider:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-provider-name { grid-template-columns: 1fr; }
-.pr-provider:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark { filter: none; opacity: 1; }
-.pr-provider[data-source="netflix"]:is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark img { filter: none; }
+.pr-provider:is(.pr-provider-hover, :focus-visible, .pr-provider-moving, .pr-provider-on) { border-color: var(--pr-line-2); background: var(--tab); }
+.pr-provider:is(.pr-provider-hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-provider-name { grid-template-columns: 1fr; }
+.pr-provider:is(.pr-provider-hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark { filter: none; opacity: 1; }
+.pr-provider[data-source="netflix"]:is(.pr-provider-hover, :focus-visible, .pr-provider-moving, .pr-provider-on) .pr-mark img { filter: none; }
 /* The services whose pages follow the system's light mode. */
 @media (prefers-color-scheme: light) {
-  .pr-provider:is([data-source="youtube"], [data-source="appletv"]):is(:hover, :focus-visible, .pr-provider-moving, .pr-provider-on) { --tab: #fff; color: #0f0f0f; }
+  .pr-provider:is([data-source="youtube"], [data-source="appletv"]):is(.pr-provider-hover, :focus-visible, .pr-provider-moving, .pr-provider-on) { --tab: #fff; color: #0f0f0f; }
 }
 .pr-provider-moving { opacity: .6; }
 /* A logo keeps its own shape on the bar; only the stand-in letters sit in a tile. The radius softens a full-square one. */

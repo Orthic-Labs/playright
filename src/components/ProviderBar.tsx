@@ -1,6 +1,7 @@
 // The sources, one icon each, in the title bar: Stremio first, then the services in the person's order. One click goes to
 // that source; clicking the one that is showing goes to its home page. Dragging an icon, or Alt and an arrow key, moves it.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "../lib/host";
 import type { ServiceInfo } from "../lib/api";
 
 export const STREMIO = "stremio";
@@ -47,6 +48,25 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
   const [moving, setMoving] = useState<{ id: string; order: string[] } | null>(null);
   const press = useRef<{ id: string; x: number } | null>(null);
   const dragged = useRef(false);
+  // The tab under the pointer is kept here, not left to CSS `:hover`, which stays on after the pointer has gone into a
+  // service page (a separate view over this one, on the Mac).
+  const [hovered, setHovered] = useState<string | null>(null);
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!hovered) return;
+    const timer = window.setInterval(() => {
+      invoke<[number, number] | null>("pointer_at")
+        .then((pointer) => {
+          // Null where the page hears the pointer leave by itself.
+          if (!pointer) return window.clearInterval(timer);
+          const box = bar.current?.getBoundingClientRect();
+          const [x, y] = pointer;
+          if (box && (x < box.left || x > box.right || y < box.top || y > box.bottom)) setHovered(null);
+        })
+        .catch(() => window.clearInterval(timer));
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [hovered]);
   const ids = props.sources.map((s) => s.id);
   const order = moving?.order ?? ids;
   const shown = order.flatMap((id) => props.sources.find((s) => s.id === id) ?? []);
@@ -61,6 +81,8 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
 
   return (
     <nav
+      ref={bar}
+      onPointerLeave={() => setHovered(null)}
       className="pr-providers"
       aria-label="Sources"
       data-testid="providers"
@@ -89,12 +111,15 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
           <button
             key={s.id}
             type="button"
-            className={`pr-provider${on ? " pr-provider-on" : ""}${moving?.id === s.id ? " pr-provider-moving" : ""}`}
+            className={`pr-provider${on ? " pr-provider-on" : ""}${moving?.id === s.id ? " pr-provider-moving" : ""}${hovered === s.id ? " pr-provider-hover" : ""}`}
             aria-current={on ? "page" : undefined}
             aria-label={s.name}
             title={i < 9 ? `${s.name} (${props.mod}+${i + 1})` : s.name}
             data-source={s.id}
             data-testid={`provider-${s.id}`}
+            onPointerEnter={() => setHovered(s.id)}
+            // A move too: a view that missed the pointer leaving gets no second "enter".
+            onPointerMove={() => setHovered(s.id)}
             onPointerDown={(e) => {
               dragged.current = false;
               if (e.button === 0) press.current = { id: s.id, x: e.clientX };

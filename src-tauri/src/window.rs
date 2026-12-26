@@ -35,6 +35,26 @@ pub fn press(app: &AppHandle, button: Button) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+/// Where the pointer is in the window, in CSS pixels, on the Mac. A service page is a second view over this window's
+/// own, and this one is not told that the pointer went into it, so the title bar asks while a tab is open under it.
+#[cfg(target_os = "macos")]
+pub fn pointer_at(app: &AppHandle) -> Option<(f64, f64)> {
+    let window = app.get_window(MAIN)?;
+    // The pointer is given at the main screen's scale, the window at its own.
+    let screen = window.primary_monitor().ok()??.scale_factor();
+    let pointer = window.cursor_position().ok()?.to_logical::<f64>(screen);
+    // Under the overlay title bar the page fills the whole frame.
+    let scale = window.scale_factor().ok()?;
+    let frame = window.outer_position().ok()?.to_logical::<f64>(scale);
+    Some((pointer.x - frame.x, pointer.y - frame.y))
+}
+
+/// Elsewhere the page hears the pointer leave.
+#[cfg(not(target_os = "macos"))]
+pub fn pointer_at(_app: &AppHandle) -> Option<(f64, f64)> {
+    None
+}
+
 /// The main window while the shell cannot reach it.
 fn shared(app: &AppHandle) -> Option<Window> {
     match app.get_webview_window(MAIN) {
