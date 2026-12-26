@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { api, errorText, MPV_MISSING, P2P_CONSENT_REQUIRED, player, type LastUsed, type MediaRef, type NextVideo, type PlayerView, type StreamCandidate } from "./api";
 import { rank, screenTier, type Choice } from "./quality";
+import { watch } from "./sourceWatch";
 import { episodeCode } from "./titles";
 
 /** Sources tried in one go, and takeovers in one sitting, before the person is asked. */
@@ -69,6 +70,8 @@ async function open(session: Session, from: number, at: number | null): Promise<
         const { opened } = await player.play(session.order[i].candidateId, session.media, at);
         if (now.session !== session) return opened; // Stopped, or another title was started meanwhile.
         set({ session: opened === "native" ? { ...session, at: i } : null });
+        // It died before this call returned, and its states have already gone by: the next one, once this is done.
+        if (opened === "native" && failed) window.setTimeout(() => void takeOver(), 0);
         return opened;
       } catch (e) {
         reason = e;
@@ -139,22 +142,19 @@ async function takeOver(): Promise<void> {
 /** Every state the player reports passes here. */
 export function follow(view: PlayerView): void {
   const s = now.session;
-  if (!s || now.switching) return;
-  const state = view.state;
-  if (view.active && state) {
-    if (state.position > 0) position = state.position;
-    if (state.status === "error") failed = true;
-    const waiting = state.status === "loading" || (state.status === "playing" && state.buffering);
-    if (!waiting) quiet();
-    else if (stall === undefined) stall = window.setTimeout(() => void takeOver(), STALL_MS[s.order[s.at].kind === "torrent" ? "torrent" : "direct"]);
-    return;
-  }
-  // The shell ends a failed player itself; only then is it free for the next source.
-  if (failed) void takeOver();
-  else {
+  if (!s) return;
+  const seen = watch(failed, now.switching, view);
+  failed = seen.failed;
+  if (seen.move === "wait") return;
+  if (seen.move === "takeOver") return void takeOver();
+  if (seen.move === "close") {
     quiet();
     set({ session: null });
+    return;
   }
+  if (view.state && view.state.position > 0) position = view.state.position;
+  if (seen.move === "healthy") quiet();
+  else if (stall === undefined) stall = window.setTimeout(() => void takeOver(), STALL_MS[s.order[s.at].kind === "torrent" ? "torrent" : "direct"]);
 }
 
 export async function stop(): Promise<void> {
