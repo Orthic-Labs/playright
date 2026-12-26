@@ -37,6 +37,8 @@ const MAX_HEAD: usize = 16 * 1024;
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_CONNECTIONS: usize = 16;
 const MAX_TRACKERS: usize = 64;
+/// Loopback streaming buffer: 256 KiB slashes read/write syscall overhead on high-bitrate 4K streams.
+const STREAM_BUF_BYTES: usize = 256 * 1024;
 /// How long resolving a magnet may take before `open` fails.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(180);
 
@@ -706,10 +708,13 @@ async fn handle_connection(mut socket: TcpStream, state: &Arc<State>) -> anyhow:
     if head.method == "HEAD" || count == 0 {
         return Ok(());
     }
+    if let Err(e) = socket.set_nodelay(true) {
+        eprintln!("stream-server: set_nodelay: {e}");
+    }
     let mut stream = entry.handle.clone().stream(entry.file_id).await?;
     stream.seek(SeekFrom::Start(start)).await?;
-    let mut body = stream.take(count);
-    tokio::io::copy(&mut body, &mut socket).await?;
+    let mut buffered = BufReader::with_capacity(STREAM_BUF_BYTES, stream.take(count));
+    tokio::io::copy_buf(&mut buffered, &mut socket).await?;
     socket.shutdown().await?;
     Ok(())
 }

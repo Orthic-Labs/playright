@@ -63,9 +63,14 @@ export function TrailerPoster(props: { item: MetaPreview; onOpen: (m: MetaPrevie
     setOpen(false);
   };
   useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) close();
+    };
     window.addEventListener("blur", close);
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("blur", close);
+      document.removeEventListener("visibilitychange", onVis);
       window.clearTimeout(timer.current);
     };
   }, []);

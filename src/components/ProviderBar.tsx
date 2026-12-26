@@ -54,6 +54,12 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!hovered) return;
+    const clear = () => setHovered(null);
+    const onVis = () => {
+      if (document.hidden) clear();
+    };
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", onVis);
     const timer = window.setInterval(() => {
       invoke<[number, number] | null>("pointer_at")
         .then((pointer) => {
@@ -65,7 +71,11 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
         })
         .catch(() => window.clearInterval(timer));
     }, 120);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", onVis);
+      window.clearInterval(timer);
+    };
   }, [hovered]);
   const ids = props.sources.map((s) => s.id);
   const order = moving?.order ?? ids;
@@ -129,6 +139,7 @@ export function ProviderBar(props: { sources: Source[]; currentId: string; mod: 
               if (press.current?.id === s.id && !e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onClick={() => {
+              setHovered(null);
               if (!dragged.current) props.onPick(s.id);
               dragged.current = false;
             }}

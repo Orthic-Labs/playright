@@ -29,8 +29,9 @@ use rightkit_child_process::{OwnedCommand, RestartMode, RestartPolicy};
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind, WindowErrorGate};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_job_queue::{EngineSupervisor, SupervisorConfig};
+use rightkit_job_queue::{EngineSupervisor, Lifecycle, SupervisorConfig};
 use rightkit_tauri_shell::crash_commands;
+use rightkit_tauri_shell::idle::IdleOptions;
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
 use serde_json::Value;
@@ -119,6 +120,15 @@ fn device_get_or_create(
     device.get_or_create().map_err(|e| e.to_string())
 }
 
+/// Start the engine on demand on its first call so cold launch is not blocked and pure service watching does not
+/// keep an unused engine process resident (plan RK14).
+fn call_engine(engine: &EngineSupervisor, cmd: &str, input: Value) -> Result<Value, String> {
+    if engine.lifecycle() == Lifecycle::Down {
+        engine.start().map_err(|e| e.to_string())?;
+    }
+    engine.call(cmd, input).map_err(|e| e.to_string())
+}
+
 /// One engine call. The blocking supervisor call runs off the UI thread, so a slow command never
 /// stalls the window.
 #[tauri::command]
@@ -128,11 +138,9 @@ async fn engine_call(
     input: Value,
 ) -> Result<Value, String> {
     let engine = engine.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        engine.call(&cmd, input).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || call_engine(&engine, &cmd, input))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// One engine call from Rust (the shell's own needs: stream resolution, history, progress).
@@ -147,11 +155,9 @@ pub async fn engine_request(
         .inner()
         .clone();
     let cmd = cmd.to_owned();
-    tauri::async_runtime::spawn_blocking(move || {
-        engine.call(&cmd, input).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || call_engine(&engine, &cmd, input))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Open an https link in the system browser through the shell's scheme-checked opener.
@@ -229,6 +235,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .close_to_tray(true)
         .tray(tray_spec())
         .state_dir(data_root.join("shell"))
+        .webview_idle_options(
+            IdleOptions::default()
+                .suspend_after(Duration::from_secs(5))
+                .start_on_minimize(true),
+        )
         .build();
     let shell = rightkit_tauri_shell::ShellPlugin::builder()
         .shell(shell_config)
@@ -275,7 +286,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 return Err("a crash sink is already installed".into());
             }
             let engine = EngineSupervisor::new(engine_config(engine_path(app.handle())?)?);
-            engine.start()?;
             app.manage(Arc::new(engine));
             // Service hub (G1 + G2), native player (G4 + G6), media keys and power.
             let services = services_hub::Services::new(app.handle(), &data_root)?;
@@ -291,6 +301,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             power::install(app.handle());
             updates::start(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
+            services_hub::Services::start_memory_watch(app.handle().clone());
             let tray_app = app.handle().clone();
             app.listen_any(rightkit_tauri_shell::EVENT_TRAY, move |event| {
                 on_tray(&tray_app, event.payload());
@@ -310,6 +321,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::search_service,
             commands::open_externally,
             commands::open_blocked,
+            commands::navigation_policy,
+            commands::set_navigation_policy,
             commands::window_button,
             commands::pointer_at,
             commands::set_mini,

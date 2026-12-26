@@ -12,7 +12,7 @@
 //!
 //! The JSON returned is camelCase and stable; the UI renders it and never calls an add-on itself.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -55,7 +55,9 @@ const EPISODES_KEPT: usize = 5_000;
 /// Add-ons taken over from an account.
 const ADDONS_ADOPTED: usize = 200;
 /// Listed streams held before the older lists are dropped.
-const CANDIDATES_KEPT: usize = 5_000;
+const CANDIDATES_KEPT: usize = 1_000;
+/// Title metadata entries kept in memory for next-video and last-stream lookups.
+const METAS_KEPT: usize = 32;
 /// A name an add-on gives itself is cut to this.
 const NAME_CHARS: usize = 100;
 
@@ -80,13 +82,45 @@ pub struct StremioConfig {
     pub credentials: Option<Store>,
 }
 
+/// Bounded metadata cache so long sessions never accumulate unlimited episode lists in RAM.
+#[derive(Default)]
+struct MetaCache {
+    entries: HashMap<String, (MetaItem, Url)>,
+    order: VecDeque<String>,
+}
+
+impl MetaCache {
+    fn insert(&mut self, id: String, value: (MetaItem, Url), cap: usize) {
+        if self.entries.contains_key(&id) {
+            self.order.retain(|k| k != &id);
+        }
+        self.entries.insert(id.clone(), value);
+        self.order.push_back(id);
+        while self.entries.len() > cap {
+            if let Some(oldest) = self.order.pop_front() {
+                self.entries.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn get(&self, id: &str) -> Option<&(MetaItem, Url)> {
+        self.entries.get(id)
+    }
+
+    fn contains_key(&self, id: &str) -> bool {
+        self.entries.contains_key(id)
+    }
+}
+
 /// The engine. One per process.
 pub struct Stremio {
     addons: Mutex<Vec<Descriptor>>,
     candidates: Mutex<Candidates>,
     /// Meta fetched this run, by meta id, with the add-on that served it: stremio-core's last-stream and next-video
     /// rules read the video list.
-    metas: Mutex<HashMap<String, (MetaItem, Url)>>,
+    metas: Mutex<MetaCache>,
     account: AccountKeeper,
 }
 
@@ -236,7 +270,7 @@ impl Stremio {
         let engine = Stremio {
             addons: Mutex::new(addons.unwrap_or_default()),
             candidates: Mutex::default(),
-            metas: Mutex::new(HashMap::new()),
+            metas: Mutex::default(),
             account,
         };
         Ok(engine)
@@ -519,10 +553,11 @@ impl Stremio {
             match block_on(transport(&d.transport_url).resource(&path)) {
                 Ok(ResourceResponse::Meta { meta }) => {
                     let view = meta_view(&json_of(&meta));
-                    self.metas
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .insert(id.to_owned(), (meta, d.transport_url.clone()));
+                    self.metas.lock().unwrap_or_else(|p| p.into_inner()).insert(
+                        id.to_owned(),
+                        (meta, d.transport_url.clone()),
+                        METAS_KEPT,
+                    );
                     return Ok(json!({ "meta": view }));
                 }
                 Ok(_) => {
@@ -861,6 +896,27 @@ impl Stremio {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // rk-test: pure
+    #[test]
+    fn meta_cache_evicts_oldest_entries_above_cap() {
+        let mut cache = MetaCache::default();
+        let url = Url::parse("https://v3-cinemeta.strem.io/manifest.json").unwrap();
+        for i in 0..5 {
+            let item: MetaItem = serde_json::from_value(json!({
+                "id": format!("tt{i}"),
+                "type": "movie",
+                "name": format!("Title {i}")
+            }))
+            .unwrap();
+            cache.insert(format!("tt{i}"), (item, url.clone()), 3);
+        }
+        assert!(!cache.contains_key("tt0"));
+        assert!(!cache.contains_key("tt1"));
+        assert!(cache.contains_key("tt2"));
+        assert!(cache.contains_key("tt3"));
+        assert!(cache.contains_key("tt4"));
+    }
 
     // rk-test: contract
     #[test]

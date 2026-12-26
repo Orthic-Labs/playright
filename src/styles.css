@@ -356,8 +356,11 @@ button:disabled { cursor: default; }
 .pr-offer h2 { font-size: 20px; }
 .pr-mono { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 6px; background: #2e2925; font-size: 10.5px; font-weight: 700; }
 .pr-mono-lg { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
-.pr-progress-line { position: absolute; top: 0; left: 0; width: 30%; height: 2px; background: var(--pr-accent); animation: pr-progress 1.4s ease-in-out infinite; }
-@keyframes pr-progress { from { left: -30%; } to { left: 100%; } }
+.pr-progress-line { position: absolute; top: 0; left: 0; width: 30%; height: 2px; background: var(--pr-accent); will-change: transform; animation: pr-progress 1.4s ease-in-out infinite; }
+/* Unoccluded GPU-composited loader along the bottom edge of the title bar (never covered by child webviews). */
+.pr-bar-progress { position: fixed; top: calc(var(--rk-titlebar-height) - 2px); left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; z-index: 40; }
+.pr-bar-progress::after { content: ""; display: block; width: 30%; height: 100%; background: var(--pr-accent); will-change: transform; animation: pr-progress 1.4s ease-in-out infinite; }
+@keyframes pr-progress { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(340%, 0, 0); } }
 
 /* Player: the title over the picture, the controls under it, a panel beside it. */
 .pr-player { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: #000; }
@@ -399,8 +402,8 @@ button:disabled { cursor: default; }
 .pr-modal h2 { margin: 0; font-size: 18px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-skel, .pr-progress-line { animation: none; }
-  .pr-progress-line { width: 100%; opacity: .5; }
+  .pr-skel, .pr-progress-line, .pr-bar-progress::after { animation: none; }
+  .pr-progress-line, .pr-bar-progress::after { width: 100%; opacity: .5; transform: none; }
   .pr-poster, .pr-poster:hover { transition: none; transform: none; }
   .pr-trailer, .pr-switch > span::after { transition: none; }
 }
