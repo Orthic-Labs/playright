@@ -92,7 +92,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
                 ViewHooks {
                     on_off_list: Arc::new(move |_key, url, _closed| {
-                        let _ = blocked_tx.send(url.to_string());
+                        if blocked_tx.send(url.to_string()).is_err() {
+                            eprintln!("blocked after the end");
+                        }
                     }),
                     ..ViewHooks::default()
                 },
