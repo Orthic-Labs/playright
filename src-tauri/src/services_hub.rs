@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
+    store_id, Color, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewBackground, ViewHooks,
+    ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
     recordable, Backend, Background, Hub, HubState, NavigationPolicy, Opened, Registry, Service,
@@ -27,6 +28,11 @@ use crate::{locked, note};
 pub const MAIN: &str = "main";
 /// Labels of the service pages. No capability names it, so a page gets no command.
 const VIEW_PREFIX: &str = "svc-";
+/// Under a page until it paints: the colours of the app's own page area (`--color-bg`), by the scheme the page is told.
+pub const BACKGROUND: ViewBackground = ViewBackground {
+    light: Color(0xff, 0xff, 0xff, 0xff),
+    dark: Color(0x0a, 0x09, 0x08, 0xff),
+};
 pub const STATE_EVENT: &str = "service-states";
 /// A page outside the service's allow-list was refused.
 const BLOCKED_EVENT: &str = "service-blocked";
@@ -90,6 +96,7 @@ impl ServiceHost for Host<'_> {
             },
             user_agent: self.user_agent.clone(),
             popup_title: format!("{} sign-in", svc.name),
+            background: Some(BACKGROUND),
         };
         crate::main_guard::hold_first_page(self.views.label(&svc.id));
         self.views.create(spec, self.rect)
@@ -105,6 +112,12 @@ impl ServiceHost for Host<'_> {
     }
     fn request_pause(&mut self, svc: &Service) -> Result<(), String> {
         self.views.request_pause(&svc.id)
+    }
+    fn suspend(&mut self, svc: &Service) -> Result<(), String> {
+        self.views.suspend(&svc.id)
+    }
+    fn busy(&self, svc: &Service) -> bool {
+        self.views.popup_open(&svc.id)
     }
     fn close(&mut self, svc: &Service) -> Result<(), String> {
         self.views.close(&svc.id)
@@ -191,9 +204,10 @@ impl Services {
         }
         let off_app = app.clone();
         let title_app = app.clone();
+        let gone_app = app.clone();
         let hooks = ViewHooks {
             // Both hooks run on the main thread, so the model is only touched from a task (see `hub`).
-            on_off_list: Arc::new(move |key, url| {
+            on_off_list: Arc::new(move |key, url, closed| {
                 let (app, key, url) = (off_app.clone(), key.to_owned(), url.clone());
                 tauri::async_runtime::spawn(async move {
                     let services = app.state::<Services>();
@@ -215,14 +229,27 @@ impl Services {
                             app.emit_to(MAIN, BLOCKED_EVENT, blocked),
                         );
                     }
+                    if closed {
+                        locked(&services.hub).view_gone(&key);
+                    }
                     if fresh {
                         services.persist_off_list();
+                    }
+                    if fresh || closed {
                         services.emit(&app);
                     }
                 });
             }),
             on_title: Arc::new(move |key, title| {
                 record_opened(&title_app, key, title);
+            }),
+            on_still_running: Arc::new(|key| {
+                eprintln!("playright: {key} would not freeze: it stays paused and hidden");
+            }),
+            on_gone: Arc::new(move |key| {
+                let services = gone_app.state::<Services>();
+                locked(&services.hub).view_gone(key);
+                services.emit(&gone_app);
             }),
         };
         let user_agent = user_agent(&hub);
@@ -519,7 +546,7 @@ impl Services {
         });
     }
 
-    /// The window went to the tray, or came back. The service in front is hidden and paused meanwhile, one that plays on in
+    /// The window went to the tray, or came back. The service in front is hidden and frozen meanwhile, one that plays on in
     /// the background is left alone. An overlay that is open keeps the page hidden.
     pub fn window_shown(app: &AppHandle, shown: bool) {
         if shown {
@@ -535,8 +562,7 @@ impl Services {
                 return;
             };
             if svc.background != Background::KeepPlaying {
-                note("pause the service", services.views.request_pause(&svc.id));
-                note("hide the service", services.views.hide(&svc.id));
+                note("freeze the service", services.views.suspend(&svc.id));
             }
         });
     }
@@ -546,6 +572,13 @@ impl Services {
     pub fn set_overlay(&self, app: &AppHandle, open: bool) {
         if self.overlay.swap(open, Ordering::SeqCst) != open {
             Self::place_active(app, true);
+        }
+    }
+
+    /// The Mac tells only the app that a page's process ended.
+    pub fn process_gone(app: &AppHandle, label: &str) {
+        if let Some(services) = app.try_state::<Services>() {
+            services.views.process_gone(label);
         }
     }
 

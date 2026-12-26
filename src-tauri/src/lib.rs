@@ -242,6 +242,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let device = device_service(store.clone())?;
     let license = services::license_setup(services::LICENSE.as_ref(), store, &data_root)
         .and_then(|setup| services::license_client(setup, device.clone()))?;
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        services_hub::Services::process_gone(webview.app_handle(), webview.label());
+    });
     builder
         .plugin(rightkit_control::builder::<tauri::Wry>("playright").build())
         .plugin(tauri_plugin_os::init())

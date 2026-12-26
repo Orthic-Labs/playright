@@ -16,6 +16,17 @@ use rightkit_tauri_shell::{Hardening, SystemOpener};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Url, Webview, Wry};
 
+/// The one script a site's page keeps, taken out with the others and put back. It is `rightkit-content-views`' own (0.1.0,
+/// private there): under a page that declares no background and no dark scheme it puts the white a browser gives it, which
+/// would otherwise be the view's dark colour behind dark text. It leaves nothing on `window`.
+const PLAIN_PAGE_WHITE: &str = "(function(){var ours=false;\
+function bare(e){var s=getComputedStyle(e);return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'}\
+function apply(){var d=document.documentElement,b=document.body;if(!d)return;\
+if(ours&&d.style.backgroundColor==='rgb(255, 255, 255)'){d.style.backgroundColor=''}ours=false;\
+if(bare(d)&&(!b||bare(b))&&!/dark/.test(getComputedStyle(d).colorScheme)&&\
+!document.querySelector('meta[name=color-scheme][content*=dark]')){d.style.backgroundColor='#fff';ours=true}}\
+document.addEventListener('DOMContentLoaded',apply);window.addEventListener('load',apply);})();";
+
 /// Views about to be made, each with the address it asked for before it was clean.
 static HELD: Mutex<BTreeMap<String, Option<Url>>> = Mutex::new(BTreeMap::new());
 
@@ -57,10 +68,11 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let site = webview.clone();
             let cleaned = webview.with_webview(move |view| {
                 let opened = site.clone();
-                let started = win_surface::remove_page_scripts(&view, move |cleaned| {
-                    crate::note("clean a site's page", cleaned);
-                    open_held(&opened);
-                });
+                let started =
+                    win_surface::remove_page_scripts(&view, PLAIN_PAGE_WHITE, move |cleaned| {
+                        crate::note("clean a site's page", cleaned);
+                        open_held(&opened);
+                    });
                 if started.is_err() {
                     crate::note("clean a site's page", started);
                     open_held(&site);

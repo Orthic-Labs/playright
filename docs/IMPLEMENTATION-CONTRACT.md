@@ -1,20 +1,19 @@
 # Implementation contract (build of 2026-12-04)
 
 How the code is split, and the interfaces between the parts. The plan (plan/docs/05) puts all logic in RightKit;
-RightKit's new crates cannot be published from here, so the gap crates live in `kit/` in this repository, with the
-names plan/docs/05 section 6 proposes, `publish = false`, no product names inside them, ready to move into RightKit.
+the gap crates started in this repository and are now RightKit's published crates, pinned exactly.
 
 ## Layout
 
 | Path | Package | Gap | Owner process |
 |---|---|---|---|
 | crates.io | `rightkit-media-services` | G2: registry, lifecycle model, caps, eviction, who-may-play | shell |
-| `kit/content-views` | `rightkit-content-views` | G1 (+G3 overlay hooks): child web views on Tauri's unstable multi-webview API | shell |
-| `kit/mpv` | `rightkit-mpv` | G4: mpv helper process over JSON IPC | shell |
-| `kit/stream-server` | `rightkit-stream-server` | G6: supervisor + lease client for the stream-server sidecar | shell |
+| crates.io | `rightkit-content-views` | G1 (+G3 overlay hooks): child web views on Tauri's unstable multi-webview API | shell |
+| crates.io | `rightkit-mpv` | G4: mpv helper process over JSON IPC | shell |
+| crates.io | `rightkit-stream-server` | G6: supervisor + lease client for the stream-server sidecar | shell |
 | `crates/stream-server` | `playright-stream-server` | G6: the sidecar binary (librqbit behind our own loopback listener) | own process |
-| `kit/stremio` | `rightkit-stremio` | G5: stremio-core adapter (Env on rightkit-http), add-ons, catalogues, meta, streams, account | engine |
-| `kit/media-library` | `rightkit-media-library` | G8: history, watchlist, progress, unified search on rightkit-db | engine |
+| crates.io, `crates/engine/src/stremio.rs` | `rightkit-stremio` | G5: stremio-core adapter (Env on rightkit-http), add-ons, catalogues, meta, streams, account | engine |
+| crates.io | `rightkit-media-library` | G8: history, watchlist, progress, unified search on rightkit-db | engine |
 | `crates/engine` | `playright-engine` | engine command table (rightkit-job-queue) | engine |
 | `src-tauri`, `src/` | `playright` | composition: shell host, commands, React UI | shell |
 
@@ -99,7 +98,7 @@ pub struct Lease { pub url: String /* http://127.0.0.1:<port>/s/<secret>/ */, pu
 ## Rules for every crate
 
 - Rust tests are tagged `// rk-test: pure` (no process) or `// rk-test: contract` (real child process).
-- No product name ("Stream", "playright") inside `kit/`. Text that reaches the UI is passed in as labels or is an error code.
+- A RightKit crate names no product: text that reaches the UI is an error code that Stream words.
 - No command takes a URL to fetch from the UI, a script, a file path from the UI, or an mpv command string.
 
 ## Build, CI and release

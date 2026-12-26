@@ -1,6 +1,6 @@
 [package]
 name = "playright-engine"
-version = "0.1.2"
+version = "0.1.4"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
@@ -22,14 +22,22 @@ rightkit-crash = { version = "=0.4.7", default-features = false }
 # Owners the job store and the serve contract reach through rightkit-job-queue, declared here so the mandatory set sees them:
 # rightkit-db is the job store's SQLite owner (M9); rightkit-sidecar is the framed JSON-line transport (M4).
 rightkit-db = "=0.5.14"
-rightkit-sidecar = "=0.3.4"
+rightkit-sidecar = "=0.3.5"
 # The app CLI contract owner (M22): `contract` prints the manifest; `host::run` replaces the local builder at 0.4.0.
 rightkit-agent-tools = { version = "=0.4.12", default-features = false }
 # M11: the TMDB key in the OS credential store.
 rightkit-credentials = "=0.5.18"
-# G5 and G8 (plan/docs/05 section 6), staged in kit/ until they are published from RightKit.
-rightkit-stremio = { path = "../../kit/stremio" }
-rightkit-media-library = { path = "../../kit/media-library" }
+# G8 (plan/docs/05 section 6).
+rightkit-media-library = "=0.1.0"
+# G5: the neutral parts of an add-on client. The protocol itself is stremio-core, which has no crates.io release (plan/docs/05
+# section 6, point 2): consumed from git at a pinned commit.
+rightkit-stremio = "=0.1.0"
+stremio-core = { git = "https://github.com/Stremio/stremio-core", rev = "59be1830c26bb8a14ea11177a0a97930a2f44095" }
+http = "1"
+url = "2"
+futures = "0.3"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [lints]

@@ -24,10 +24,7 @@
   },
   "bundle": {
     "macOS": {
-      "minimumSystemVersion": "15.0",
-      "files": {
-        "Helpers/mpv.app": "binaries/mpv.app"
-      }
+      "minimumSystemVersion": "15.0"
     }
   }
 }

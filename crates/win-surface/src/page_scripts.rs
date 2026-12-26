@@ -6,13 +6,14 @@ use tauri::webview::PlatformWebview;
 #[cfg(windows)]
 const SCRIPTS: u32 = 64;
 
-/// Take every script the app registered out of this web view, and close its message channel to the app. It counts from the
+/// Take every script the app registered out of this web view, put `keep` in their place, and close its message channel to the app. It counts from the
 /// next document on, so it is called as soon as the view exists. `done` hears once that has happened, or why it has not.
 ///
 /// It never waits: a popup is made inside a callback of Tauri's, and pumping messages there locks up.
 #[cfg(windows)]
 pub fn remove_page_scripts(
     view: &PlatformWebview,
+    keep: &str,
     done: impl FnOnce(Result<(), String>) + 'static,
 ) -> Result<(), String> {
     use webview2_com::AddScriptToExecuteOnDocumentCreatedCompletedHandler as Added;
@@ -33,7 +34,7 @@ pub fn remove_page_scripts(
                     .is_ok()
             })
             .count();
-        // The number of an empty script added now tells whether that covered them all.
+        // The number of the one added now tells whether that covered them all.
         let checked = Added::create(Box::new(move |added, name: String| {
             done(match (added, name.parse::<u32>()) {
                 (Err(error), _) => Err(error.to_string()),
@@ -42,20 +43,24 @@ pub fn remove_page_scripts(
             });
             Ok(())
         }));
-        page.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(";"), &checked)
+        page.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(keep), &checked)
             .map_err(|e| e.to_string())
     }
 }
 
-/// Take every script the app registered out of this web view, and close its message channel to the app. It counts from the
+/// Take every script the app registered out of this web view, put `keep` in their place, and close its message channel to the app. It counts from the
 /// next document on, so it is called as soon as the view exists. `done` hears once that has happened.
 #[cfg(target_os = "macos")]
 pub fn remove_page_scripts(
     view: &PlatformWebview,
+    keep: &str,
     done: impl FnOnce(Result<(), String>) + 'static,
 ) -> Result<(), String> {
-    use objc2_foundation::ns_string;
-    use objc2_web_kit::WKUserContentController;
+    use objc2::{MainThreadMarker, MainThreadOnly};
+    use objc2_foundation::{ns_string, NSString};
+    use objc2_web_kit::{WKUserContentController, WKUserScript, WKUserScriptInjectionTime};
+
+    let main = MainThreadMarker::new().ok_or("not on the main thread")?;
 
     // SAFETY: Tauri hands out the live content controller of this web view, and `with_webview` runs its closure on the main
     // thread while the view exists. "ipc" is the name wry registers.
@@ -66,6 +71,14 @@ pub fn remove_page_scripts(
             .as_ref()
             .ok_or("the web view has no content controller")?;
         scripts.removeAllUserScripts();
+        scripts.addUserScript(
+            &WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
+                WKUserScript::alloc(main),
+                &NSString::from_str(keep),
+                WKUserScriptInjectionTime::AtDocumentStart,
+                true,
+            ),
+        );
         scripts.removeScriptMessageHandlerForName(ns_string!("ipc"));
     }
     done(Ok(()));
