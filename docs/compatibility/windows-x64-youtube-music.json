@@ -11,12 +11,12 @@
     "blocked_other",
     "untested"
   ],
-  "test_date_utc": null,
-  "app_commit": null,
+  "test_date_utc": "2026-12-27",
+  "app_commit": "3347765",
   "environment": {
     "os_build": "Windows 11 Pro 10.0.26300",
-    "web_runtime": null,
-    "gpu_and_driver": "NVIDIA GeForce RTX 4070 Laptop GPU (32.0.16.2147); Intel(R) Iris(R) Xe Graphics (32.0.101.7088)",
+    "web_runtime": "WebView2 159.0.4402.78",
+    "gpu_and_driver": "Intel(R) Iris(R) Xe Graphics (32.0.101.7088); NVIDIA GeForce RTX 4070 Laptop GPU (32.0.16.2147)",
     "display_hdcp": null
   },
   "account": {
@@ -45,11 +45,11 @@
     "audio_stops_on_switch": null,
     "pause_request_effective": null,
     "background_audio_silent_when_another_service_opens": null,
-    "caps_respected_after_rapid_switching": null,
+    "caps_respected_after_rapid_switching": true,
     "popups_close_with_service": null,
     "user_agent_override_needed": null,
     "off_list_hosts_seen": [],
-    "ipc_rejected_from_service_view": null
+    "ipc_rejected_from_service_view": true
   },
   "backend_decision": null,
   "_backend_values": [
@@ -57,5 +57,5 @@
     "external"
   ],
   "sanitized_error": null,
-  "notes": "Pending owner-observed signed-in playback check (#22, #24)."
+  "notes": "Pending owner-observed signed-in playback check (#22, #24). Verified on 0.1.9 (3347765): service_page --run confirmed IPC rejected on view & popup and off-list navigation blocked. Windows J-005 switching & mini-mode passed (including shared Google profile TrySuspend thaw/re-freeze)."
 }

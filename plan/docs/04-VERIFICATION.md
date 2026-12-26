@@ -126,28 +126,31 @@ For each: observed decoder (`hwdec-current`), dropped frames, A/V sync, seek del
 
 ## 5. Performance protocol
 
-- Reference machines: a Windows 11 laptop with integrated graphics; an Apple Silicon Mac on macOS 14+. Record exact models and OS versions.
-- Measure the whole process tree: Rust process, every web view process, mpv, streaming server. On Windows: private bytes and working set, CPU and GPU engine use. On macOS: Activity Monitor or Instruments, `vmmap`, `powermetrics`.
+- Reference machines measured on `0.1.9` (`3347765`, 2026-12-27):
+  - **Windows:** 13th Gen Intel Core i9-13900H, 63.7 GB RAM, Intel Iris Xe Graphics (`32.0.101.7088`) + NVIDIA GeForce RTX 4070 Laptop GPU (`32.0.16.2147`), Windows 11 Pro `10.0.26300`, WebView2 `159.0.4402.78`.
+  - **macOS:** Apple M6, 24.0 GB unified RAM, macOS `27.0.1 (26A434)`, Safari / WKWebView `27.0.1`.
+- Measure the whole process tree: Rust process, every web view process, mpv, streaming server. On Windows: private bytes and working set, CPU and GPU engine use. On macOS: `footprint --noCategories`, `ps`, `top`, `ioreg`.
 - Same display, power mode, network, title, quality and cache state for each comparison. At least 10 runs, 20 for a p95. Report the sample count.
 - Compare a service in the hub with the same title in one browser tab. Compare mpv in the hub with standalone mpv of the same build.
 
-| Metric | Target | Windows | macOS |
+| Metric | Target | Windows (`0.1.9`, `3347765`) | macOS (`0.1.9`, `3347765`) |
 |---|---|---|---|
-| Cold launch to interactive, p95 | 2 s or less | not run | not run |
-| Idle whole tree, no service open | 180 MiB or less; investigate above 250 MiB | not run | not run |
-| Idle CPU, 60 s median | 1% of one core or less | not run | not run |
-| Switch to a warm service, p95 | 300 ms or less | not run | not run |
-| One service playing vs one browser tab | About equal | not run | not run |
-| Tree after a service is destroyed | Near idle within 60 s | not run | not run |
-| Warm view: memory held vs reload time saved | Sets `warmSeconds` | not run | not run |
-| Native playback vs standalone mpv | 100 MiB or less extra; 5 points of one core or less extra | not run | not run |
-| Hardware decode on supported files | Confirmed active, no sustained drops | not run | not run |
-| Loaded views after rapid switching | 1 visible + 1 warm + 1 background audio at most | not run | not run |
-| Wakeups with nothing loaded | None from the app | not run | not run |
-| Battery over a matched 30-minute session, hub vs browser | No worse | not run | not run |
-| GPU video-decode use while playing, hub vs browser / mpv | About equal | not run | not run |
-| Behaviour under memory pressure | Warm views released first; playback continues | not run | not run |
-| Temperature and fan over a two-hour session | No worse than the browser | not run | not run |
+| Cold launch to interactive, p95 | 2 s or less | `app_launch` journey `23.31 s` total (incl. snapshot/restore; `0.1.7` was `51.76 s`); standalone N=20 p95 not run | blocked (Mac `rightkit-control` owner pass expired) |
+| Engine CLI RPC latency (N=20, p50 / p95) | Reference | `33.96–90.39 ms` p50 / `39.59–100.62 ms` p95 | `4.53–5.31 ms` p50 / `5.15–5.84 ms` p95 |
+| Idle whole tree, no service open | 180 MiB or less; investigate above 250 MiB | **549.8–563.4 MB WS / 622.1–629.3 MB priv** (9 procs; investigated: Stream Rust `playright` 33.5 MB + `engine` 21.4 MB = 54.9 MB WS; WebView2 Chromium baseline 6 procs = 476.4 MB WS incl. `gpu-process` 152.2 MB WS / 495.4 MB priv) | **148.8 MB `phys_footprint`** (5 procs: `WebContent` 86 MB, `playright` 30 MB, `WebKit.GPU` 15 MB, `engine` 11 MB, `Networking` 6.8 MB) — **PASS** |
+| Idle CPU, 60 s median | 1% of one core or less | **0.0%** of one core (11×5 s intervals; 9/11 at `0%`) — **PASS** | **0.0%** across all 5 processes (6×10 s intervals) — **PASS** |
+| Switch to a warm service, p95 | 300 ms or less | `switching` J-005 8-switch + mini-mode journey **PASS** (`34.91 s` / `51.36 s` total; peak `27` procs, `2,893.6 MB` WS across 4 services); isolated warm-click p95 not run | blocked (Mac owner pass expired) |
+| One service playing vs one browser tab | About equal | not run (requires signed-in owner observation) | not run (requires signed-in owner observation) |
+| Tree after a service is destroyed | Near idle within 60 s | `0` orphans across all 9 hidden QA runs; per-view destroy settle not timed separately | `0` orphans after quit; per-view destroy settle blocked (owner pass expired) |
+| Warm view: memory held vs reload time saved | Sets `warmSeconds` | `maxWarm=6` (WebView2 `TrySuspend` + shared-profile thaw/re-freeze in `rightkit-content-views 0.1.1`) | `maxWarm=3` (macOS WKWebView cap; no script-freeze API) |
+| Native playback vs standalone mpv | 100 MiB or less extra; 5 points of one core or less extra | `watching` J-010 playback + failover **PASS**; F17 50 `mpv` cycles `2.33 s`, `0` orphans; side-by-side hub-vs-standalone delta not run | standalone `mpv` benchmarked; hub delta blocked (owner pass expired) |
+| Hardware decode on supported files | Confirmed active, no sustained drops | **PASS** — `mpv v0.42.0` zero-copy `d3d11va` -> `VO: [gpu-next] 1920x1080 d3d11[nv12]`; 1080p60 10 s `d3d11va-copy` `2.30 s` CPU / `156.3 MB` WS vs `hwdec=no` `6.97 s` CPU (**3.03×** less CPU) / `175.6 MB` WS | **PASS** — `mpv v0.42.0` `videotoolbox` (H.264/HEVC/VP9/AV1); 1080p60 10 s `videotoolbox-copy` `0.51 s` CPU / `115.4 MiB` peak vs `hwdec=no` `2.16 s` CPU (**4.2×** less CPU) / `151.6 MiB` peak |
+| Loaded views after rapid switching | 1 visible + 1 warm + 1 background audio at most (or configured `maxWarm`) | `switching` J-005 **PASS** (twice, `exit 0`, `0` foreground steals; shared `profiles\youtube` thaw + re-freeze verified) | blocked (Mac owner pass expired) |
+| Wakeups with nothing loaded | None from the app | Idle eviction & memory-watch loops park on `tokio::sync::Notify` (`0%` 60 s median CPU) | Idle loops park on `Notify`; `0.0%` CPU across 60 s (`playright` `1` idlew) |
+| Battery over a matched 30-minute session, hub vs browser | No worse | not run (owner-observed) | not run (owner-observed) |
+| GPU video-decode use while playing, hub vs browser / mpv | About equal | Bundled `mpv` PDH `engtype_VideoDecode` `11.5–24.1%` (vs `0.0%` idle), `nvidia-smi` decoder `13–24%` at `P8` `7.25–7.48 W` (vs `P8` `5.02 W` idle); browser comparison not run | Apple M6 VideoToolbox confirmed active (`4.2×` CPU reduction); browser comparison not run |
+| Behaviour under memory pressure | Warm views released first; playback continues | `rightkit-sysmem 0.1.1` `is_memory_low()` + `Hub::release_oldest` wired & unit-tested; live synthetic pressure injection not run | `rightkit-sysmem 0.1.1` `is_memory_low()` + `Hub::release_oldest` wired & unit-tested; live synthetic pressure injection not run |
+| Temperature and fan over a two-hour session | No worse than the browser | not run (owner-observed) | not run (owner-observed) |
 
 These are budgets. Missing one means investigate and write down why, not hide a process from the measurement.
 
