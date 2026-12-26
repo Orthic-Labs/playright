@@ -140,7 +140,7 @@ fn watching_scenario(sc: &Scenario) -> Step<()> {
     app.press("[data-testid=\"nav-addons\"]")?;
     app.wait_present("[data-testid=\"addon-url\"]")?;
     app.press("[data-testid=\"addon-url\"]")?;
-    must("type the add-on", app.type_text(ADDON, None))?;
+    app.type_address(ADDON)?;
     app.press("[data-testid=\"addon-install\"]")?;
     wait_until("the add-on to be listed", UI, || {
         Ok(app

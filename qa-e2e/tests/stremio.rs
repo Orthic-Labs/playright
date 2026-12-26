@@ -211,7 +211,7 @@ fn stremio_scenario(sc: &Scenario, evidence: &Path) -> Step<()> {
     app.press(ADDONS_TAB)?;
     app.wait_present("[data-testid=\"addon-url\"]")?;
     app.press("[data-testid=\"addon-url\"]")?;
-    must("type the add-on", app.type_text(ADDON, None))?;
+    app.type_address(ADDON)?;
     app.press("[data-testid=\"addon-install\"]")?;
     wait_until("the add-on to be listed", UI, || {
         Ok(app
