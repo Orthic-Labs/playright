@@ -1,42 +1,63 @@
+<img src="assets/brand/Stream/Windows/128x128@2x.png" alt="Stream logo" width="96">
+
 # Stream
 
-The internal id is `playright`.
+One desktop app for your streaming services and your Stremio add-ons, instead of a browser full of tabs. For Windows 11 and Macs with Apple silicon.
 
-One desktop app instead of a browser full of streaming tabs: Netflix, Prime Video, JioHotstar, Apple TV, YouTube, YouTube Music and SoundCloud as signed-in web views that are released when you are not watching them, plus a Netflix-style home for Stremio add-ons with a native mpv player. The design targets Windows 11 and macOS 15+ and is built on RightKit.
+> **Status: not released.** We use it on our own computers, and there is no public download yet.
 
-**Status: in use by its owner; not released.** On Windows 11 and on an Apple silicon Mac, Prime Video, JioHotstar, Apple TV, YouTube and SoundCloud open and play; each result, and what it does not cover yet, is in [`docs/compatibility/`](docs/compatibility/). Netflix is untested. Stremio streams, direct and torrent, play inside the window on Windows (journey J-007); on the Mac they play in the player's own window. [`docs/HANDOFF.md`](docs/HANDOFF.md) has the details and the open items.
+## What it does
 
-## Plan
+- **Your services in one window.** Each opens on its own website, signed in with your own account. You go back to where you were.
+- **A home screen for Stremio add-ons.** Browse, search, see what airs next, and carry on where you stopped. Videos play in [mpv](https://mpv.io), which comes with the app.
+- **One thing plays at a time.** Opening another source stops the one you leave.
 
-The current plan is the Unified Media Hub pack, revision 3 final (2026-12-04), in [`plan/`](plan/):
+## What has been tried
 
-- [`plan/README.md`](plan/README.md): overview and decisions.
-- [`plan/docs/01-ARCHITECTURE.md`](plan/docs/01-ARCHITECTURE.md): the design.
-- [`plan/docs/02-IMPLEMENTATION-GUIDE.md`](plan/docs/02-IMPLEMENTATION-GUIDE.md): milestones M−1 to M6.
-- [`plan/docs/05-RIGHTKIT-INTEGRATION.md`](plan/docs/05-RIGHTKIT-INTEGRATION.md): RightKit ownership contract (normative).
-- `plan/starter/`: historical R2 prototype, removed 2026-12-04 (still inside `plan/unified-media-hub-pack-r3-final.zip`).
-- [`plan/unified-media-hub-pack-r3-final.zip`](plan/unified-media-hub-pack-r3-final.zip): the pack as received.
+| Service | Windows 11 | Mac (Apple silicon) |
+|---|---|---|
+| Prime Video | Plays | Plays |
+| JioHotstar | Plays | Plays |
+| Apple TV | Plays | Plays |
+| YouTube | Plays | Plays |
+| SoundCloud | Plays | Plays |
+| YouTube Music | In the app, no result recorded | In the app, no result recorded |
+| Netflix | Not tested: the page opens, but nobody has signed in or played anything | Not tested |
+| Stremio add-ons | Play inside the window | Play in a separate player window |
 
-## Code
+"Plays" means that we opened it in the app and a video or track played. Seeking, full screen, picture quality and staying signed in after a restart are not recorded for every service yet. The result files are in [docs/compatibility](docs/compatibility/).
 
-- `src-tauri/`: the Tauri shell.
-- `crates/engine`, `crates/stream-server`, `crates/protocol`: the engine and stream-server sidecars and their shared protocol types.
-- `src/`: the React user interface.
+## Requirements
 
-## Superseded
+- Windows 11 on x64, or macOS 15 or later on Apple silicon.
+- Your own account for each service that needs one.
 
-Revision 0.1 of 24 October 2026 is kept in [`docs/archive/`](docs/archive/). Items in it that the R3 plan does not carry forward:
+## Working on the code
 
-- Spotify playback through `librespot` (R3 has music only as SoundCloud or YouTube web views).
-- An indexed local media library (R3: out of v1; mpv opens local files).
-- A typed local agent interface (R3 has the RightKit M22 headless CLI instead).
-- Its idle targets (under 150 MiB Windows, 80 MiB macOS); R3 uses 180 MiB for the whole tree.
+You need Node.js 20 or later, pnpm 12.29, the Rust toolchain named in [rust-toolchain.toml](rust-toolchain.toml), and `gate`, the build tool from [RustRight](https://github.com/bogusyogi/rustright).
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+gate preflight . --workspace playright   # checks, without compiling
+gate build . --workspace playright       # compile, lint and test
+```
+
+The package and crate names still say `playright`, the app's name until 25 December 2026. They stay, because saved data and sign-ins depend on that id.
+
+| Folder | What is in it |
+|---|---|
+| `src/` | The React user interface |
+| `src-tauri/` | The Tauri app: service views, player, updates |
+| `crates/` | The engine and stream server, which run as separate programs, and the types they share |
+| `docs/` | [Where things stand](docs/HANDOFF.md), [the design](docs/design/DESIGN.md), and [how the code is split](docs/IMPLEMENTATION-CONTRACT.md) |
+| `plan/` | [The original plan](plan/README.md); the first draft is in [docs/archive](docs/archive/) |
+
+Shared parts come from [RightKit](https://github.com/bogusyogi/rightkit). Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-Stream's source code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE).
-The Stream and Orthic Labs names and logos are not covered by that licence (Apache-2.0 section 6).
+Stream's source code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). The Stream and Orthic Labs names and logos are not covered by that licence (section 6). The names and icons of the streaming services and of Stremio belong to their owners.
 
-The app bundles mpv, with FFmpeg, as a separate program under the GPL, not under the Apache licence; see [`legal/NOTICES.template.md`](legal/NOTICES.template.md).
+The app bundles mpv, with FFmpeg, as a separate program under the GPL, not under the Apache licence; see [the third-party notices](legal/THIRD_PARTY_NOTICES.md).
 
-Maintained by Orthic Labs.
+Made by [Orthic Labs](https://orthiclabs.com), a trading name of Rotten Hand LLC.

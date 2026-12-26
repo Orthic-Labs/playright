@@ -1,6 +1,6 @@
 {
   "bundle": {
     "createUpdaterArtifacts": false,
-    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "14.0" }
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "15.0" }
   }
 }
