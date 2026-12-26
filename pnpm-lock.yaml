@@ -259,8 +259,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       '@rightkit/release':
-        specifier: 0.6.120-rc.45
-        version: 0.6.120-rc.45
+        specifier: 0.6.120-rc.47
+        version: 0.6.120-rc.47
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0))
@@ -389,8 +389,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.45':
-    resolution: {integrity: sha512-zyh1ShOCVLI+gDDNvOX/mnVtIn0Dy2GUMdeTLLjU5f8IE6tkRicedXz3jlM9tP1OW3tobColaZvqXfO50iAEug==}
+  '@rightkit/release@0.6.120-rc.47':
+    resolution: {integrity: sha512-bepFVt39shCx1wmiPEa2bAuZjk81n3En+tYVk7hTlLLs2vq/n+NFOlZ3JP6ZeMW3G9VlnKCh7KT2Lo9GXNIoLw==}
     hasBin: true
 
   '@rightkit/settings-ui@0.9.1':
@@ -1220,7 +1220,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/release@0.6.120-rc.45':
+  '@rightkit/release@0.6.120-rc.47':
     dependencies:
       '@rightkit/outdated': 0.3.2
       smol-toml: 1.9.1
