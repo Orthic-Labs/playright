@@ -94,7 +94,12 @@ pub fn plugin() -> TauriPlugin<Wry> {
             if let Some(ref id) = service_id {
                 // Keep a cold service view hidden until its first page loads so the shell's "Opening..." view and
                 // progress bar are never covered by an opaque blank child HWND on Windows or a gray pre-paint shell.
-                if crate::locked(&HELD).contains_key(webview.label()) {
+                if webview
+                    .app_handle()
+                    .try_state::<crate::services_hub::Services>()
+                    .is_some()
+                    && crate::locked(&HELD).contains_key(webview.label())
+                {
                     crate::note("hide cold service view", webview.hide());
                     crate::services_hub::Services::emit_loading(webview.app_handle(), id, true);
                 }
@@ -116,11 +121,18 @@ pub fn plugin() -> TauriPlugin<Wry> {
                 let started =
                     win_surface::remove_page_scripts(&view, PLAIN_PAGE_WHITE, move |cleaned| {
                         crate::note("clean a site's page", cleaned);
-                        open_held(&opened);
+                        // Spawn off `with_webview` so `site.navigate` never re-enters the main-thread webview lock
+                        // on macOS where `remove_page_scripts` invokes `done` synchronously.
+                        tauri::async_runtime::spawn(async move {
+                            open_held(&opened);
+                        });
                     });
                 if started.is_err() {
                     crate::note("clean a site's page", started);
-                    open_held(&site);
+                    let fallback = site.clone();
+                    tauri::async_runtime::spawn(async move {
+                        open_held(&fallback);
+                    });
                 }
             });
             crate::note("reach a site's page", cleaned);

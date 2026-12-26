@@ -154,7 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 let off_list_blocked = blocked_url
                     .as_deref()
-                    .is_some_and(|u| u.contains("blocked.example.invalid"));
+                    .is_some_and(|u| u.contains("/off-list"));
                 println!(
                     "{} off-list navigation blocked ({:?})",
                     if off_list_blocked { "pass" } else { "FAIL" },

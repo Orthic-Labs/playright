@@ -3,6 +3,10 @@
 //! transitions inside service pages so the host window hides its chrome edge-to-edge.
 use tauri::webview::PlatformWebview;
 
+/// More scripts than an app registers in one web view.
+#[cfg(windows)]
+const SCRIPTS: u32 = 64;
+
 /// Take every script the app registered out of this web view, put `keep` in their place, and close its message channel to the app. It counts from the
 /// next document on, so it is called as soon as the view exists. `done` hears once that has happened, or why it has not.
 ///
@@ -23,32 +27,20 @@ pub fn remove_page_scripts(
         page.Settings()
             .and_then(|settings| settings.SetIsWebMessageEnabled(false))
             .map_err(|e| e.to_string())?;
-        // WebView2 numbers scripts monotonically from "1". Adding `keep` first reveals the exact next id `last`,
-        // so only `1..last` need removal (typically ~4 COM calls instead of scanning 64 empty slots).
-        let page_for_remove = page.clone();
+        // Remove synchronously before `on_webview_ready` returns so popups (which are not held) are clean before
+        // WebView2 hands them to `window.open`.
+        let removed = (1..=SCRIPTS)
+            .filter(|number| {
+                page.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(number.to_string()))
+                    .is_ok()
+            })
+            .count();
         let checked = Added::create(Box::new(move |added, name: String| {
-            let outcome = match (added, name.parse::<u32>()) {
+            done(match (added, name.parse::<u32>()) {
                 (Err(error), _) => Err(error.to_string()),
-                (Ok(()), Ok(last)) if last > 1 => {
-                    let removed = (1..last)
-                        .filter(|number| {
-                            // SAFETY: live `ICoreWebView2` on the UI thread inside WebView2's own completion callback.
-                            page_for_remove
-                                .RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(
-                                    number.to_string(),
-                                ))
-                                .is_ok()
-                        })
-                        .count();
-                    if removed > 0 {
-                        Ok(())
-                    } else {
-                        Err(format!("0 scripts removed before id {last}"))
-                    }
-                }
-                (Ok(()), _) => Err(format!("unexpected script id {name}")),
-            };
-            done(outcome);
+                (Ok(()), Ok(last)) if last <= SCRIPTS && removed > 0 => Ok(()),
+                (Ok(()), _) => Err(format!("{removed} scripts removed, the next is {name}")),
+            });
             Ok(())
         }));
         page.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(keep), &checked)
