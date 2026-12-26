@@ -3,6 +3,7 @@
 //! The film plays with the volume at 0: a clip with no audio track plays first (see J-007).
 use playright_qa_e2e::*;
 use rightkit_qa::harness::Scenario;
+use std::time::{Duration, Instant};
 
 const ADDON: &str =
     "https://raw.githubusercontent.com/Orthic-Labs/stream/c2cc48655796a3a8df4bcbbc5c9c719be8ba072a/qa-e2e/addon/manifest.json";
@@ -72,12 +73,40 @@ fn marks(app: &App) -> Step<()> {
     Ok(())
 }
 
+/// Home's rows arrive one by one and push each other down, and a press goes to where its target was: one sent
+/// while they arrive lands on a neighbour.
+fn settled(app: &App, css: &str) -> Step<()> {
+    let mut last = (String::new(), Instant::now());
+    wait_until("the screen to stop moving", UI, || {
+        let text = app.text_of(css)?;
+        if text != last.0 {
+            last = (text, Instant::now());
+        }
+        Ok((last.1.elapsed() >= Duration::from_millis(1500)).then_some(()))
+    })
+}
+
+/// Says which wait ran out: several here wait for the same thing.
+fn step(what: &str, outcome: Step<()>) -> Step<()> {
+    outcome.map_err(|error| format!("{what}: {error}"))
+}
+
 fn source(app: &App, name: &str) -> Step<()> {
     app.press("[data-testid=\"provider-stremio\"]")?;
     let film = "[data-testid=\"home\"] [data-meta-id=\"prtest-bbb\"]";
     app.wait_present(film)?;
+    settled(app, "[data-testid=\"home\"]")?;
     app.press(film)?;
-    app.wait_present(DETAIL)?;
+    step(
+        &format!("{name}: the film's page"),
+        app.wait_present(DETAIL),
+    )?;
+    wait_until("the film's own page", UI, || {
+        Ok(app
+            .text_of(DETAIL)?
+            .contains("Big Buck Bunny")
+            .then_some(()))
+    })?;
     app.wait_present("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"how-picked\"]")?;
     app.press("[data-testid=\"all-sources\"]")?;
@@ -85,7 +114,7 @@ fn source(app: &App, name: &str) -> Step<()> {
     app.press(&format!(
         "[data-testid=\"detail\"] .pr-stream-list li:nth-child({at}) [data-testid=\"stream\"]"
     ))?;
-    app.wait_present(PLAYER)
+    step(&format!("{name}: the player"), app.wait_present(PLAYER))
 }
 
 fn position(app: &App) -> Step<Option<u64>> {
@@ -109,7 +138,7 @@ fn dead_source(app: &App) -> Step<()> {
     app.press(VOLUME)?;
     must("volume to 0", app.key("Home", None))?;
     app.press("[data-testid=\"player-back\"]")?;
-    app.wait_present(DETAIL)?;
+    step("back from the silent clip", app.wait_present(DETAIL))?;
     source(app, "Dead")?;
     plays(app, "another source to take over from the dead one")?;
     let volume = must("read the volume", app.dom_one(&Locator::css(VOLUME), None))?;
@@ -118,7 +147,7 @@ fn dead_source(app: &App) -> Step<()> {
         volume.attr("aria-valuenow")
     );
     app.press("[data-testid=\"player-back\"]")?;
-    app.wait_present(DETAIL)?;
+    step("back from the replacement", app.wait_present(DETAIL))?;
     if app.count(PLAYER)? > 0 {
         return Err("the player stayed after Back".to_owned());
     }
