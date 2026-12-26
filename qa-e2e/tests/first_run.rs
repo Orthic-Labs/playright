@@ -55,6 +55,7 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
 
 #[test]
 fn the_first_run_shows_notices_without_an_accept_step() {
+    let _one = one_at_a_time();
     harness()
         .expect("the QA harness")
         .scenario("journey J-003", "fast", &[PLATFORM], |sc: &Scenario| {

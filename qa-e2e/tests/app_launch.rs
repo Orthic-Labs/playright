@@ -43,6 +43,7 @@ fn app_launch_scenario(sc: &Scenario, home_png: &Path) -> Step<()> {
 
 #[test]
 fn the_app_launches_and_home_shows_the_cinemeta_rows() {
+    let _one = one_at_a_time();
     let harness = harness().expect("the QA harness");
     let home_png = harness.evidence_root().join("J-002-home.png");
     harness

@@ -73,6 +73,13 @@ fn qa_config() -> Step<QaConfig> {
         .map_err(|error| format!("load the QA config: {error:?}"))
 }
 
+/// Held by a journey that shares its target with another: two at once would both claim the one snapshot of the
+/// person's data, and the second fails before it starts.
+pub fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 pub fn harness() -> Step<Harness> {
     let harness = Harness::new(APP, repo_root())
         .map_err(|error| format!("the rightkit-qa harness: {error}"))?;
