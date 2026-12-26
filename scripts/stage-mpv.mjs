@@ -46,4 +46,6 @@ if (process.platform === "darwin") {
       rmSync(work, { recursive: true, force: true });
     }
   }
+  // mpv's archive leaves empty placeholders beside its program; codesign takes any file there for unsigned code.
+  for (const dir of ["MacOS", "MacOS/lib"]) rmSync(join(app, "Contents", dir, ".gitkeep"), { force: true });
 }
