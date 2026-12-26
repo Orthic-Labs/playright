@@ -21,7 +21,9 @@
       "home": "https://www.netflix.com/",
       "search": "https://www.netflix.com/search?q={q}",
       "allow": [
-        "netflix.com"
+        "netflix.com",
+        "nflximg.net",
+        "www.google.com"
       ],
       "background": "pause-then-close",
       "backend": "embedded",
@@ -155,7 +157,8 @@
         "soundcloud.com",
         "@google",
         "facebook.com",
-        "appleid.apple.com"
+        "appleid.apple.com",
+        "captcha-delivery.com"
       ],
       "background": "pause-then-close",
       "backend": "embedded",

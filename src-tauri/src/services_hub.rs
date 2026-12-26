@@ -690,4 +690,20 @@ mod tests {
         let prime = profile_slot(Path::new("p"), registry.get("prime").unwrap());
         assert_eq!(prime.data_dir, Path::new("p").join("prime"));
     }
+
+    // rk-test: pure
+    #[test]
+    fn strict_lists_keep_the_hosts_sign_in_needs() {
+        let registry = registry().unwrap();
+        for (service, needed) in [
+            ("soundcloud", "https://geo.captcha-delivery.com/captcha/"),
+            ("youtube", "https://accounts.google.co.in/accounts/SetSID"),
+            ("netflix", "https://www.google.com/recaptcha/api2/anchor"),
+        ] {
+            let url = Url::parse(needed).unwrap();
+            assert!(registry.get(service).unwrap().allows(&url), "{service}");
+        }
+        let ad = Url::parse("https://pixel.tapad.com/").unwrap();
+        assert!(!registry.get("netflix").unwrap().allows(&ad));
+    }
 }
