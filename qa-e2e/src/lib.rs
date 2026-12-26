@@ -178,6 +178,15 @@ impl App {
         Ok(App { running })
     }
 
+    /// Types an address into the focused field a path segment at a time. Sent in one burst on the Mac, the keys after
+    /// about thirty characters land outside the field, where "/" opens Stream's search.
+    pub fn type_address(&self, address: &str) -> Step<()> {
+        for piece in address.split_inclusive('/') {
+            must("type the address", self.running.type_text(piece, None))?;
+        }
+        Ok(())
+    }
+
     pub fn page_text(&self) -> String {
         match self.running.dom(&Locator::css("body"), false, None) {
             Ok(reply) => reply
