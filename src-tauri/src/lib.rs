@@ -31,6 +31,7 @@ use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_job_queue::{EngineSupervisor, SupervisorConfig};
 use rightkit_tauri_shell::crash_commands;
+use rightkit_tauri_shell::idle::IdleOptions;
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
 use serde_json::Value;
@@ -70,6 +71,7 @@ pub fn engine_config(engine: PathBuf) -> Result<SupervisorConfig, String> {
         Ok(command)
     })
     .with_restart(restart)
+    .with_lazy_start(true)
     // Catalogue rows and unified search fan out to add-ons (at most 4 at a time, each bounded).
     .with_rpc_timeout(Duration::from_secs(60)))
 }
@@ -120,7 +122,7 @@ fn device_get_or_create(
 }
 
 /// One engine call. The blocking supervisor call runs off the UI thread, so a slow command never
-/// stalls the window.
+/// stalls the window. With `with_lazy_start(true)`, the first call boots the engine on demand.
 #[tauri::command]
 async fn engine_call(
     engine: tauri::State<'_, Arc<EngineSupervisor>>,
@@ -229,6 +231,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .close_to_tray(true)
         .tray(tray_spec())
         .state_dir(data_root.join("shell"))
+        .webview_idle_options(
+            IdleOptions::default()
+                .suspend_after(Duration::from_secs(5))
+                .start_on_minimize(true),
+        )
         .build();
     let shell = rightkit_tauri_shell::ShellPlugin::builder()
         .shell(shell_config)
@@ -275,7 +282,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 return Err("a crash sink is already installed".into());
             }
             let engine = EngineSupervisor::new(engine_config(engine_path(app.handle())?)?);
-            engine.start()?;
             app.manage(Arc::new(engine));
             // Service hub (G1 + G2), native player (G4 + G6), media keys and power.
             let services = services_hub::Services::new(app.handle(), &data_root)?;
@@ -291,6 +297,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             power::install(app.handle());
             updates::start(app.handle());
             services_hub::Services::start_eviction(app.handle().clone());
+            services_hub::Services::start_memory_watch(app.handle().clone());
             let tray_app = app.handle().clone();
             app.listen_any(rightkit_tauri_shell::EVENT_TRAY, move |event| {
                 on_tray(&tray_app, event.payload());
@@ -310,6 +317,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::search_service,
             commands::open_externally,
             commands::open_blocked,
+            commands::navigation_policy,
+            commands::set_navigation_policy,
             commands::window_button,
             commands::pointer_at,
             commands::set_mini,

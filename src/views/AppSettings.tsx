@@ -13,6 +13,7 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
   const [tmdb, setTmdb] = useState<{ configured: boolean; available?: boolean } | null>(null);
   const [tmdbKey, setTmdbKey] = useState("");
   const [p2p, setP2p] = useState(false);
+  const [navEnforce, setNavEnforce] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const trailersOff = usePref("trailers.off");
@@ -22,6 +23,7 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
     api.account().then(setAccount).catch(() => setAccount({ signedIn: false }));
     api.tmdbStatus().then(setTmdb).catch(() => {});
     player.consentStatus().then(setP2p).catch(() => {});
+    services.navigationPolicy().then((p) => setNavEnforce(p === "enforce")).catch(() => {});
   }, []);
 
   const run = async (f: () => Promise<unknown>, done: string) => {
@@ -131,7 +133,25 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
 
       <section>
         <h2>Service sign-ins</h2>
-        <p className="pr-muted pr-small">Each service keeps its own sign-in, except YouTube and SoundCloud: they share one, so you sign in to Google once. Resetting either signs you out of both.</p>
+        <p className="pr-muted pr-small">Each service keeps its own sign-in, except YouTube, YouTube Music and SoundCloud: they share one Google profile, so you sign in once. Resetting one signs you out of all three.</p>
+        <label className="pr-check">
+          <input
+            type="checkbox"
+            checked={!navEnforce}
+            onChange={(e) => {
+              const logOnly = e.target.checked;
+              void run(
+                async () => {
+                  const next = await services.setNavigationPolicy(!logOnly);
+                  setNavEnforce(next === "enforce");
+                },
+                logOnly ? "Allow-list checks are logging only for this run." : "Strict allow-list enforcement is on.",
+              );
+            }}
+            data-testid="nav-policy-log"
+          />
+          Log off-list hosts instead of blocking for this run only (for qualifying a new service; resets on restart)
+        </label>
         <ul className="pr-reset-list">
           {props.services
             .filter((s) => s.backend === "embedded")

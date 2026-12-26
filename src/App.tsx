@@ -55,6 +55,8 @@ export default function App() {
   const [serviceError, setServiceError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const [serviceLoading, setServiceLoading] = useState<string | null>(null);
+  const [serviceFull, setServiceFull] = useState(false);
   const [mini, setMiniOn] = useState(false);
   const [miniKeys, setMiniKeys] = useState(false);
   const platform = getPlatform();
@@ -88,8 +90,12 @@ export default function App() {
     const offHub = on<HubState>("service-states", setHubState);
     const offPlayer = on<PlayerView>("player-state", heard);
     const offBlocked = on<Blocked>("service-blocked", setBlocked);
+    const offLoading = on<{ id: string; loading: boolean }>("service-loading", ({ id, loading }) => {
+      setServiceLoading((cur) => (loading ? id : cur === id ? null : cur));
+    });
+    const offServiceFull = on<boolean>("service-fullscreen", setServiceFull);
     const offMini = on<boolean>("mini-mode", setMiniOn);
-    return () => { offHub(); offPlayer(); offBlocked(); offMini(); };
+    return () => { offHub(); offPlayer(); offBlocked(); offLoading(); offServiceFull(); offMini(); };
   }, [phase.kind]);
 
   const order = usePref("providers.order");
@@ -105,11 +111,24 @@ export default function App() {
   const sources = useMemo(() => sourcesOf(shown), [shown]);
   const stateOf = (id: string) => hubState?.services.find((s) => s.id === id);
 
+  // Service HTML5 fullscreen hides the 52 px title bar so video fills 100% of the display edge to edge.
+  useEffect(() => {
+    if (!serviceFull || route.kind !== "service") return;
+    document.documentElement.classList.add("pr-full");
+    return () => {
+      document.documentElement.classList.remove("pr-full");
+    };
+  }, [serviceFull, route.kind]);
+
   // One thing plays at a time: leaving a service or the player stops it. Leaving a service also shows the app's own page
   // again. A title page remembers where it was opened from.
   const go = useCallback(
     (next: Route) => {
-      if (route.kind === "service" && next.kind !== "service") void hub.home().catch(() => {});
+      if (route.kind === "service" && next.kind !== "service") {
+        setServiceLoading(null);
+        setServiceFull(false);
+        void hub.home().catch(() => {});
+      }
       // The place is saved as it stops, so the title offers to resume.
       if (route.kind === "player" && next.kind !== "player") void stop().catch(() => {});
       if (next.kind === "detail" && route.kind in PAGE_NAME) setTrail([route]);
@@ -119,21 +138,38 @@ export default function App() {
     [route],
   );
 
-  const openService = useCallback(async (id: string, query?: string) => {
-    setServiceError("");
-    try {
-      if (query) {
-        await hub.search(id, query);
+  const openService = useCallback(
+    async (id: string, query?: string) => {
+      setServiceError("");
+      const info = byId.get(id);
+      const isEmbedded = info?.backend !== "external";
+      const cold = (hubState?.services.find((s) => s.id === id)?.status ?? "absent") === "absent";
+      // Switch the route and show the unoccluded title-bar progress bar immediately on click, before the native
+      // WebView spawns, so the content rectangle is reported on frame 1 and there is never a dead blank gap.
+      if (isEmbedded) {
         setRoute({ kind: "service", id });
-        return;
+        if (cold || query) setServiceLoading(id);
       }
-      const opened = await hub.open(id);
-      if (opened === "embedded") setRoute({ kind: "service", id });
-    } catch (e) {
-      setServiceError(errorText(e));
-      setRoute({ kind: "service", id });
-    }
-  }, []);
+      try {
+        if (query) {
+          await hub.search(id, query);
+          setRoute({ kind: "service", id });
+          return;
+        }
+        const opened = await hub.open(id);
+        if (opened === "embedded") setRoute({ kind: "service", id });
+        else {
+          setServiceLoading((cur) => (cur === id ? null : cur));
+          if (isEmbedded) setRoute({ kind: "home" });
+        }
+      } catch (e) {
+        setServiceLoading((cur) => (cur === id ? null : cur));
+        setServiceError(errorText(e));
+        setRoute({ kind: "service", id });
+      }
+    },
+    [byId, hubState],
+  );
 
   const pick = useCallback(
     (id: string) => {
@@ -233,7 +269,12 @@ export default function App() {
 
   const toggleMini = () => void setMini(!mini).catch(() => {});
 
-  const titlebarStart = mini ? undefined : <ProviderBar sources={sources} currentId={currentId} mod={mod} onPick={pick} onOrder={(ids) => void setPref("providers.order", ids).catch(() => {})} />;
+  const titlebarStart = mini ? undefined : (
+    <>
+      <ProviderBar sources={sources} currentId={currentId} mod={mod} onPick={pick} onOrder={(ids) => void setPref("providers.order", ids).catch(() => {})} />
+      {route.kind === "service" && serviceLoading === route.id && !serviceError && <span className="pr-bar-progress" aria-hidden="true" />}
+    </>
+  );
 
   const titlebarEnd = (
     <div className="pr-bar-end">

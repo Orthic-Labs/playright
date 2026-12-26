@@ -3848,16 +3848,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "objc2-javascript-core"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a1e6550c4caed348956ce3370c9ffeca70bb1dbed4fa96112e7c6170e074586"
-dependencies = [
- "objc2",
- "objc2-core-foundation",
-]
-
-[[package]]
 name = "objc2-osa-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3879,17 +3869,6 @@ dependencies = [
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
-]
-
-[[package]]
-name = "objc2-security"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "709fe137109bd1e8b5a99390f77a7d8b2961dafc1a1c5db8f2e60329ad6d895a"
-dependencies = [
- "bitflags 2.13.2",
- "objc2",
- "objc2-core-foundation",
 ]
 
 [[package]]
@@ -3938,8 +3917,6 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
- "objc2-javascript-core",
- "objc2-security",
 ]
 
 [[package]]
@@ -4169,7 +4146,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "playright"
-version = "0.1.7"
+version = "0.1.9"
 dependencies = [
  "playright-protocol",
  "plist",
@@ -4194,6 +4171,7 @@ dependencies = [
  "rightkit-now-playing",
  "rightkit-power",
  "rightkit-stream-server",
+ "rightkit-sysmem",
  "rightkit-tauri-shell",
  "serde",
  "serde_json",
@@ -4204,12 +4182,11 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "url",
- "win-surface",
 ]
 
 [[package]]
 name = "playright-engine"
-version = "0.1.7"
+version = "0.1.9"
 dependencies = [
  "chrono",
  "futures",
@@ -4231,7 +4208,7 @@ dependencies = [
 
 [[package]]
 name = "playright-protocol"
-version = "0.1.7"
+version = "0.1.9"
 dependencies = [
  "rightkit-fs",
  "rightkit-job-queue",
@@ -4240,18 +4217,12 @@ dependencies = [
 
 [[package]]
 name = "playright-stream-server"
-version = "0.1.7"
+version = "0.1.9"
 dependencies = [
- "anyhow",
- "fs4",
- "getrandom 0.3.4",
- "librqbit",
  "rightkit-child-process",
- "rightkit-fs",
- "serde",
+ "rightkit-stream-server",
  "serde_json",
  "tempfile",
- "tokio",
 ]
 
 [[package]]
@@ -4858,9 +4829,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-content-views"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "675e7f51a5b8a8322ed65216ba5e65f8e11735d4e3fe9dfffd1e384fabbeaba3"
+checksum = "fcabcad6178b47946f9a902cd30e3618d39147d8f5860308f6f1c816dcb734a6"
 dependencies = [
  "block2",
  "objc2",
@@ -5066,9 +5037,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-job-queue"
-version = "0.6.6"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9c7a4273d1f62568ccd3315bc15b5de214306e6d66a118eb1b6572f5a338e93"
+checksum = "dc5ecc041622049d7b2fee25edf55f41d3c83a99cbac99c5f1ee82ac7826d505"
 dependencies = [
  "rightkit-child-process",
  "rightkit-db",
@@ -5127,9 +5098,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-media-services"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02c2955c412545835a8c8d0c99a793196d9c5601cd7f0f893c5edc2b655f2354"
+checksum = "bf735aa63231505e4958390fcf8134ae2f78fae6022c2a7fb4472a7503562752"
 dependencies = [
  "serde",
  "serde_json",
@@ -5239,20 +5210,26 @@ checksum = "a89cb7e26cf1873849ee7bd672f2b04fa8dfea016d29255f8da00851cb9d7841"
 
 [[package]]
 name = "rightkit-stream-server"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "550a1fef41ac3abcf16cca8470762fdb61b06020d792ce7986460d900d5d97ac"
+checksum = "182cac1ed5c0cbe6a735d5b3d892e80713462814a0c9d33444aa9899e068234e"
 dependencies = [
+ "anyhow",
+ "fs4",
+ "librqbit",
  "rightkit-child-process",
+ "rightkit-crypto",
+ "rightkit-fs",
  "rightkit-sidecar",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
 name = "rightkit-stremio"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8499fe8a4f3ec62bd32e20f9ee6d988b897ba14c464f8eff2cf821add09974be"
+checksum = "13ec1fa1cadabb1a5dc5800b1b382631d4f61e64acb60c6d76223fec782b53fd"
 dependencies = [
  "http",
  "rightkit-credentials",
@@ -5273,6 +5250,12 @@ dependencies = [
  "libc",
  "windows 0.62.2",
 ]
+
+[[package]]
+name = "rightkit-sysmem"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1442fa5a31abc638231b952b77c808f9cf77ddd402fdc4131d82d853bb9595af"
 
 [[package]]
 name = "rightkit-tauri-shell"
@@ -7561,18 +7544,6 @@ checksum = "b3a07132775117d6065853d9d1178157b8c90e228de47129d6bce2c7edebedfb"
 dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
- "windows-core 0.62.2",
-]
-
-[[package]]
-name = "win-surface"
-version = "0.1.7"
-dependencies = [
- "objc2",
- "objc2-foundation",
- "objc2-web-kit",
- "tauri",
- "webview2-com",
  "windows-core 0.62.2",
 ]
 

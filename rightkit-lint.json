@@ -1,6 +1,4 @@
 {
   "owners": {},
-  "ffi": [
-    "crates/win-surface"
-  ]
+  "ffi": []
 }

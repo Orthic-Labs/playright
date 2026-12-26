@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, Url, ViewHooks, ViewSpec, ViewsConfig,
+    store_id, ContentViews, CreateOptions, OriginPolicy, ProfileSlot, Rect, Url, ViewHooks,
+    ViewSpec, ViewsConfig,
 };
 
 const PAGE: &str = include_str!("service_page.html");
@@ -62,6 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
     let (sender, reports) = std::sync::mpsc::channel();
+    let (blocked_tx, blocked_rx) = std::sync::mpsc::channel::<String>();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             if let Err(error) = answer(stream, &sender) {
@@ -89,15 +91,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     popup_prefix: "popup-".into(),
                     max_popups: 3,
                 },
-                ViewHooks::default(),
+                ViewHooks {
+                    on_off_list: Arc::new(move |_key, url, _closed| {
+                        if blocked_tx.send(url.to_string()).is_err() {
+                            eprintln!("blocked after the end");
+                        }
+                    }),
+                    ..ViewHooks::default()
+                },
             );
-            if !bare {
-                playright::main_guard::hold_first_page(views.label("a"));
-            }
-            views.create(
+            let target = Url::parse(&format!("http://127.0.0.1:{port}/first"))?;
+            let opts = CreateOptions {
+                strip_host_scripts: !bare,
+                hide_until_loaded: false,
+                progressive_reveal: None,
+            };
+            views.create_with(
                 ViewSpec {
                     key: "a".into(),
-                    url: Url::parse(&format!("http://127.0.0.1:{port}/first"))?,
+                    url: target,
                     profile: ProfileSlot {
                         data_dir: profile,
                         store_id: store_id("service-page-test"),
@@ -114,6 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     width: 800.0,
                     height: 600.0,
                 },
+                opts,
             )?;
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -124,6 +137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Err(_) => break,
                     }
                 }
+                let blocked_url = blocked_rx.recv_timeout(Duration::from_secs(5)).ok();
                 drop(views);
                 let mut failed = 0;
                 for page in PAGES {
@@ -139,6 +153,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     failed += i32::from(!clean);
                     println!("REPORT {}", report.unwrap_or(&serde_json::Value::Null));
                 }
+                let off_list_blocked = blocked_url
+                    .as_deref()
+                    .is_some_and(|u| u.contains("/off-list"));
+                println!(
+                    "{} off-list navigation blocked ({:?})",
+                    if off_list_blocked { "pass" } else { "FAIL" },
+                    blocked_url
+                );
+                failed += i32::from(!off_list_blocked);
                 handle.exit(failed);
             });
             Ok(())

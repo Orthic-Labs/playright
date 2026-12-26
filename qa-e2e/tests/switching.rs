@@ -9,7 +9,8 @@ use rightkit_qa::harness::Scenario;
 
 const FIRST: &str = "youtube";
 /// Each is pressed while the one before it is showing. The names are the registry's.
-const THEN: [&str; 6] = [
+const THEN: [&str; 7] = [
+    "YouTube Music",
     "SoundCloud",
     "YouTube",
     "Prime Video",

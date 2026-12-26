@@ -3,7 +3,7 @@
 //! command string from the page.
 
 use rightkit_content_views::Rect;
-use rightkit_media_services::{HubState, Opened, ServiceInfo};
+use rightkit_media_services::{HubState, NavigationPolicy, Opened, ServiceInfo};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
@@ -254,6 +254,17 @@ pub fn stream_consent_status(player: State<'_, Player>) -> bool {
 #[tauri::command]
 pub fn open_blocked(app: AppHandle, services: State<'_, Services>) -> Result<(), String> {
     services.open_blocked(&app)
+}
+
+/// Current navigation policy for this run (`enforce` by default; `log` may be chosen per-run for service qualification).
+#[tauri::command(async)]
+pub fn navigation_policy(services: State<'_, Services>) -> NavigationPolicy {
+    services.navigation_policy()
+}
+
+#[tauri::command(async)]
+pub fn set_navigation_policy(services: State<'_, Services>, enforce: bool) -> NavigationPolicy {
+    services.set_navigation_policy(enforce)
 }
 
 /// The pointer in the window, where the page cannot tell by itself (see `window.rs`).

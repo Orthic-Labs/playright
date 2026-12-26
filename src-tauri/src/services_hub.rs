@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use rightkit_content_views::{
-    store_id, Color, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewBackground, ViewHooks,
-    ViewSpec, ViewsConfig,
+    store_id, Color, ContentViews, CreateOptions, OriginPolicy, ProfileSlot, Rect, ViewBackground,
+    ViewHooks, ViewSpec, ViewsConfig,
 };
 use rightkit_media_services::{
     recordable, Backend, Background, Hub, HubState, NavigationPolicy, Opened, Registry, Service,
@@ -27,7 +27,7 @@ use crate::{locked, note};
 
 pub const MAIN: &str = "main";
 /// Labels of the service pages. No capability names it, so a page gets no command.
-const VIEW_PREFIX: &str = "svc-";
+pub(crate) const VIEW_PREFIX: &str = "svc-";
 /// Under a page until it paints: the colours of the app's own page area (`--color-bg`), by the scheme the page is told.
 pub const BACKGROUND: ViewBackground = ViewBackground {
     light: Color(0xff, 0xff, 0xff, 0xff),
@@ -36,7 +36,16 @@ pub const BACKGROUND: ViewBackground = ViewBackground {
 pub const STATE_EVENT: &str = "service-states";
 /// A page outside the service's allow-list was refused.
 const BLOCKED_EVENT: &str = "service-blocked";
+/// A service page started or finished loading, for the unoccluded title-bar progress indicator.
+const LOADING_EVENT: &str = "service-loading";
+/// A service page's video entered or left HTML5 fullscreen; the host hides its title bar and enters OS fullscreen.
+const FULLSCREEN_EVENT: &str = "service-fullscreen";
 const SERVICES_JSON: &str = include_str!("../resources/services.json");
+/// How often OS memory pressure is checked while at least one warm view exists (0 wakeups when none exist).
+const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(15);
+/// macOS WKWebView has no script-freeze API, so cap warm views tighter there until unified-RAM footprint allows more.
+#[cfg(not(windows))]
+const MAC_MAX_WARM: usize = 3;
 
 /// The registry this app ships. Invalid configuration is a startup failure, which is the right time.
 pub fn registry() -> Result<Registry, String> {
@@ -53,7 +62,10 @@ pub struct Services {
     rect: Mutex<Option<Rect>>,
     /// An app overlay (menu, dialog) is open over the content area: the service view is hidden.
     overlay: AtomicBool,
+    /// Active service page currently has an HTML5 fullscreen element.
+    fullscreen: AtomicBool,
     wake: Notify,
+    wake_mem: Notify,
     profiles_dir: PathBuf,
     last_urls_file: PathBuf,
     /// Host names only, never a path or a query: sign-in addresses carry secrets.
@@ -98,8 +110,15 @@ impl ServiceHost for Host<'_> {
             popup_title: format!("{} sign-in", svc.name),
             background: Some(BACKGROUND),
         };
-        crate::main_guard::hold_first_page(self.views.label(&svc.id));
-        self.views.create(spec, self.rect)
+        self.views.create_with(
+            spec,
+            self.rect,
+            CreateOptions {
+                strip_host_scripts: true,
+                hide_until_loaded: true,
+                progressive_reveal: None,
+            },
+        )
     }
     fn exists(&self, svc: &Service) -> bool {
         self.views.exists(&svc.id)
@@ -187,6 +206,8 @@ impl Services {
         let off_list_file = data_root.join("shell").join("off-list-hosts.json");
         let registry = registry()?;
         let mut hub = Hub::new(registry);
+        #[cfg(not(windows))]
+        hub.set_limits(None, Some(MAC_MAX_WARM));
         if let Ok(text) = std::fs::read_to_string(&off_list_file) {
             if let Ok(seen) = serde_json::from_str(&text) {
                 hub.restore_off_list(seen);
@@ -205,6 +226,8 @@ impl Services {
         let off_app = app.clone();
         let title_app = app.clone();
         let gone_app = app.clone();
+        let fs_app = app.clone();
+        let loading_app = app.clone();
         let hooks = ViewHooks {
             // Both hooks run on the main thread, so the model is only touched from a task (see `hub`).
             on_off_list: Arc::new(move |key, url, closed| {
@@ -213,7 +236,7 @@ impl Services {
                     let services = app.state::<Services>();
                     let (fresh, refused) = {
                         let mut hub = locked(&services.hub);
-                        let policy = hub.registry().defaults.navigation_policy;
+                        let policy = hub.navigation_policy();
                         (
                             hub.note_off_list(&key, &url),
                             policy == NavigationPolicy::Enforce,
@@ -251,6 +274,12 @@ impl Services {
                 locked(&services.hub).view_gone(key);
                 services.emit(&gone_app);
             }),
+            on_fullscreen: Arc::new(move |key, full| {
+                Services::set_service_fullscreen(&fs_app, key, full);
+            }),
+            on_loading: Arc::new(move |key, loading| {
+                Services::emit_loading(&loading_app, key, loading);
+            }),
         };
         let user_agent = user_agent(&hub);
         Ok(Self {
@@ -270,7 +299,9 @@ impl Services {
             ),
             rect: Mutex::new(None),
             overlay: AtomicBool::new(false),
+            fullscreen: AtomicBool::new(false),
             wake: Notify::new(),
+            wake_mem: Notify::new(),
             profiles_dir,
             last_urls_file,
             off_list_file,
@@ -315,6 +346,58 @@ impl Services {
         Ok(rect.clamped(w, h))
     }
 
+    pub fn navigation_policy(&self) -> NavigationPolicy {
+        locked(&self.hub).navigation_policy()
+    }
+
+    /// Per-run override for qualifying a new service (`log` records off-list hosts without blocking). Never persisted.
+    pub fn set_navigation_policy(&self, enforce: bool) -> NavigationPolicy {
+        let next = if enforce {
+            NavigationPolicy::Enforce
+        } else {
+            NavigationPolicy::Log
+        };
+        locked(&self.hub).set_navigation_policy_override(Some(next))
+    }
+
+    /// Emit whether a service page is currently loading, for the unoccluded title-bar progress bar.
+    pub fn emit_loading(app: &AppHandle, id: &str, loading: bool) {
+        note(
+            "emit service loading",
+            app.emit_to(MAIN, LOADING_EVENT, json!({ "id": id, "loading": loading })),
+        );
+    }
+
+    /// Sync an embedded service page's HTML5 fullscreen element with the host window and title bar.
+    pub fn set_service_fullscreen(app: &AppHandle, id: &str, full: bool) {
+        let app = app.clone();
+        let id = id.to_owned();
+        tauri::async_runtime::spawn(async move {
+            let Some(services) = app.try_state::<Services>() else {
+                return;
+            };
+            if full && locked(&services.hub).active() != Some(id.as_str()) {
+                return;
+            }
+            services.apply_fullscreen(&app, full);
+        });
+    }
+
+    fn apply_fullscreen(&self, app: &AppHandle, full: bool) {
+        if self.fullscreen.swap(full, Ordering::SeqCst) == full && !full {
+            return;
+        }
+        if let Some(window) = app.get_window(MAIN) {
+            if full || window.is_fullscreen().unwrap_or(false) {
+                note("toggle service fullscreen", window.set_fullscreen(full));
+            }
+        }
+        note(
+            "emit service fullscreen",
+            app.emit_to(MAIN, FULLSCREEN_EVENT, full),
+        );
+    }
+
     /// Run one model operation with the adapter. Callers hold `ops`.
     fn with_host<T>(
         &self,
@@ -324,7 +407,7 @@ impl Services {
         let rect = self.rect()?;
         let player = app.try_state::<Player>();
         let mut hub = locked(&self.hub);
-        let policy = hub.registry().defaults.navigation_policy;
+        let policy = hub.navigation_policy();
         let mut host = Host {
             views: &self.views,
             rect,
@@ -338,6 +421,7 @@ impl Services {
 
     fn settle(&self, app: &AppHandle) {
         self.wake.notify_one();
+        self.wake_mem.notify_one();
         self.persist_places();
         self.emit(app);
     }
@@ -385,6 +469,9 @@ impl Services {
             return Ok(Opened::External);
         }
         let _op = self.ops.lock().await;
+        if locked(&self.hub).active() != Some(id) {
+            self.apply_fullscreen(app, false);
+        }
         self.overlay.store(false, Ordering::SeqCst);
         let now = Instant::now();
         let result = self.with_host(app, |hub, host| hub.open(host, id, target, now))?;
@@ -394,6 +481,7 @@ impl Services {
 
     pub async fn show_home(&self, app: &AppHandle) -> Result<(), String> {
         let _op = self.ops.lock().await;
+        self.apply_fullscreen(app, false);
         let now = Instant::now();
         self.with_host(app, |hub, host| hub.show_home(host, now))?;
         self.settle(app);
@@ -402,6 +490,9 @@ impl Services {
 
     pub async fn close(&self, app: &AppHandle, id: &str) -> Result<(), String> {
         let _op = self.ops.lock().await;
+        if locked(&self.hub).active() == Some(id) {
+            self.apply_fullscreen(app, false);
+        }
         let now = Instant::now();
         let result = self.with_host(app, |hub, host| hub.close(host, id, now))?;
         self.settle(app);
@@ -411,11 +502,12 @@ impl Services {
     /// Native playback asks for the foreground: every service view is closed first.
     pub async fn grant_native(&self, app: &AppHandle) -> Result<(), String> {
         let _op = self.ops.lock().await;
+        self.apply_fullscreen(app, false);
         let now = Instant::now();
         let rect = self.rect()?;
         let result = {
             let mut hub = locked(&self.hub);
-            let policy = hub.registry().defaults.navigation_policy;
+            let policy = hub.navigation_policy();
             let mut host = Host {
                 views: &self.views,
                 rect,
@@ -624,6 +716,41 @@ impl Services {
             }
         });
     }
+
+    /// Memory-pressure loop: sleeps with zero wakeups while no warm service views exist; when warm views are
+    /// parked and the OS reports low memory, releases the oldest non-busy parked view first.
+    pub fn start_memory_watch(app: AppHandle) {
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let services = app.state::<Services>();
+                let has_warm = locked(&services.hub)
+                    .snapshot(Instant::now())
+                    .services
+                    .iter()
+                    .any(|s| s.status == rightkit_media_services::Status::Warm);
+                if !has_warm {
+                    services.wake_mem.notified().await;
+                    continue;
+                }
+                let woke = tokio::time::timeout(MEMORY_POLL, services.wake_mem.notified()).await;
+                if woke.is_ok() {
+                    continue;
+                }
+                if !rightkit_sysmem::is_memory_low() {
+                    continue;
+                }
+                let _op = services.ops.lock().await;
+                let now = Instant::now();
+                let released = services
+                    .with_host(&app, |hub, host| hub.release_oldest(host, now))
+                    .unwrap_or(false);
+                if released {
+                    services.persist_places();
+                    services.emit(&app);
+                }
+            }
+        });
+    }
 }
 
 /// A title page was shown: record it as "opened" (never "watched"), stripped, in the engine.
@@ -705,5 +832,26 @@ mod tests {
         }
         let ad = Url::parse("https://pixel.tapad.com/").unwrap();
         assert!(!registry.get("netflix").unwrap().allows(&ad));
+    }
+
+    // rk-test: pure
+    #[test]
+    fn audio_services_keep_playing_on_home_and_warm_cap_is_six() {
+        let registry = registry().unwrap();
+        assert_eq!(registry.defaults.max_warm, Some(6));
+        for id in ["youtube-music", "soundcloud"] {
+            assert_eq!(
+                registry.get(id).unwrap().background,
+                Background::KeepPlaying,
+                "{id}"
+            );
+        }
+        for id in ["netflix", "prime", "hotstar", "appletv", "youtube"] {
+            assert_eq!(
+                registry.get(id).unwrap().background,
+                Background::PauseThenClose,
+                "{id}"
+            );
+        }
     }
 }

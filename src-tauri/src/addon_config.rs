@@ -5,13 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use rightkit_content_views::{
-    store_id, ContentViews, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec, ViewsConfig,
+    store_id, ContentViews, CreateOptions, OriginPolicy, ProfileSlot, Rect, ViewHooks, ViewSpec,
+    ViewsConfig,
 };
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Wry};
 use url::Url;
 
-use crate::main_guard::hold_first_page;
 use crate::services_hub::MAIN;
 use crate::{locked, note};
 
@@ -95,8 +95,7 @@ impl AddonConfig {
         let url = page_of(address)?;
         self.close()?;
         *locked(&self.host) = url.host_str().map(str::to_owned);
-        hold_first_page(self.views.label(KEY));
-        self.views.create(
+        self.views.create_with(
             ViewSpec {
                 key: KEY.into(),
                 url,
@@ -111,6 +110,11 @@ impl AddonConfig {
                 background: Some(crate::services_hub::BACKGROUND),
             },
             rect,
+            CreateOptions {
+                strip_host_scripts: true,
+                hide_until_loaded: false,
+                progressive_reveal: None,
+            },
         )
     }
 

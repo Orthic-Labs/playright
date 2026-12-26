@@ -1,6 +1,6 @@
 [package]
 name = "playright-engine"
-version = "0.1.7"
+version = "0.1.9"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
@@ -16,7 +16,7 @@ default = []
 [dependencies]
 playright-protocol = { path = "../protocol" }
 # Serves the rightkit-job-queue contract: one command table for the sidecar and the CLI (M3, M4).
-rightkit-job-queue = { version = "=0.6.6", default-features = false, features = ["contract"] }
+rightkit-job-queue = { version = "=0.6.7", default-features = false, features = ["contract"] }
 # The engine is a process boundary: it installs its own crash hook (M16).
 rightkit-crash = { version = "=0.4.7", default-features = false }
 # Owners the job store and the serve contract reach through rightkit-job-queue, declared here so the mandatory set sees them:
@@ -31,7 +31,7 @@ rightkit-credentials = "=0.5.18"
 rightkit-media-library = "=0.1.0"
 # G5: the neutral parts of an add-on client. The protocol itself is stremio-core, which has no crates.io release (plan/docs/05
 # section 6, point 2): consumed from git at a pinned commit.
-rightkit-stremio = "=0.1.0"
+rightkit-stremio = "=0.1.1"
 stremio-core = { git = "https://github.com/Stremio/stremio-core", rev = "59be1830c26bb8a14ea11177a0a97930a2f44095" }
 http = "1"
 url = "2"
