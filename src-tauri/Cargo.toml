@@ -42,7 +42,7 @@ rightkit-device = { version = "=0.5.4", features = ["credentials"] }
 rightkit-credentials = "=0.5.18"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
 rightkit-job-queue = { version = "=0.6.6", default-features = false, features = ["supervisor"] }
-rightkit-child-process = "=0.5.20"
+rightkit-child-process = "=0.5.21"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through playright-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.12"
 rightkit-fs = { version = "=0.5.6", features = ["fs"] }
@@ -55,7 +55,7 @@ rightkit-app-settings = { version = "=0.4.7", default-features = false }
 # M12/M13 licence: the native licence client (`client`), disabled until the app registers its appKey, host and key.
 rightkit-license = { version = "=0.3.7", default-features = false, features = ["client"] }
 # M17 HTTP: the app's first-party client, pinned to the licence host.
-rightkit-http = { version = "=0.4.3", default-features = false }
+rightkit-http = { version = "=0.4.4", default-features = false }
 # M20 control: one control service in every build (ADR-0005). The public door answers `health`; the QA owner door opens
 # only on a computer holding an owner pass.
 rightkit-control = "=0.6.13"
@@ -65,7 +65,7 @@ rightkit-media-services = "=0.3.0"
 rightkit-content-views = "=0.1.0"
 rightkit-mpv = "=0.1.0"
 win-surface = { path = "../crates/win-surface" }
-rightkit-stream-server = { path = "../kit/stream-server" }
+rightkit-stream-server = "=0.1.0"
 rightkit-now-playing = "=0.1.0"
 rightkit-power = "=0.2.0"
 rightkit-hotkeys = "=0.1.9"

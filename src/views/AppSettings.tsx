@@ -7,7 +7,7 @@ import { setPref, usePref } from "../lib/services";
 import { Button, Notice } from "../components/ui";
 
 export default function AppSettings(props: { services: ServiceInfo[]; hidden: string[]; onShow: (id: string, show: boolean) => Promise<void> }) {
-  const [account, setAccount] = useState<{ signedIn: boolean; email?: string } | null>(null);
+  const [account, setAccount] = useState<{ signedIn: boolean; email?: string; sessionOnly?: boolean } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tmdb, setTmdb] = useState<{ configured: boolean; available?: boolean } | null>(null);
@@ -81,7 +81,7 @@ export default function AppSettings(props: { services: ServiceInfo[]; hidden: st
         <h2>Stremio account</h2>
         {account?.signedIn ? (
           <div className="pr-inline-form">
-            <span>Signed in as {account.email}</span>
+            <span>Signed in as {account.email}{account.sessionOnly && ". This computer could not save the sign-in, so it ends when Stream closes."}</span>
             <Button onClick={() => run(async () => setAccount(await api.logout()), "Signed out.")}>Sign out</Button>
           </div>
         ) : (

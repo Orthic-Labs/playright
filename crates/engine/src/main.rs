@@ -21,9 +21,12 @@ use rightkit_job_queue::{
     run_cli, serve, CommandSet, Dispatcher, Job, JobCommands, JobControl, JobHandler, JobLocks,
     JobStore, Runner, Sink, CONTRACT_VERSION,
 };
+mod stremio;
+mod stremio_env;
+
 use rightkit_media_library::{Config as LibraryConfig, Library, LibraryError, Limits};
-use rightkit_stremio::{Stremio, StremioConfig, StremioError};
 use serde_json::{json, Value};
+use stremio::{Stremio, StremioConfig, StremioError};
 
 const USAGE: &str = "usage: playright-engine [--stdio] | contract [--json] | doctor | <command words> [--input <json>] | job submit --input <json> [--wait] | --version\n  e.g. playright-engine catalogs home; playright-engine search unified --input '{\"query\":\"dune\",\"requestId\":\"1\"}'";
 
@@ -238,7 +241,7 @@ impl JobHandler for DomainJobs {
     }
 }
 
-/// Synchronous domain commands: the Stremio engine (rightkit-stremio) and the hub domain (rightkit-media-library).
+/// Synchronous domain commands: the Stremio engine and the hub domain (rightkit-media-library).
 struct DomainCommands {
     stremio: Stremio,
     library: Library,
@@ -482,17 +485,21 @@ fn library_config() -> LibraryConfig {
 
 /// The Stremio engine and the hub library, under the app data root. Opening touches no network.
 fn domain(data: &Path) -> Result<DomainCommands, String> {
+    // The TMDB key and the Stremio account's key live in the OS credential store (M11). Without a usable store TMDB is
+    // unavailable and a Stremio sign-in lasts only this run.
+    let credentials = || {
+        rightkit_credentials::Namespace::new(CREDENTIAL_NAMESPACE)
+            .ok()
+            .map(|ns| rightkit_credentials::Store::open(rightkit_credentials::Config::new(ns)))
+    };
     let stremio = Stremio::open(StremioConfig {
         data_dir: data.join("stremio"),
         user_agent: user_agent(),
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
+        credentials: credentials(),
     })
     .map_err(|e| e.to_string())?;
-    // The TMDB key lives in the OS credential store (M11). Without a usable store TMDB is simply unavailable.
-    let credentials = rightkit_credentials::Namespace::new(CREDENTIAL_NAMESPACE)
-        .ok()
-        .map(|ns| rightkit_credentials::Store::open(rightkit_credentials::Config::new(ns)));
-    let library = Library::open(&data.join("library.db"), credentials, library_config())
+    let library = Library::open(&data.join("library.db"), credentials(), library_config())
         .map_err(|e| e.to_string())?;
     Ok(DomainCommands { stremio, library })
 }

@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rightkit_mpv::{find_mpv, Control, Mpv, MpvConfig, PlayerState, Source, Status};
-use rightkit_stream_server::{Lease, StreamServer};
+use rightkit_stream_server::{ClientLimits, Lease, StreamServer};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
@@ -21,6 +21,12 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::services_hub::{Services, MAIN};
 use crate::{locked, note};
 
+/// The stream server stops after ten minutes with nothing to serve. A quiet swarm can take minutes to answer: the server gives
+/// up at 180 seconds, and this waits a little longer.
+const STREAM_LIMITS: ClientLimits = ClientLimits {
+    idle_stop: Duration::from_secs(10 * 60),
+    open_timeout: Duration::from_secs(200),
+};
 pub const PLAYER_EVENT: &str = "player-state";
 /// Progress is checkpointed at pause, seek, stop and at most this often while playing.
 const CHECKPOINT: Duration = Duration::from_secs(15);
@@ -146,7 +152,11 @@ impl Player {
         Self {
             app: app.clone(),
             active: Mutex::new(None),
-            streams: Arc::new(StreamServer::new(sidecar("playright-stream-server"), cache)),
+            streams: Arc::new(StreamServer::new(
+                sidecar("playright-stream-server"),
+                cache,
+                STREAM_LIMITS,
+            )),
             video_rect: Mutex::new(None),
             files: Mutex::new(HashMap::new()),
             consent_file,
@@ -667,7 +677,7 @@ done
         .unwrap();
         std::fs::set_permissions(&sidecar, std::fs::Permissions::from_mode(0o700)).unwrap();
 
-        let streams = StreamServer::new(sidecar, dir.join("cache"));
+        let streams = StreamServer::new(sidecar, dir.join("cache"), STREAM_LIMITS);
         let lease = streams.lease(&"b".repeat(40), None, &[]).unwrap();
 
         assert_eq!(started_or_revoked(&streams, Some(&lease), Ok(7)), Ok(7));

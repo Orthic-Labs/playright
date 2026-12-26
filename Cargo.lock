@@ -4211,6 +4211,9 @@ dependencies = [
 name = "playright-engine"
 version = "0.1.3"
 dependencies = [
+ "chrono",
+ "futures",
+ "http",
  "playright-protocol",
  "rightkit-agent-tools",
  "rightkit-crash",
@@ -4220,7 +4223,10 @@ dependencies = [
  "rightkit-media-library",
  "rightkit-sidecar",
  "rightkit-stremio",
+ "serde",
  "serde_json",
+ "stremio-core",
+ "url",
 ]
 
 [[package]]
@@ -4828,9 +4834,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.20"
+version = "0.5.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8abe41c223144c54f9c9d3fdad03ef311f08af5985fb5a70c3f404efec829b4c"
+checksum = "ca3a18917073032756e44fb3f19ac889067e5670f09e746b39260aef099024c6"
 dependencies = [
  "libc",
  "windows 0.62.2",
@@ -5029,9 +5035,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fae7a68bd9713732236ea7360d54e15f6ad92d95a82977be70029bbdcac96c0"
+checksum = "c0a1e52305b380db7116cdc5dcf7dfb8b09d5c803f89c51997762e38aeecaf63"
 dependencies = [
  "bytes",
  "futures-util",
@@ -5043,6 +5049,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "ureq",
+ "url",
  "webpki-roots",
 ]
 
@@ -5213,9 +5220,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-sidecar"
-version = "0.3.4"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "700a09f22a4eca98f87122f03809a5bece3bb9edc3efca1581c86e30d458dd84"
+checksum = "3cca6fd57d2a4f36a32003037c9f606fa6a050cd6573ff6470b45ea5595dcdbf"
 dependencies = [
  "libc",
  "serde",
@@ -5233,25 +5240,27 @@ checksum = "a89cb7e26cf1873849ee7bd672f2b04fa8dfea016d29255f8da00851cb9d7841"
 [[package]]
 name = "rightkit-stream-server"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "550a1fef41ac3abcf16cca8470762fdb61b06020d792ce7986460d900d5d97ac"
 dependencies = [
  "rightkit-child-process",
- "serde",
+ "rightkit-sidecar",
  "serde_json",
 ]
 
 [[package]]
 name = "rightkit-stremio"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8499fe8a4f3ec62bd32e20f9ee6d988b897ba14c464f8eff2cf821add09974be"
 dependencies = [
- "chrono",
- "futures",
- "getrandom 0.3.4",
  "http",
+ "rightkit-credentials",
+ "rightkit-crypto",
  "rightkit-fs",
  "rightkit-http",
  "serde",
  "serde_json",
- "stremio-core",
  "url",
 ]
 

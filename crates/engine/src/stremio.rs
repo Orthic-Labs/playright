@@ -1,24 +1,29 @@
-//! Stremio add-on engine for RightKit apps.
+//! The Stremio add-on engine.
 //!
-//! stremio-core is the engine: its add-on transport, protocol types and API requests are used as they are, on an
-//! [`env::DesktopEnv`] whose HTTP goes through `rightkit-http`. This crate adds what an app needs around it: the
-//! installed add-on collection (persisted, Cinemeta by default), catalogue rows, meta, stream lists as opaque
-//! candidates, the Stremio account (sign-in, add-on collection and library sync), and stremio-core's own memory of the
-//! stream last played per title (`StreamsBucket`) and of the episode that follows (`MetaItem::next_video`).
+//! stremio-core speaks the protocol: its add-on transport, types and API requests are used as they are, on an
+//! [`DesktopEnv`]. `rightkit-stremio` brings what is not Stremio's own: bounded requests, which addresses may be
+//! installed, opaque stream candidates and the account's key in the OS credential store. This module joins the two: the
+//! installed add-on collection (persisted, Cinemeta by default), catalogue rows, meta, streams, the account and its
+//! library, and stremio-core's own memory of the stream last played per title (`StreamsBucket`) and of the episode that
+//! follows (`MetaItem::next_video`).
 //!
-//! Every call is blocking and meant for an engine worker thread. Add-ons are untrusted: HTTPS only, public addresses
-//! only, bounded bodies. One failing add-on never fails a whole call; its row carries an `error`.
+//! Every call is blocking and meant for an engine worker thread. Add-ons are untrusted. One failing add-on never fails a
+//! whole call; its row carries an `error`.
 //!
-//! The JSON this crate returns is camelCase and stable; the app renders it and never calls an add-on itself.
-
-pub mod env;
-mod map;
+//! The JSON returned is camelCase and stable; the UI renders it and never calls an add-on itself.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use futures::executor::block_on;
+use rightkit_credentials::Store;
+pub use rightkit_stremio::StremioError;
+use rightkit_stremio::{
+    adoptable, classify_stream, inspect_addon, merge_by_id, merge_episodes, meta as meta_view,
+    parse_transport_url, preview, resolve, run_bounded, shown, Account, AccountKeeper, Candidate,
+    Candidates, Result,
+};
 use serde_json::{json, Value};
 use stremio_core::addon_transport::{AddonHTTPTransport, AddonTransport};
 use stremio_core::constants::{CINEMETA_URL, STREAMS_STORAGE_KEY};
@@ -30,88 +35,59 @@ use stremio_core::types::api::{
     fetch_api, APIRequest, APIResult, AuthRequest, AuthResponse, CollectionResponse,
     DatastoreCommand, DatastoreRequest, LibraryItemsResponse,
 };
+use stremio_core::types::library::LibraryItem;
 use stremio_core::types::profile::AuthKey;
 use stremio_core::types::resource::{MetaItem, Stream};
 use stremio_core::types::streams::{StreamsBucket, StreamsItem, StreamsItemKey};
 use url::Url;
 
-use env::DesktopEnv;
-pub use map::{classify_stream, Candidate};
+use crate::stremio_env::{self as env, DesktopEnv};
 
 /// Catalogue requests run at most this many at once.
-pub const MAX_CONCURRENT: usize = 4;
+const MAX_CONCURRENT: usize = 4;
 /// Items kept per home row.
-pub const ROW_ITEMS: usize = 40;
+const ROW_ITEMS: usize = 40;
 
 /// Series asked about in one episodes request.
 const EPISODE_IDS: usize = 100;
+/// Episodes kept per series in one answer.
+const EPISODES_KEPT: usize = 5_000;
+/// Add-ons taken over from an account.
+const ADDONS_ADOPTED: usize = 200;
+/// Listed streams held before the older lists are dropped.
+const CANDIDATES_KEPT: usize = 5_000;
+/// A name an add-on gives itself is cut to this.
+const NAME_CHARS: usize = 100;
 
 const ADDONS_KEY: &str = "installed_addons";
 const ACCOUNT_KEY: &str = "account";
+/// The account's item in the OS credential store.
+const ACCOUNT_SLOT: &str = "stremio-account";
 const LIBRARY_KEY: &str = "library_items";
 /// Streams remembered per title; the oldest are dropped past this many.
 const STREAMS_KEPT: usize = 2_000;
 
-/// A typed failure: a stable code for the app and a message for logs.
-#[derive(Debug, Clone)]
-pub struct StremioError {
-    pub code: &'static str,
-    pub message: String,
+fn request_failed(e: EnvError) -> StremioError {
+    StremioError::new("addon_request_failed", e.message())
 }
-
-impl StremioError {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: message.into(),
-        }
-    }
-}
-
-impl std::fmt::Display for StremioError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.code, self.message)
-    }
-}
-
-impl std::error::Error for StremioError {}
-
-impl From<EnvError> for StremioError {
-    fn from(e: EnvError) -> Self {
-        StremioError::new("addon_request_failed", e.message())
-    }
-}
-
-pub type Result<T> = std::result::Result<T, StremioError>;
 
 pub struct StremioConfig {
     /// Private directory for the add-on collection, the account record and stremio-core's storage.
     pub data_dir: PathBuf,
     pub user_agent: String,
     pub app_version: String,
-}
-
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-struct Account {
-    auth_key: String,
-    email: String,
-}
-
-/// A listed stream: what it plays, the add-on's own stream record and the add-on that listed it.
-struct Listed {
-    candidate: Candidate,
-    raw: Value,
-    addon_url: Url,
+    /// The OS credential store. Without one a sign-in lasts only this run.
+    pub credentials: Option<Store>,
 }
 
 /// The engine. One per process.
 pub struct Stremio {
     addons: Mutex<Vec<Descriptor>>,
-    candidates: Mutex<HashMap<String, Listed>>,
+    candidates: Mutex<Candidates>,
     /// Meta fetched this run, by meta id, with the add-on that served it: stremio-core's last-stream and next-video
     /// rules read the video list.
     metas: Mutex<HashMap<String, (MetaItem, Url)>>,
-    account: Mutex<Option<Account>>,
+    account: AccountKeeper,
 }
 
 fn store_get<T: serde::de::DeserializeOwned + 'static>(key: &str) -> Result<Option<T>> {
@@ -128,59 +104,88 @@ fn transport(url: &Url) -> AddonHTTPTransport<DesktopEnv> {
     AddonHTTPTransport::<DesktopEnv>::new(url.clone())
 }
 
-/// Validate an add-on URL from the user: https and ending in `/manifest.json`.
-pub fn parse_transport_url(raw: &str) -> Result<Url> {
-    let raw = raw.trim();
-    // stremio:// links are the same add-on over https.
-    let normalised = raw
-        .strip_prefix("stremio://")
-        .map(|rest| format!("https://{rest}"));
-    let url = Url::parse(normalised.as_deref().unwrap_or(raw))
-        .map_err(|e| StremioError::new("invalid_addon_url", e.to_string()))?;
-    if url.scheme() != "https" {
-        return Err(StremioError::new(
-            "invalid_addon_url",
-            "add-on URLs must use https",
-        ));
-    }
-    if !url.path().ends_with("/manifest.json") {
-        return Err(StremioError::new(
-            "invalid_addon_url",
-            "add-on URLs end in /manifest.json",
-        ));
-    }
-    if url.username() != "" || url.password().is_some() {
-        return Err(StremioError::new(
-            "invalid_addon_url",
-            "add-on URLs carry no user info",
-        ));
-    }
-    Ok(url)
+fn json_of<T: serde::Serialize>(item: &T) -> Value {
+    serde_json::to_value(item).unwrap_or(Value::Null)
 }
 
-/// Run `jobs` with at most [`MAX_CONCURRENT`] at once, keeping order.
-fn run_bounded<T: Send, R: Send>(jobs: Vec<T>, work: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let mut out = Vec::with_capacity(jobs.len());
-    let mut jobs = jobs.into_iter().peekable();
-    while jobs.peek().is_some() {
-        let batch: Vec<T> = jobs.by_ref().take(MAX_CONCURRENT).collect();
-        let results: Vec<R> = std::thread::scope(|scope| {
-            let handles: Vec<_> = batch
-                .into_iter()
-                .map(|job| scope.spawn(|| work(job)))
+fn addon_view(d: &Descriptor) -> Value {
+    let catalogs: Vec<Value> = d
+        .manifest
+        .catalogs
+        .iter()
+        .map(|c| {
+            let required: Vec<String> = c
+                .extra
+                .iter()
+                .filter(|p| p.is_required)
+                .map(|p| p.name.clone())
                 .collect();
-            handles
-                .into_iter()
-                // A panicking worker is a bug in the engine, not an add-on answer: it propagates as before.
-                .map(|h| match h.join() {
-                    Ok(result) => result,
-                    Err(panic) => std::panic::resume_unwind(panic),
-                })
-                .collect()
-        });
-        out.extend(results);
+            let genres = c
+                .extra
+                .iter()
+                .find(|p| p.name == "genre")
+                .map(|p| p.options.clone());
+            json!({
+                "type": c.r#type,
+                "id": c.id,
+                "name": c.name.as_deref().unwrap_or(&c.id),
+                "extraRequired": required,
+                "genres": genres.unwrap_or_default(),
+                "pages": c.extra.iter().any(|p| p.name == "skip"),
+            })
+        })
+        .collect();
+    let resources = json_of(&d.manifest.resources);
+    let streams = resources.as_array().is_some_and(|all| {
+        all.iter()
+            .any(|r| r.as_str().or_else(|| r["name"].as_str()) == Some("stream"))
+    });
+    json!({
+        "streams": streams,
+        "transportUrl": d.transport_url.as_str(),
+        "id": d.manifest.id,
+        "name": shown(&d.manifest.name, NAME_CHARS),
+        "version": d.manifest.version.to_string(),
+        "description": d.manifest.description.as_deref().map(|text| shown(text, 1000)),
+        "logo": d.manifest.logo.as_ref().map(|u| u.as_str()),
+        "types": d.manifest.types,
+        "catalogs": catalogs,
+        "official": d.flags.official,
+        "protected": d.flags.protected,
+        "configurable": d.manifest.behavior_hints.configurable,
+    })
+}
+
+fn library_view(item: &LibraryItem) -> Value {
+    json!({
+        "id": item.id,
+        "type": item.r#type,
+        "name": item.name,
+        "poster": item.poster.as_ref().map(|u| u.as_str()),
+        "lastWatched": item.state.last_watched.map(|t| t.to_rfc3339()),
+        "timeOffsetSec": item.state.time_offset / 1000,
+        "durationSec": item.state.duration / 1000,
+        "videoId": item.state.video_id,
+    })
+}
+
+/// Why a listed stream is not played, in words for the person (the codes are `rightkit_stremio::Candidate`'s).
+fn in_words(reason: &str) -> &'static str {
+    match reason {
+        "private_network" => "links to private networks are not played",
+        "unsupported_scheme" => "this kind of link is not played",
+        "invalid_link" => "the stream link is not valid",
+        "invalid_hash" => "the torrent hash is not valid",
+        "invalid_youtube_id" => "the YouTube id is not valid",
+        "external_not_https" => "only https pages open in the browser",
+        "rar" => "RAR archives are not supported",
+        "zip" => "ZIP archives are not supported",
+        "7zip" => "7-Zip archives are not supported",
+        "tar" => "tar archives are not supported",
+        "usenet" => "Usenet (NZB) streams are not supported",
+        "web_player" => "embedded web players are not supported",
+        _ => "this kind of stream is not supported",
     }
-    out
 }
 
 /// Whether a listed stream is the remembered one: `Some(true)` for the same stream, `Some(false)` for the same add-on's
@@ -202,26 +207,37 @@ fn remembered_match(item: &StreamsItem, addon_url: &Url, raw: &Value) -> Result<
     )
 }
 
-fn random_id() -> Result<String> {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes)
-        .map_err(|e| StremioError::new("random_unavailable", format!("OS random source: {e}")))?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+fn no_longer_listed(e: StremioError) -> StremioError {
+    StremioError::new(
+        e.code,
+        "that stream is no longer listed; open the title again",
+    )
+}
+
+/// What the UI knows of the account. `sessionOnly`: the OS credential store could not keep it, so it ends with this run.
+fn account_view(account: &Account) -> Value {
+    json!({ "signedIn": true, "email": account.email(), "sessionOnly": account.session_only() })
 }
 
 impl Stremio {
     /// Open the engine: set up the environment and load the add-on collection (Cinemeta when there is none yet).
     /// Nothing is fetched until a call needs it, except Cinemeta's manifest on the very first run.
     pub fn open(config: StremioConfig) -> Result<Self> {
+        let storage_error = |e: EnvError| StremioError::new("storage", e.message());
         env::init(config.data_dir, &config.user_agent, &config.app_version)
-            .map_err(|e| StremioError::new("storage", e))?;
+            .map_err(storage_error)?;
         let addons: Option<Vec<Descriptor>> = store_get(ADDONS_KEY)?;
-        let account: Option<Account> = store_get(ACCOUNT_KEY)?;
+        let account = AccountKeeper::open(
+            env::storage().map_err(storage_error)?.clone(),
+            ACCOUNT_KEY,
+            config.credentials,
+            ACCOUNT_SLOT,
+        )?;
         let engine = Stremio {
             addons: Mutex::new(addons.unwrap_or_default()),
-            candidates: Mutex::new(HashMap::new()),
+            candidates: Mutex::default(),
             metas: Mutex::new(HashMap::new()),
-            account: Mutex::new(account),
+            account,
         };
         Ok(engine)
     }
@@ -235,7 +251,7 @@ impl Stremio {
         {
             return Ok(());
         }
-        let manifest = block_on(transport(&CINEMETA_URL).manifest())?;
+        let manifest = block_on(transport(&CINEMETA_URL).manifest()).map_err(request_failed)?;
         let descriptor = Descriptor {
             manifest,
             transport_url: CINEMETA_URL.clone(),
@@ -264,19 +280,20 @@ impl Stremio {
     /// `{ addons: Addon[] }`
     pub fn list_addons(&self) -> Result<Value> {
         let addons = self.installed()?;
-        Ok(json!({ "addons": addons.iter().map(map::addon).collect::<Vec<_>>() }))
+        Ok(json!({ "addons": addons.iter().map(addon_view).collect::<Vec<_>>() }))
     }
 
     /// Fetch the manifest and add the add-on. Installing an installed add-on refreshes its manifest.
     pub fn install_addon(&self, transport_url: &str) -> Result<Value> {
-        let url = parse_transport_url(transport_url)?;
-        let manifest = block_on(transport(&url).manifest())?;
+        let asked = inspect_addon(env::web().map_err(request_failed)?, transport_url)?;
+        let url = asked.transport_url().clone();
         let descriptor = Descriptor {
-            manifest,
+            manifest: serde_json::from_value(asked.manifest().clone())
+                .map_err(|e| StremioError::new("invalid_manifest", e.to_string()))?,
             transport_url: url.clone(),
             flags: DescriptorFlags::default(),
         };
-        let view = map::addon(&descriptor);
+        let view = addon_view(&descriptor);
         let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
         match addons.iter_mut().find(|d| d.transport_url == url) {
             Some(existing) => existing.manifest = descriptor.manifest,
@@ -303,10 +320,12 @@ impl Stremio {
 
     fn fetch_metas(url: &Url, path: &ResourcePath) -> std::result::Result<Vec<Value>, String> {
         match block_on(transport(url).resource(path)) {
-            Ok(ResourceResponse::Metas { metas }) => Ok(metas.iter().map(map::preview).collect()),
+            Ok(ResourceResponse::Metas { metas }) => {
+                Ok(metas.iter().map(|m| preview(&json_of(m))).collect())
+            }
             Ok(ResourceResponse::MetasDetailed { metas_detailed }) => Ok(metas_detailed
                 .iter()
-                .map(|m| map::preview(&m.preview))
+                .map(|m| preview(&json_of(&m.preview)))
                 .collect()),
             Ok(_) => Err("the add-on answered with something other than a catalogue".into()),
             Err(e) => Err(e.message()),
@@ -324,14 +343,14 @@ impl Stremio {
                 }
                 jobs.push((
                     d.transport_url.clone(),
-                    d.manifest.name.clone(),
+                    shown(&d.manifest.name, NAME_CHARS),
                     c.r#type.clone(),
                     c.id.clone(),
                     c.name.clone(),
                 ));
             }
         }
-        let rows = run_bounded(jobs, |(url, addon_name, kind, id, name)| {
+        let rows = run_bounded(MAX_CONCURRENT, jobs, |(url, addon_name, kind, id, name)| {
             let path = ResourcePath::without_extra("catalog", &kind, &id);
             let mut row = json!({
                 "transportUrl": url.as_str(),
@@ -433,17 +452,22 @@ impl Stremio {
                 }
             }
         }
-        let answers = run_bounded(jobs, |(url, path)| {
+        let answers = run_bounded(MAX_CONCURRENT, jobs, |(url, path)| {
             match block_on(transport(&url).resource(&path)) {
-                Ok(ResourceResponse::MetasDetailed { metas_detailed }) => {
-                    Ok(metas_detailed.iter().map(map::meta).collect::<Vec<_>>())
-                }
+                Ok(ResourceResponse::MetasDetailed { metas_detailed }) => Ok(metas_detailed
+                    .iter()
+                    .map(|m| meta_view(&json_of(m)))
+                    .collect::<Vec<_>>()),
                 Ok(_) => Ok(Vec::new()),
                 Err(e) => Err(e.message()),
             }
         });
         let failed = answers.iter().find_map(|a| a.as_ref().err().cloned());
-        let items = map::merge_episodes(answers.into_iter().flatten().flatten().collect());
+        let items = merge_episodes(
+            answers.into_iter().flatten().flatten().collect(),
+            EPISODE_IDS,
+            EPISODES_KEPT,
+        );
         match failed {
             Some(e) if items.is_empty() => Err(StremioError::new("addon_request_failed", e)),
             _ => Ok(json!({ "items": items })),
@@ -473,14 +497,14 @@ impl Stremio {
                 }
             }
         }
-        let batches = run_bounded(jobs, |(url, kind, id)| {
+        let batches = run_bounded(MAX_CONCURRENT, jobs, |(url, kind, id)| {
             Self::fetch_metas(
                 &url,
                 &ResourcePath::with_extra("catalog", &kind, &id, &extra),
             )
             .unwrap_or_default()
         });
-        Ok(map::merge_by_id(batches))
+        Ok(merge_by_id(batches))
     }
 
     /// `{ meta: Meta }` from the first add-on that has it.
@@ -494,7 +518,7 @@ impl Stremio {
         {
             match block_on(transport(&d.transport_url).resource(&path)) {
                 Ok(ResourceResponse::Meta { meta }) => {
-                    let view = map::meta(&meta);
+                    let view = meta_view(&json_of(&meta));
                     self.metas
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
@@ -529,9 +553,9 @@ impl Stremio {
         let jobs: Vec<(Url, String)> = addons
             .iter()
             .filter(|d| d.manifest.is_resource_supported(&path))
-            .map(|d| (d.transport_url.clone(), d.manifest.name.clone()))
+            .map(|d| (d.transport_url.clone(), shown(&d.manifest.name, NAME_CHARS)))
             .collect();
-        let results = run_bounded(jobs, |(url, name)| {
+        let results = run_bounded(MAX_CONCURRENT, jobs, |(url, name)| {
             let streams = match block_on(transport(&url).resource(&path)) {
                 // A stream that cannot be serialised fails this add-on's list, reported in `errors`, not silently dropped.
                 Ok(ResourceResponse::Streams { streams }) => streams
@@ -546,6 +570,7 @@ impl Stremio {
         let mut out = Vec::new();
         let mut errors = Vec::new();
         let mut table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
+        table.make_room(CANDIDATES_KEPT);
         let mut exact = None;
         let mut same_group = None;
         let mut torrents = std::collections::HashSet::new();
@@ -553,50 +578,35 @@ impl Stremio {
             match result {
                 Ok(streams) => {
                     for raw in streams {
-                        let candidate = classify_stream(&raw);
                         // Two add-ons often list the same torrent: it is one source.
                         if let Candidate::Torrent {
                             info_hash,
                             file_idx,
                             ..
-                        } = &candidate
+                        } = classify_stream(&raw)
                         {
-                            if !torrents.insert((info_hash.clone(), *file_idx)) {
+                            if !torrents.insert((info_hash, file_idx)) {
                                 continue;
                             }
                         }
-                        let candidate_id = random_id()?;
-                        if let Some(item) = &remembered {
-                            match remembered_match(item, &addon_url, &raw)? {
-                                Some(true) if exact.is_none() => exact = Some(candidate_id.clone()),
-                                Some(false) if same_group.is_none() => {
-                                    same_group = Some(candidate_id.clone())
-                                }
-                                _ => {}
-                            }
+                        let matched = match &remembered {
+                            Some(item) => remembered_match(item, &addon_url, &raw)?,
+                            None => None,
+                        };
+                        let (id, mut view) = table.list(&addon_name, &addon_url, raw)?;
+                        match matched {
+                            Some(true) if exact.is_none() => exact = Some(id),
+                            Some(false) if same_group.is_none() => same_group = Some(id),
+                            _ => {}
                         }
-                        out.push(map::candidate_view(
-                            &candidate_id,
-                            &addon_name,
-                            &raw,
-                            &candidate,
-                        ));
-                        table.insert(
-                            candidate_id,
-                            Listed {
-                                candidate,
-                                raw,
-                                addon_url: addon_url.clone(),
-                            },
-                        );
+                        if let Some(reason) = view["reason"].as_str() {
+                            view["reason"] = in_words(reason).into();
+                        }
+                        out.push(view);
                     }
                 }
                 Err(e) => errors.push(json!({ "addonName": addon_name, "error": e })),
             }
-        }
-        // Bound the table: candidates from older lists are dropped first only when it grows large.
-        if table.len() > 5_000 {
-            table.clear();
         }
         let last_used = match (exact, same_group) {
             (Some(id), _) => json!({ "candidateId": id, "exact": true }),
@@ -635,12 +645,7 @@ impl Stremio {
     ) -> Result<()> {
         let (stream, addon_url) = {
             let table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
-            let listed = table.get(candidate_id).ok_or_else(|| {
-                StremioError::new(
-                    "unknown_candidate",
-                    "that stream is no longer listed; open the title again",
-                )
-            })?;
+            let listed = table.get(candidate_id).map_err(no_longer_listed)?;
             let stream: Stream = serde_json::from_value(listed.raw.clone())
                 .map_err(|e| StremioError::new("stream_unreadable", e.to_string()))?;
             (stream, listed.addon_url.clone())
@@ -720,43 +725,32 @@ impl Stremio {
     /// What a candidate plays: `direct` (a URL for the native player), `torrent` (for the stream server) or
     /// `external` (for the browser). Unsupported candidates are refused.
     pub fn resolve(&self, candidate_id: &str) -> Result<Value> {
-        let table = self.candidates.lock().unwrap_or_else(|p| p.into_inner());
-        let listed = table.get(candidate_id).ok_or_else(|| {
-            StremioError::new(
-                "unknown_candidate",
-                "that stream is no longer listed; open the title again",
-            )
-        })?;
-        Ok(match &listed.candidate {
-            Candidate::Direct { url, title } => {
-                json!({ "kind": "direct", "url": url, "title": title })
-            }
-            Candidate::Torrent {
-                info_hash,
-                file_idx,
-                trackers,
-                title,
-            } => json!({
-                "kind": "torrent", "infoHash": info_hash, "fileIdx": file_idx, "trackers": trackers, "title": title,
-            }),
-            Candidate::External { url } => json!({ "kind": "external", "url": url }),
-            Candidate::Unsupported { reason } => {
-                return Err(StremioError::new("stream_unsupported", reason.clone()))
-            }
-        })
+        // Cloned out of the table: resolving looks the host's name up.
+        let candidate = self
+            .candidates
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(candidate_id)
+            .map_err(no_longer_listed)?
+            .candidate
+            .clone();
+        if let Candidate::Unsupported { reason } = candidate {
+            return Err(StremioError::new("stream_unsupported", in_words(reason)));
+        }
+        resolve(&candidate)
     }
 
     // ---- account -------------------------------------------------------------------------------------------
 
     pub fn account_status(&self) -> Value {
-        match &*self.account.lock().unwrap_or_else(|p| p.into_inner()) {
-            Some(a) => json!({ "signedIn": true, "email": a.email }),
+        match self.account.current() {
+            Some(account) => account_view(&account),
             None => json!({ "signedIn": false }),
         }
     }
 
     /// Sign in with email and password. The password is sent to the Stremio API once and never stored; the
-    /// session key is kept in the private storage directory. Then the add-on collection is adopted from the account.
+    /// session key is kept in the OS credential store. Then the add-on collection is adopted from the account.
     pub fn login(&self, email: &str, password: &str) -> Result<Value> {
         if email.trim().is_empty() || password.is_empty() {
             return Err(StremioError::new(
@@ -769,19 +763,17 @@ impl Stremio {
             password: password.to_owned(),
             facebook: false,
         });
-        let result: APIResult<AuthResponse> = block_on(fetch_api::<DesktopEnv, _, _, _>(&request))?;
-        let auth = result
-            .into_result()
-            .map_err(|e| StremioError::new("sign_in_refused", e.message))?;
-        let account = Account {
-            auth_key: auth.key.0.clone(),
-            email: auth.user.email.clone(),
-        };
-        store_set(ACCOUNT_KEY, Some(&account))?;
-        *self.account.lock().unwrap_or_else(|p| p.into_inner()) = Some(account.clone());
+        let account = self.account.sign_in(|| {
+            let result: APIResult<AuthResponse> =
+                block_on(fetch_api::<DesktopEnv, _, _, _>(&request)).map_err(request_failed)?;
+            let auth = result
+                .into_result()
+                .map_err(|e| StremioError::new("sign_in_refused", e.message))?;
+            Ok(Account::new(auth.key.0, auth.user.email))
+        })?;
         // The account's add-ons replace the local list when it has any. A failed pull leaves sign-in in place and is
         // reported as `addonSyncError` so the app can say why the list did not change.
-        let mut signed_in = json!({ "signedIn": true, "email": account.email });
+        let mut signed_in = account_view(&account);
         if let Err(e) = self.pull_addons(&account) {
             signed_in["addonSyncError"] = Value::String(e.to_string());
         }
@@ -789,15 +781,11 @@ impl Stremio {
     }
 
     pub fn logout(&self) -> Result<Value> {
-        let account = self
-            .account
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take();
+        let account = self.account.current();
         let mut out = json!({ "signedIn": false });
         if let Some(account) = account {
             let request = APIRequest::Logout {
-                auth_key: AuthKey(account.auth_key),
+                auth_key: AuthKey(account.auth_key().to_owned()),
             };
             // Best effort: the local session ends even if the server cannot be reached. The server's answer is
             // reported as `serverSignedOut` rather than dropped.
@@ -808,42 +796,38 @@ impl Stremio {
                 Err(_) => false,
             });
         }
-        store_set::<Account>(ACCOUNT_KEY, None)?;
+        self.account.sign_out()?;
         store_set::<Vec<Value>>(LIBRARY_KEY, None)?;
         Ok(out)
     }
 
     fn pull_addons(&self, account: &Account) -> Result<()> {
         let request = APIRequest::AddonCollectionGet {
-            auth_key: AuthKey(account.auth_key.clone()),
+            auth_key: AuthKey(account.auth_key().to_owned()),
             update: true,
         };
         let result: APIResult<CollectionResponse> =
-            block_on(fetch_api::<DesktopEnv, _, _, _>(&request))?;
+            block_on(fetch_api::<DesktopEnv, _, _, _>(&request)).map_err(request_failed)?;
         let collection = result
             .into_result()
             .map_err(|e| StremioError::new("sync_failed", e.message))?;
-        if collection.addons.is_empty() {
+        let adopted = adoptable(collection.addons, ADDONS_ADOPTED, |d| &mut d.transport_url);
+        if adopted.is_empty() {
             return Ok(());
         }
         let mut addons = self.addons.lock().unwrap_or_else(|p| p.into_inner());
-        *addons = collection.addons;
+        *addons = adopted;
         store_set(ADDONS_KEY, Some(&*addons))
     }
 
     /// `{ items: LibraryItem[] }`: the account's library, fetched when signed in, else the last copy (empty when
     /// signed out). Removed and temporary items are left out.
     pub fn library(&self) -> Result<Value> {
-        let account = self
-            .account
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
-        let Some(account) = account else {
+        let Some(account) = self.account.current() else {
             return Ok(json!({ "items": [] }));
         };
         let request = DatastoreRequest {
-            auth_key: AuthKey(account.auth_key.clone()),
+            auth_key: AuthKey(account.auth_key().to_owned()),
             collection: "libraryItem".to_owned(),
             command: DatastoreCommand::Get {
                 ids: vec![],
@@ -852,7 +836,7 @@ impl Stremio {
         };
         let fetched: std::result::Result<APIResult<LibraryItemsResponse>, EnvError> =
             block_on(fetch_api::<DesktopEnv, _, _, _>(&request));
-        let items: Vec<Value> = match fetched.map_err(StremioError::from).and_then(|r| {
+        let items: Vec<Value> = match fetched.map_err(request_failed).and_then(|r| {
             r.into_result()
                 .map_err(|e| StremioError::new("sync_failed", e.message))
         }) {
@@ -860,7 +844,7 @@ impl Stremio {
                 let views: Vec<Value> = items
                     .iter()
                     .filter(|i| !i.removed && !i.temp)
-                    .map(map::library_item)
+                    .map(library_view)
                     .collect();
                 store_set(LIBRARY_KEY, Some(&views))?;
                 views
@@ -878,34 +862,25 @@ impl Stremio {
 mod tests {
     use super::*;
 
-    // rk-test: pure
+    // rk-test: contract
     #[test]
-    fn addon_urls_are_validated() {
-        assert!(parse_transport_url("https://v3-cinemeta.strem.io/manifest.json").is_ok());
-        assert_eq!(
-            parse_transport_url("stremio://example.org/x/manifest.json")
-                .unwrap()
-                .as_str(),
-            "https://example.org/x/manifest.json"
-        );
-        assert!(parse_transport_url("http://example.org/manifest.json").is_err());
-        assert!(parse_transport_url("https://example.org/other.json").is_err());
-        assert!(parse_transport_url("https://u:p@example.org/manifest.json").is_err());
-        assert!(parse_transport_url("file:///etc/manifest.json").is_err());
-    }
-
-    // rk-test: pure
-    #[test]
-    fn bounded_runner_keeps_order() {
-        let out = run_bounded((0..10).collect(), |n: i32| n * 2);
-        assert_eq!(out, (0..10).map(|n| n * 2).collect::<Vec<_>>());
-    }
-
-    // rk-test: pure
-    #[test]
-    fn candidate_ids_are_opaque() {
-        let a = random_id().expect("OS random source");
-        assert_eq!(a.len(), 32);
-        assert_ne!(a, random_id().expect("OS random source"));
+    fn every_reason_a_stream_is_not_played_is_worded() {
+        for (raw, words) in [
+            (
+                json!({ "url": "http://192.168.1.2/a.mkv" }),
+                "private networks",
+            ),
+            (json!({ "url": "file:///etc/passwd" }), "kind of link"),
+            (json!({ "infoHash": "xyz" }), "hash"),
+            (json!({ "ytId": "a&b=c" }), "YouTube"),
+            (json!({ "externalUrl": "javascript:alert(1)" }), "https"),
+            (json!({ "rarUrls": [] }), "RAR"),
+            (json!({ "nzbUrl": "x" }), "Usenet"),
+        ] {
+            let Candidate::Unsupported { reason } = classify_stream(&raw) else {
+                panic!("{raw} would be played");
+            };
+            assert!(in_words(reason).contains(words), "{raw}: {reason}");
+        }
     }
 }

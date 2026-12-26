@@ -182,8 +182,9 @@ export const api = {
     engine<{ next: NextVideo | null }>("meta.next", { type, id, videoId }).then((r) => r.next),
   resume: (mediaId: string, videoId?: string) =>
     engine<{ positionSec: number | null }>("progress.resume", { mediaId, videoId }).then((r) => r.positionSec),
-  account: () => engine<{ signedIn: boolean; email?: string }>("account.status"),
-  login: (email: string, password: string) => engine<{ signedIn: boolean; email?: string }>("account.login", { email, password }),
+  // `sessionOnly`: the computer's password store could not keep the sign-in, so it ends when Stream closes.
+  account: () => engine<{ signedIn: boolean; email?: string; sessionOnly?: boolean }>("account.status"),
+  login: (email: string, password: string) => engine<{ signedIn: boolean; email?: string; sessionOnly?: boolean }>("account.login", { email, password }),
   logout: () => engine<{ signedIn: boolean }>("account.logout"),
   library: () => engine<{ items: LibraryItem[] }>("library.list").then((r) => r.items),
   progress: () => engine<{ items: ProgressItem[] }>("progress.list").then((r) => r.items),

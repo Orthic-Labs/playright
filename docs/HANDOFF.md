@@ -24,7 +24,6 @@ Current state for the next chat. Read this first, then `docs/IMPLEMENTATION-CONT
 | `crates/engine` | The `playright-engine` sidecar. A Stremio-core based command table: add-ons, catalogues, meta, streams, account, library, progress, history, watchlist, unified search, TMDB. |
 | `crates/stream-server` | The `playright-stream-server` sidecar. librqbit, loopback HTTP, a lease per stream; it refuses `Origin` and foreign `Host` headers. |
 | `crates/protocol` | Shared engine protocol types. |
-| `kit/*` | Plan gaps G1–G8 as `publish = false` crates under their planned `rightkit-*` names: `stremio` and `stream-server` (supervisor and lease client). The others are RightKit's published crates. |
 | `src/` | React UI. `App.tsx` handles routes and nav. `views/` has Home, Discover, Calendar, Search, Library, Addons, Detail, Player, ServiceView and AppSettings. `lib/api.ts` is the typed API. `components/ui.tsx` holds shared pieces. |
 | `scripts/stage-mpv.mjs` | macOS only: downloads the pinned `mpv.app`, checks its SHA-256 and stages it. Windows mpv is a sidecar row in `right-release.config.json` |
 | `.github/workflows/ci.yml` | Rendered by `right-git sync` from `.rightgit.json`; never edit it by hand. Runs `rightkit-gate --to compile` on Windows and macOS for pull requests and pushes to `main`. |
@@ -60,7 +59,7 @@ Signing runs only in the `right-git` `release-candidate` lane, after the gate's 
 ## Known deviations and open items
 
 **Deviations from the plan or repo rules:**
-- **`kit/` crates:** two are left as path deps, `stremio` and `stream-server`. The published `rightkit-stremio` leaves the add-on engine to the app, so Stream needs an adapter over it first.
+- **Plan gaps G1 to G8** come from RightKit's published crates, pinned exactly. The add-on engine itself (stremio-core) is Stream's: `crates/engine/src/stremio.rs` joins it to `rightkit-stremio`.
 - **stremio-core:** a git dep at rev `59be1830c26bb8a14ea11177a0a97930a2f44095`, with Stremio/local-search through it; both are allowed by name in `deny.toml`.
 - **ringbuf advisory:** RUSTSEC-2026-0293 (ringbuf 0.4.8 through librqbit-utp) is recorded in `.rightkit/advisory-exceptions.json`, `deny.toml` and `.cargo/audit.toml`: librqbit-utp stores `u8`, which has no `Drop`. It needs the owner's approval.
 - **G3 overlay:** simplified. Modals hide the native view instead of compositing over it.
