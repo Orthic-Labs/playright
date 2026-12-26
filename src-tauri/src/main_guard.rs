@@ -58,7 +58,9 @@ fn open_held(site: &Webview) {
             let app = site.app_handle().clone();
             let key = id.to_owned();
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(PROGRESSIVE_REVEAL_MS)).await;
+                let deadline =
+                    tokio::time::Instant::now() + Duration::from_millis(PROGRESSIVE_REVEAL_MS);
+                tokio::time::sleep_until(deadline).await;
                 crate::services_hub::Services::reveal_if_active(&app, &key);
             });
         }

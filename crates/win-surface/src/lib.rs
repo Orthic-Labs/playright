@@ -2,6 +2,7 @@
 //! - [`remove_page_scripts`] for stripping Tauri's injected scripts from embedded service pages;
 //! - [`watch_fullscreen`] for syncing a service page's HTML5 fullscreen element with the host window;
 //! - [`is_memory_low`] for releasing parked views under OS memory pressure.
+//!
 //! The window mpv draws into is `rightkit_mpv::surface`.
 
 mod memory;

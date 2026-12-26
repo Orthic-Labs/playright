@@ -62,6 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
     let (sender, reports) = std::sync::mpsc::channel();
+    let (blocked_tx, blocked_rx) = std::sync::mpsc::channel::<String>();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             if let Err(error) = answer(stream, &sender) {
@@ -89,15 +90,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     popup_prefix: "popup-".into(),
                     max_popups: 3,
                 },
-                ViewHooks::default(),
+                ViewHooks {
+                    on_off_list: Arc::new(move |_key, url, _closed| {
+                        let _ = blocked_tx.send(url.to_string());
+                    }),
+                    ..ViewHooks::default()
+                },
             );
-            if !bare {
-                playright::main_guard::hold_first_page(views.label("a"));
-            }
+            let target = Url::parse(&format!("http://127.0.0.1:{port}/first"))?;
+            let initial_url = if bare {
+                target
+            } else {
+                playright::main_guard::hold_first_page_for(views.label("a"), target);
+                Url::parse("about:blank")?
+            };
             views.create(
                 ViewSpec {
                     key: "a".into(),
-                    url: Url::parse(&format!("http://127.0.0.1:{port}/first"))?,
+                    url: initial_url,
                     profile: ProfileSlot {
                         data_dir: profile,
                         store_id: store_id("service-page-test"),
@@ -124,6 +134,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Err(_) => break,
                     }
                 }
+                let blocked_url = blocked_rx.recv_timeout(Duration::from_secs(5)).ok();
                 drop(views);
                 let mut failed = 0;
                 for page in PAGES {
@@ -139,6 +150,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     failed += i32::from(!clean);
                     println!("REPORT {}", report.unwrap_or(&serde_json::Value::Null));
                 }
+                let off_list_blocked = blocked_url
+                    .as_deref()
+                    .is_some_and(|u| u.contains("blocked.example.invalid"));
+                println!(
+                    "{} off-list navigation blocked ({:?})",
+                    if off_list_blocked { "pass" } else { "FAIL" },
+                    blocked_url
+                );
+                failed += i32::from(!off_list_blocked);
                 handle.exit(failed);
             });
             Ok(())

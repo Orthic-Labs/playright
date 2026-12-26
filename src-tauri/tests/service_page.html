@@ -20,6 +20,8 @@
   if (location.pathname === '/first' && !location.search) {
     window.open('/popup', 'w', 'width=300,height=200');
     setTimeout(() => { location.href = '/second'; }, 1500);
+  } else if (location.pathname === '/second') {
+    setTimeout(() => { location.href = 'https://blocked.example.invalid/off-list'; }, 150);
   }
 })();
 </script>

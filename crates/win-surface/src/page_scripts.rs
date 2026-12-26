@@ -33,12 +33,11 @@ pub fn remove_page_scripts(
                     let removed = (1..last)
                         .filter(|number| {
                             // SAFETY: live `ICoreWebView2` on the UI thread inside WebView2's own completion callback.
-                            unsafe {
-                                page_for_remove.RemoveScriptToExecuteOnDocumentCreated(
-                                    &HSTRING::from(number.to_string()),
-                                )
-                            }
-                            .is_ok()
+                            page_for_remove
+                                .RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(
+                                    number.to_string(),
+                                ))
+                                .is_ok()
                         })
                         .count();
                     if removed > 0 {
@@ -76,7 +75,7 @@ pub fn watch_fullscreen(
                 if let Some(core) = core {
                     let mut full = BOOL(0);
                     // SAFETY: `core` is the live `ICoreWebView2` handed to its own event handler on the UI thread.
-                    if unsafe { core.ContainsFullScreenElement(&mut full) }.is_ok() {
+                    if core.ContainsFullScreenElement(&mut full).is_ok() {
                         on_change(full.as_bool());
                     }
                 }
